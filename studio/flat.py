@@ -108,7 +108,7 @@ def char_spec(c: dict) -> dict:
 
 
 # things a character holds (PROP_LABELS): which hand pose goes with each
-ONE_HAND = {"phone": ("ik", 62, -650), "glass": ("ik", 62, -640), "bottle": ("ik", 62, -640), "cola": ("ik", 62, -640),
+ONE_HAND = {"phone": ("ik", 62, -650), "glass": ("ik", 62, -640), "whisky_glass": ("ik", 62, -640), "bottle": ("ik", 62, -640), "cola": ("ik", 62, -640),
             "cup": ("ik", 50, -690),
             "flowers": ("ik", 60, -680), "thali": ("ik", 80, -690), "chappal": ("fk", 30, 20),
             "umbrella": ("ik", 36, -790), "suitcase": ("fk", 14, 4), "lathi": ("fk", 12, -6), "bag": None,
@@ -132,7 +132,7 @@ BUSY_HANDS = {"clap", "cry", "facepalm", "wipe_tears", "punch", "slap", "throw",
 
 def hold_prop(pose: dict, prop: str, action: str):
     """Put the held prop in the character's hands (keeps the action's own prop when it has one)."""
-    if prop in ("glass", "bottle", "cola", "cutting_chai", "kulhad") and pose.get("prop") == "cup":   # drinking from it
+    if prop in ("glass", "whisky_glass", "bottle", "cola", "cutting_chai", "kulhad") and pose.get("prop") == "cup":
         pose["prop"] = prop
         if prop in ("bottle", "cola"):          # a bottle: tipped up to the mouth, head back, eyes shut, gulping
             sw = pose.get("lift", 0.0)
@@ -188,6 +188,47 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
 
+def _whisky_bottle(d, P, k, o, lw, x, y):
+    """A square amber whisky bottle: black cap, clear shoulder, a slanted black label with gold borders and gold
+    lettering (no brand), and a small black age plate."""
+    amber, deep = (214, 120, 30, 240), (170, 80, 20, 245)
+    d.rounded_rectangle([*P(x - 70, y - 300), *P(x + 70, y)], radius=12 * k, fill=amber, outline=o, width=lw)
+    d.rectangle([*P(x - 70, y - 300), *P(x - 40, y)], fill=deep)                                       # side shade
+    d.polygon([P(x - 70, y - 300), P(x + 70, y - 300), P(x + 26, y - 350), P(x - 26, y - 350)],
+              fill=(230, 214, 190, 200), outline=o)                                                   # glass shoulder
+    d.rectangle([*P(x - 26, y - 400), *P(x + 26, y - 350)], fill=(230, 214, 190, 200), outline=o, width=lw)
+    d.rectangle([*P(x - 30, y - 450), *P(x + 30, y - 398)], fill=(24, 24, 26, 255), outline=o, width=lw)  # cap
+    d.line([P(x - 22, y - 425), P(x + 22, y - 425)], fill=(212, 170, 80, 255), width=max(1, round(3 * k)))
+    lab = [P(x - 70, y - 160), P(x + 70, y - 230), P(x + 70, y - 160), P(x - 70, y - 90)]              # slanted label
+    d.polygon(lab, fill=(18, 18, 20, 255), outline=(212, 170, 80, 255))
+    for off in (8, -8):
+        d.line([P(x - 70, y - 160 + off), P(x + 70, y - 230 + off)] if off < 0 else
+               [P(x - 70, y - 90 - off), P(x + 70, y - 160 - off)], fill=(212, 170, 80, 255), width=max(1, round(3 * k)))
+    for i in range(3):                                                                               # gold lettering
+        yy = -150 - i * 0 
+        d.line([P(x - 44 + i * 2, y - 140 - i * 6), P(x + 44, y - 184 - i * 6)], fill=(224, 186, 96, 255),
+               width=max(1, round((6 if i == 1 else 3) * k)))
+    d.rectangle([*P(x - 34, y - 56), *P(x + 34, y - 30)], fill=(18, 18, 20, 255), outline=(212, 170, 80, 255))
+    d.line([P(x - 6, y - 50), P(x - 6, y - 36)], fill=(224, 186, 96, 255), width=max(1, round(3 * k)))
+    d.line([P(x + 4, y - 50), P(x + 10, y - 36)], fill=(224, 186, 96, 255), width=max(1, round(3 * k)))
+    d.line([P(x + 50, y - 290), P(x + 50, y - 20)], fill=(255, 220, 160, 160), width=max(1, round(5 * k)))  # glint
+
+
+def _rocks_glass(d, P, k, o, lw, x, y):
+    """A cut-crystal rocks glass of whisky over ice, standing on a round wooden coaster."""
+    d.ellipse([*P(x - 80, y - 14), *P(x + 80, y + 16)], fill=(92, 58, 34, 255), outline=o, width=lw)    # coaster
+    d.polygon([P(x - 62, y - 150), P(x + 62, y - 150), P(x + 54, y), P(x - 54, y)], fill=(236, 242, 246, 200),
+              outline=o)
+    d.polygon([P(x - 58, y - 84), P(x + 58, y - 84), P(x + 54, y - 6), P(x - 54, y - 6)], fill=(214, 130, 40, 235))
+    for cx_, cy_ in ((-22, -96), (18, -104), (0, -62)):
+        d.polygon([P(x + cx_ - 22, y + cy_ - 18), P(x + cx_ + 18, y + cy_ - 24), P(x + cx_ + 24, y + cy_ + 14),
+                   P(x + cx_ - 16, y + cy_ + 20)], fill=(250, 236, 200, 220), outline=(255, 255, 255, 255))
+    for i in range(4):
+        yy = y - 50 + i * 12
+        d.line([P(x - 52, yy), P(x - 18, yy + 12), P(x + 18, yy), P(x + 52, yy + 12)],
+               fill=(255, 230, 190, 200), width=max(1, round(2 * k)))
+
+
 def _floor_snacks(im, W, H, wide=True):
     """On the floor in front: a bottle with a plain label, two open packets of namkeen with bits spilt, a steel jug."""
     k = W / 1080 * (0.9 if wide else 1.15)
@@ -198,9 +239,6 @@ def _floor_snacks(im, W, H, wide=True):
         return (cx + x * k, fy + y * k)
     o = OUT + (255,)
     lw = max(1, round(4 * k))
-    d.rounded_rectangle([*P(-60, -260), *P(10, -10)], radius=16 * k, fill=(150, 80, 30, 230), outline=o, width=lw)
-    d.rectangle([*P(-45, -330), *P(-5, -255)], fill=(150, 80, 30, 230), outline=o, width=lw)              # neck
-    d.rectangle([*P(-55, -190), *P(5, -110)], fill=(245, 230, 200, 255), outline=o, width=lw)             # label
     for dx, ang in ((-330, -10), (160, 12)):                                                               # packets
         pts = [P(dx, -60), P(dx + 150, -80 + ang), P(dx + 160, 30), P(dx - 10, 40)]
         d.polygon(pts, fill=(236, 110, 40, 255), outline=o)
@@ -208,6 +246,8 @@ def _floor_snacks(im, W, H, wide=True):
         for j in range(6):
             bx = dx + 30 * j - 40
             d.ellipse([*P(bx, 50 + (j % 2) * 14), *P(bx + 18, 64 + (j % 2) * 14)], fill=(200, 140, 70, 255))
+    _whisky_bottle(d, P, k, o, lw, -20, -10)          # in front of the packets
+    _rocks_glass(d, P, k, o, lw, 130, 20)
     d.rounded_rectangle([*P(330, -150), *P(460, 30)], radius=12 * k, fill=(200, 206, 214, 255), outline=o, width=lw)
     d.arc([*P(430, -120), *P(500, -20)], 270, 90, fill=o, width=max(1, round(10 * k)))                   # jug handle
     d.ellipse([*P(330, -160), *P(460, -130)], fill=(150, 200, 230, 255), outline=o, width=lw)
@@ -2189,6 +2229,21 @@ def _prop(pen, kind, hand, other=None, skin=None, bite=0):
             pen.circle(bx + 30, by - 30, 18, (90, 160, 60), 2)                       # leaves sticking out
             pen.line([(bx - 20, by - 20), (bx - 30, by - 60)], (240, 130, 40), 10)    # a carrot
             pen.poly([(bx - 60, by - 20), (bx + 60, by - 20), (bx + 52, by + 90), (bx - 52, by + 90)], (226, 214, 180), 4)
+        return
+    if kind == "whisky_glass":              # a cut-crystal rocks glass: amber whisky over ice cubes
+        gl, wh, ice = (236, 242, 246), (214, 130, 40), (250, 236, 200)
+        y -= 30                                                                                     # held low
+        pen.poly([(x - 38, y - 84), (x + 38, y - 84), (x + 32, y + 20), (x - 32, y + 20)], gl, 4)     # the glass
+        pen.poly([(x - 35, y - 44), (x + 35, y - 44), (x + 31, y + 16), (x - 31, y + 16)], wh, 0)     # whisky
+        pen.poly([(x - 35, y - 44), (x + 35, y - 44), (x + 34, y - 36), (x - 34, y - 36)], (240, 170, 70), 0)
+        for cx_, cy_ in ((-14, -48), (12, -56), (2, -28)):                                           # ice cubes
+            pen.poly([(x + cx_ - 14, y + cy_ - 12), (x + cx_ + 12, y + cy_ - 16), (x + cx_ + 16, y + cy_ + 10),
+                      (x + cx_ - 10, y + cy_ + 14)], ice, 2)
+        for k_ in range(3):                                                                         # crystal cuts
+            yy = y - 16 + k_ * 12
+            pen.line([(x - 30, yy), (x - 6, yy + 10), (x + 18, yy), (x + 30, yy + 8)], (255, 236, 200), 2)
+        pen.line([(x - 28, y - 78), (x - 24, y + 10)], (255, 255, 255), 4)                         # glint
+        _fingers(pen, x + 2, y + 34, 0, 72, skin)
         return
     if kind == "glass":                     # a glass of water
         pen.poly([(x - 26, y - 70), (x + 26, y - 70), (x + 20, y + 16), (x - 20, y + 16)], (225, 240, 250), 4)
