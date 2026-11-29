@@ -43,7 +43,7 @@ WHIP_S = 0.16           # a whip-pan blur at a cut between two moving shots (sec
 SHOTS = ("auto", "wide", "single", "ots", "close")
 PHONE_ACTIONS = {"use_phone", "sit_phone", "phone_call", "sit_call", "squat_call"}
 # actions a character keeps doing while someone else talks (on top of the rig's long activities)
-FLAT_PERSIST = PERSISTENT | {"squat", "warm_hands", "squat_call", "cook", "hold_jug", "lower_jug", "hand_on_shoulder", "look_camera", "go_to_bag", "dance"} | \
+FLAT_PERSIST = PERSISTENT | {"sit_floor", "squat", "warm_hands", "squat_call", "cook", "hold_jug", "lower_jug", "hand_on_shoulder", "look_camera", "go_to_bag", "dance"} | \
     stick.STAYS | stick.LOOPS
 TWO_PERSON = {"grab_hand", "hand_on_shoulder"} | stick.TWO_PERSON
 # actions that need the whole body in the shot (no medium shot from the knees up)
@@ -186,6 +186,31 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
 
 
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
+
+
+def _floor_snacks(im, W, H, wide=True):
+    """On the floor in front: a bottle with a plain label, two open packets of namkeen with bits spilt, a steel jug."""
+    k = W / 1080 * (0.9 if wide else 1.15)
+    d = ImageDraw.Draw(im, "RGBA")
+    cx, fy = W / 2, H - 70 * k
+
+    def P(x, y):
+        return (cx + x * k, fy + y * k)
+    o = OUT + (255,)
+    lw = max(1, round(4 * k))
+    d.rounded_rectangle([*P(-60, -260), *P(10, -10)], radius=16 * k, fill=(150, 80, 30, 230), outline=o, width=lw)
+    d.rectangle([*P(-45, -330), *P(-5, -255)], fill=(150, 80, 30, 230), outline=o, width=lw)              # neck
+    d.rectangle([*P(-55, -190), *P(5, -110)], fill=(245, 230, 200, 255), outline=o, width=lw)             # label
+    for dx, ang in ((-330, -10), (160, 12)):                                                               # packets
+        pts = [P(dx, -60), P(dx + 150, -80 + ang), P(dx + 160, 30), P(dx - 10, 40)]
+        d.polygon(pts, fill=(236, 110, 40, 255), outline=o)
+        d.ellipse([*P(dx + 40, -40), *P(dx + 110, 10)], fill=(250, 210, 60, 255), outline=o, width=lw)
+        for j in range(6):
+            bx = dx + 30 * j - 40
+            d.ellipse([*P(bx, 50 + (j % 2) * 14), *P(bx + 18, 64 + (j % 2) * 14)], fill=(200, 140, 70, 255))
+    d.rounded_rectangle([*P(330, -150), *P(460, 30)], radius=12 * k, fill=(200, 206, 214, 255), outline=o, width=lw)
+    d.arc([*P(430, -120), *P(500, -20)], 270, 90, fill=o, width=max(1, round(10 * k)))                   # jug handle
+    d.ellipse([*P(330, -160), *P(460, -130)], fill=(150, 200, 230, 255), outline=o, width=lw)
 
 
 def _party_fx(im, W, H, t, pulse=None):
@@ -562,6 +587,12 @@ def pose_for(action: str, emotion: str, t: float, speaking: bool, key: str = "")
         p["L"] = ("ik", -10, -690)
         p["prop"] = "phone"
         p["head_dy"] = 10
+    elif action == "sit_floor":            # sitting on the floor, back to the wall, a glass resting on one knee
+        p["floorsit"] = True
+        p["R"] = ("ik", 120, -470)
+        p["L"] = ("fk", 40, 30)
+        p["head_dx"] = 10 * s(t * 0.9)
+        p["head_dy"] = 6
     elif action in ("squat", "warm_hands", "squat_call"):   # squatting on the ground (by a fire, on the phone)
         p["squat"] = True
         if action == "warm_hands":           # both palms held out toward the fire, rubbed now and then
@@ -1227,7 +1258,8 @@ def draw_human(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t):
     dress = sp["bottom"] == "dress"
     sit = bool(pose.get("sit")) and pose.get("ride") is None and not back
     squat = bool(pose.get("squat")) and not back
-    drop = SIT_DROP if sit else 300.0 if squat else 0.0     # seated / squatting: the whole body is lower
+    floorsit = bool(pose.get("floorsit")) and not back
+    drop = SIT_DROP if sit else 300.0 if squat else 420.0 if floorsit else 0.0   # seated / squatting / on the floor
     pen = Pen(im, ox + pose["dx"] * s, oy + (pose["dy"] + drop) * s, s)
     skin, sk_d = sp["skin"], _mix(sp["skin"], 0.85)
     hx, hy, r = pose["head_dx"], -890 + pose["head_dy"], 104
@@ -1269,6 +1301,18 @@ def draw_human(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t):
             for side in (-1, 1):
                 pen.ellipse(side * kx - 42, ky - 40, side * kx + 42, ky + 34, _mix(col, 1.12))
             pen.line([(0, hip_y + 4), (0, hip_y + 60)], _mix(col, 0.8), 5)
+    if floorsit:                                    # on the floor: one knee up, the other leg stretched out
+        col = sp["bottom_color"] if not dress else _mix(sp["bottom_color"], 1.1)
+        floor = -34 - drop - pose["dy"]
+        for side, knee, foot in ((-1, (-150 * lw, hip_y - 60), (-120 * lw, floor)),
+                                 (1, (160 * lw, hip_y + 150), (300 * lw, floor + 10))):
+            hip = (side * 50 * lw, hip_y + 10)
+            if sp["bottom"] == "shorts":
+                pen.limb([hip, knee], 56, col)
+                pen.limb([knee, foot], 30, skin)
+            else:
+                pen.limb([hip, knee, foot], 40 * lw ** 0.5, col)
+            pen.ellipse(foot[0] - 30, floor - 50, foot[0] + 40, floor + 10, skin)                # bare feet
     if squat:                                       # squatting: knees up high and wide, shins down to flat feet
         col = sp["bottom_color"] if not dress else _mix(sp["bottom_color"], 1.1)
         floor = -34 - drop - pose["dy"]
@@ -1281,7 +1325,7 @@ def draw_human(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t):
                 pen.limb([hip, knee, foot], (40 if not dress else 36) * lw ** 0.5, col)
             pen.ellipse(foot[0] - 50 + side * 10, floor - 18, foot[0] + 50 + side * 10, floor + 18,
                         sp.get("shoe", (44, 40, 42)))
-    for side in ((-1, 1) if pose.get("ride") is None and not sit and not squat else ()):   # (a vehicle hides the legs)
+    for side in ((-1, 1) if pose.get("ride") is None and not sit and not squat and not floorsit else ()):   # (a vehicle hides the legs)
         sw = 26 * math.sin(wk * 8) * side if wk else 0
         top, foot = (side * 44 * lw, hip_y), (side * 50 * lw + sw, -34)
         if side > 0 and pose.get("kick"):              # a kick: the right leg swings forward
@@ -1500,11 +1544,17 @@ def draw_human(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t):
         for side in ((-1,) if tn >= 0.25 else (-1, 1)):
             pen.circle(hx + side * (r + 2) + (16 * tn if side < 0 else 0), hy + 34, 10, (240, 196, 60), 3)
 
+    if not back and "tipsy" in pose.get("fx", ()):          # tipsy: rosy cheeks
+        for side in (-1, 1):
+            cxk = hx + side * r * 0.55 + 20 * tn
+            pen.ellipse(cxk - 30, hy + 18, cxk + 30, hy + 44, (240, 120, 120), 0)
     if not back and sp.get("stubble"):                      # a light beard shadow
         pen.pie(hx - r * 0.8 + 24 * tn, hy - r * 0.02, hx + r * 0.8 + 16 * tn, hy + r * 1.0, 0, 180, _mix(skin, 0.86), 0)
         pen.ellipse(hx - r * 0.5 + 30 * tn, hy + r * 0.48, hx + r * 0.5 + 30 * tn, hy + r * 0.92, _mix(skin, 0.8), 0)
     if not back:
         cfg = _face_cfg(pose.get("emo") or emotion)
+        if "tipsy" in pose.get("fx", ()) and cfg["eyes"] in ("open", "happy", "wide"):
+            cfg["eyes"] = "half"                             # tipsy: heavy, half-closed eyes
         if pose.get("eyes"):
             cfg["eyes"] = pose["eyes"]
         look = pose.get("eyes_dir", 0.0)
@@ -3109,6 +3159,7 @@ class FlatComposer:
         subj, partner = spec["subj"], spec.get("partner")
         side = 1 if partner and cast.index(partner) > cast.index(subj) else -1 if partner else 1
         actors = []
+        low = {c: (420 if any(m[2] == "sit_floor" for m in self._acts(sc, c)) else 0) for c in cast}
         t = spec["type"]
         if t == "stove":                                       # close on the kadhai, nobody in the shot
             return dict(bg=(kitchen.KX, 2.1, False, kitchen.KY - 70), actors=[], ground=G)
@@ -3139,7 +3190,8 @@ class FlatComposer:
             if self._animal(subj):
                 actors.append(dict(cid=subj, view="side", x=520, g=G + 40, scale=1.45, face=fd))
             elif spec.get("medium"):                            # from the knees up, a little off-centre
-                actors.append(dict(cid=subj, view="front", x=540 - 70 * fd, g=G + 360, scale=1.36, face=fd))
+                actors.append(dict(cid=subj, view="front", x=540 - 70 * fd, g=G + 360 - low[subj] * 1.36, scale=1.36,
+                                   face=fd))
             else:
                 big = 1.18 if self._stick_scene(sc) and not spec.get("far") else 0.8 if spec.get("far") else 1.05
                 actors.append(dict(cid=subj, view="front", x=540, g=G, scale=big, face=fd))
@@ -3150,7 +3202,8 @@ class FlatComposer:
                 actors.append(dict(cid=subj, view="side", x=200, g=1660, scale=2.2, face=1))
             else:
                 hgt = self.specs[subj].get("height", 1.0)       # a short character: the camera goes lower
-                actors.append(dict(cid=subj, view="front", x=540, g=G + 820 - (1 - hgt) * 890 * 1.75, scale=1.75, face=fd))
+                actors.append(dict(cid=subj, view="front", x=540, g=G + 820 - (1 - hgt) * 890 * 1.75 - low[subj] * 1.75,
+                                   scale=1.75, face=fd))
             bg = (base + 260 * fd, 1.3, True)
         else:  # over the shoulder: the partner's back big in front, the speaker further away
             if self._animal(subj):
@@ -3631,6 +3684,9 @@ class FlatComposer:
                 eff = now[4].effect
                 if sp["kind"] in ("human", "stick"):
                     pose["fx"] = set(pose.get("fx", ())) | {eff}
+                    if eff == "tipsy":           # swaying slowly, the head lolling
+                        pose["dx"] = pose.get("dx", 0.0) + 14 * math.sin(t * 1.3)
+                        pose["head_dx"] = pose.get("head_dx", 0.0) + 12 * math.sin(t * 1.1 + 1)
             held = self._held(sc, cid, t) if sp["kind"] in ("human", "stick") else None
             if reach_down and sp["kind"] in ("human", "stick"):     # bend down to the one on the floor
                 pose["crouch"] = 0.55
@@ -3716,6 +3772,8 @@ class FlatComposer:
                 and not self._stick_scene(sc):           # out-of-focus grass right in front of the camera
             h_ = _h(bid, round(seg[0], 2))
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
+        if bid == "flat_rooftop_chill" and lay.get("type") == "wide":
+            _floor_snacks(im, self.w, self.h, True)
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
             _party_table(im, self.w, self.h, t, lay.get("type") == "wide", self.beat_pulse(t) if self.beats else None)
         if bid == "flat_home_party":
@@ -3745,6 +3803,8 @@ class FlatComposer:
         if act is not None:
             hk = act["scale"] * self.specs[subj].get("height", 1.0)
             drop = SIT_DROP if self._seated(sc, subj, t) else 0
+            if any(m[2] == "sit_floor" for m in self._acts(sc, subj)):
+                drop = 420                               # sitting on the floor: the face is much lower
             fx_ = act["x"] * k
             fy_ = (act["g"] - (870 - drop) * hk) * k
         rot, jx, jy, pan, low = 0.0, 0.0, 0.0, 0.0, 0.0

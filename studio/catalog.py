@@ -28,7 +28,7 @@ ACTION_LABELS = {
     "ride_in": "Ride in on a cycle", "ride_out": "Ride away on a cycle", "ride_cycle": "Ride a cycle (in place)",
     "run_out": "Run away (leaves running)",
     "sit": "Sit on sofa", "sit_phone": "Sit and use phone", "sit_tea": "Sit and drink tea",
-    "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "folded_hands": "Folded hands (pleading, namaste)", "squat": "Squat on the ground",
+    "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "folded_hands": "Folded hands (pleading, namaste)", "squat": "Squat on the ground", "sit_floor": "Sit on the floor against a wall (relaxed, legs out)",
     "warm_hands": "Squat and warm hands at a fire", "squat_call": "Squat and talk on the phone", "wag_finger": "Wag a finger (scolding)",
     "wipe_sweat": "Wipe sweat off the forehead (nervous)",
     "go_to_bag": "Walk up to the mystery bag (bends toward it)",
@@ -63,6 +63,7 @@ EFFECT_LABELS = {
     "hearts": "Floating hearts", "shiver": "Shivering lines", "rain_cloud": "Rain cloud over the head (sad)",
     "eyes_pop": "Eyes pop out", "idea": "Idea bulb above the head", "sparkle": "Sparkles (proud, shiny)",
     "alarm": "Alarm clock ringing next to them", "fly": "A fly buzzing around the head", "snore": "Snot bubble (asleep)",
+    "tipsy": "Tipsy: rosy cheeks, heavy eyes, swaying",
 }
 EFFECTS = [k for k in EFFECT_LABELS if k]
 
@@ -326,6 +327,7 @@ FLAT_BACKGROUNDS = {
     "flat_home": "Flat cartoon: home living room (ceiling fan turning, TV playing, curtains in the breeze)",
     "flat_fridge": "Flat cartoon: inside a fridge (shelves, bottles, eggs, a bowl of chana in front)",
     "flat_home_party": "Flat cartoon: home living room with a coffee table and a Bluetooth speaker playing in front",
+    "flat_rooftop_chill": "Flat cartoon: rooftop at night with snacks, a bottle and a jug on the floor in front",
     "flat_rooftop": "Flat cartoon: rooftop terrace at night (moon, lit windows, clothes line, plant, bucket)",
     "flat_bonfire": "Flat cartoon: village lane at night with a bonfire (shop with bulbs, motorbike, street lamp)",
     "flat_white": "Plain white (stickman comedy)",

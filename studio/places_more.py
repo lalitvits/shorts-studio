@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
-        "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop",
+        "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill",
         "flat_bonfire")
 
 
@@ -981,7 +981,8 @@ def _doodle(im, d, P, L, PW, ps, rnd):
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
-        "flat_rooftop": _rooftop, "flat_bonfire": _bonfire}
+        "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop,
+        "flat_bonfire": _bonfire}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):
