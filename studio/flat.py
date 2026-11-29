@@ -1955,32 +1955,35 @@ def _paste_on(pen, tile, X, Y):
 
 
 def _fingers(pen, x, y, ang, width, skin):
-    """A hand gripping something round (a bottle), centred at (x, y): the back of the hand on the near side, four
-    fingers of different lengths curling across the front with knuckle creases and nails, and the thumb up the side.
-    `ang` turns it with the bottle; `width` is how wide the bottle is."""
+    """A right hand gripping something round (a glass, a bottle), centred at (x, y), as you would see it: the back
+    of the hand and the wrist on the right side of the object, the thumb resting up its front, and four short
+    fingers curling round the front from the right, each a little shorter than the one above, with rounded tips
+    and small nails. `ang` turns it with the object; `width` is the object's width."""
     skin = skin or (200, 140, 95)
-    dark, light, nail = _mix(skin, 0.8), _mix(skin, 1.08), _mix(skin, 1.18)
+    shade, crease, nail = _mix(skin, 0.86), _mix(skin, 0.72), _mix(skin, 1.15)
     ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
 
-    def R(u, v):                                   # u across the bottle (toward the fingertips), v along it
+    def R(u, v):                                   # u across the object (+ = to the right), v along it (+ = down)
         return (x + u * ca - v * sa, y + u * sa + v * ca)
     h = width / 2
-    palm = [R(-h - 34, -40), R(-h + 2, -46), R(-h + 8, 40), R(-h - 26, 50), R(-h - 40, 10)]
-    pen.poly(palm, skin, 4)                                                                   # back of the hand
-    pen.line([R(-h - 22, -24), R(-h - 18, 30)], dark, 3)                                      # a crease on it
-    for i, (th, reach) in enumerate(((19, 10), (19, 12), (18, 9), (15, 2))):                  # index .. little finger
-        v0 = -32 + i * 21
-        pts = [R(-h, v0), R(-h * 0.2, v0 + 2), R(h * 0.55, v0 + 4), R(h + reach, v0 + 2)]     # curls round the front
-        pen.line(pts, OUT, th + 6)
-        pen.line(pts, skin if i % 2 == 0 else light, th)
-        kx, ky = R(-h * 0.25, v0 + 2)                                                         # middle knuckle crease
-        pen.line([R(-h * 0.25, v0 - th * 0.32), R(-h * 0.25 + 3, v0 + th * 0.32)], dark, 2.5)
-        tx, ty = R(h + reach - 4, v0 + 2)                                                     # nail at the tip
-        pen.ellipse(tx - 6, ty - 5, tx + 6, ty + 5, nail, 1.5)
-    base, tip = R(-h - 18, 30), R(-h + 6, -52)                                                # thumb, up the side
-    pen.line([base, R(-h - 6, -18), tip], OUT, 25)
-    pen.line([base, R(-h - 6, -18), tip], light, 19)
-    pen.ellipse(tip[0] - 7, tip[1] - 6, tip[0] + 7, tip[1] + 6, nail, 1.5)
+    # wrist and the back of the hand, on the right side of the object
+    pen.poly([R(h - 4, -30), R(h + 30, -36), R(h + 58, -8), R(h + 62, 46), R(h + 34, 62), R(h - 2, 44)], skin, 3.5)
+    pen.line([R(h + 26, -20), R(h + 36, 40)], shade, 3)
+    # four fingers across the front, from the right edge, curling slightly down; index on top, little finger last
+    for i, (reach, th) in enumerate(((0.62, 15), (0.66, 15.5), (0.56, 14.5), (0.40, 13))):
+        v0 = -20 + i * 15.5
+        start, mid, tip = R(h + 6, v0), R(h - width * reach * 0.55, v0 + 2), R(h - width * reach, v0 + 5)
+        pen.line([start, mid, tip], OUT, th + 4)
+        pen.line([start, mid, tip], skin if i % 2 == 0 else shade, th)
+        kx, ky = R(h - width * reach * 0.45, v0 + 1.5)                                   # knuckle crease
+        nx, ny = R(h - width * reach * 0.45, v0 + 1.5 + th * 0.4)
+        pen.line([(kx, ky - th * 0.35), (kx + 1, ky + th * 0.35)], crease, 1.8)
+        pen.ellipse(tip[0] - 5, tip[1] - 4, tip[0] + 4, tip[1] + 4, nail, 1.2)             # nail at the tip
+    # the thumb: from the base of the hand up the front, tip pointing up-left
+    base, knuckle, tipt = R(h + 4, -26), R(h - 8, -44), R(h - 22, -58)
+    pen.line([base, knuckle, tipt], OUT, 19)
+    pen.line([base, knuckle, tipt], skin, 15)
+    pen.ellipse(tipt[0] - 6, tipt[1] - 5, tipt[0] + 5, tipt[1] + 5, nail, 1.2)
 
 
 def _swig_bottle(pen, kind, x, y, skin):
@@ -2253,11 +2256,11 @@ def _prop(pen, kind, hand, other=None, skin=None, bite=0):
             pen.poly([(bx - 60, by - 20), (bx + 60, by - 20), (bx + 52, by + 90), (bx - 52, by + 90)], (226, 214, 180), 4)
         return
     if kind == "whisky_glass":              # your own glass picture (assets/props/rocks_glass.png) in the hand
-        pic = _prop_picture("rocks_glass", max(4, round(150 * pen.s)))
+        pic = _prop_picture("rocks_glass_hand", max(4, round(130 * pen.s)))
         if pic is not None:
             X, Y = pen.p(x, y + 30)
             pen.img.paste(pic, (round(X - pic.width / 2), round(Y - pic.height)), pic)
-            _fingers(pen, x + 2, y - 10, 0, 90, skin)
+            _fingers(pen, x, y - 38, 0, pic.width / pen.s * 0.78, skin)
             return
     if kind == "whisky_glass":              # a cut-crystal rocks glass: amber whisky over ice cubes
         gl, wh, ice = (236, 242, 246), (214, 130, 40), (250, 236, 200)
