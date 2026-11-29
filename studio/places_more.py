@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
-        "flat_highway", "flat_bathroom", "flat_home", "flat_fridge", "flat_rooftop",
+        "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop",
         "flat_bonfire")
 
 
@@ -980,7 +980,7 @@ def _doodle(im, d, P, L, PW, ps, rnd):
 
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
-        "flat_bathroom": _bathroom, "flat_home": _home, "flat_fridge": _fridge,
+        "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_bonfire": _bonfire}
 
 
@@ -1025,7 +1025,7 @@ def _bathroom_door(d, px, s, t, shake: float, open_: float):
 def animate(d, bid: str, t: float, px, s: float, visible, x0: float, vw: float, PW: int, birds, items, door=None):
     if bid == "flat_bathroom" and door and (door[0] > 0.02 or door[1] > 0):
         _bathroom_door(d, px, s, t, *door)
-    if bid == "flat_home":
+    if bid in ("flat_home", "flat_home_party"):
         _home_animate(d, t, px, s, visible)
     if bid == "flat_bonfire":
         _bonfire_animate(d, t, px, s, visible)

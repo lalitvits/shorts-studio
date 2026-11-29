@@ -325,6 +325,7 @@ FLAT_BACKGROUNDS = {
     "flat_bathroom": "Flat cartoon: bathroom (tiles, shower curtain, bucket and mug, wooden door)",
     "flat_home": "Flat cartoon: home living room (ceiling fan turning, TV playing, curtains in the breeze)",
     "flat_fridge": "Flat cartoon: inside a fridge (shelves, bottles, eggs, a bowl of chana in front)",
+    "flat_home_party": "Flat cartoon: home living room with a coffee table and a Bluetooth speaker playing in front",
     "flat_rooftop": "Flat cartoon: rooftop terrace at night (moon, lit windows, clothes line, plant, bucket)",
     "flat_bonfire": "Flat cartoon: village lane at night with a bonfire (shop with bulbs, motorbike, street lamp)",
     "flat_white": "Plain white (stickman comedy)",

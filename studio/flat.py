@@ -185,6 +185,38 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
 
+def _party_table(im, W, H, t, wide=True):
+    """A low wooden coffee table at the bottom of the frame with a Bluetooth speaker on it that pulses to the beat
+    (glowing purple ring, little music notes), a steel glass and a remote."""
+    k = W / 1080 * (0.8 if wide else 1.1)
+    d = ImageDraw.Draw(im, "RGBA")
+    cx, top = W / 2, H - 150 * k                        # low, at the bottom edge (in front of the knees)
+
+    def R(x0, y0, x1, y1, r, fill, w=5):
+        d.rounded_rectangle([cx + x0 * k, top + y0 * k, cx + x1 * k, top + y1 * k], radius=r * k, fill=fill,
+                            outline=OUT + (255,), width=max(1, round(w * k)))
+    R(-420, 40, 420, 90, 12, (150, 92, 52, 255))                                    # table top
+    R(-400, 86, 400, 130, 8, (120, 72, 40, 255))
+    for lx in (-380, 330):
+        R(lx, 126, lx + 50, 320, 6, (110, 64, 34, 255))
+    beat = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2.0)                              # ~120 bpm
+    pump = 1.0 + 0.06 * beat
+    sw, sh = 210 * pump, 140 * pump
+    R(-sw / 2, 40 - sh, sw / 2, 40, 34, (34, 30, 44, 255))                          # the speaker
+    rcx, rcy = cx, top + (40 - sh / 2) * k
+    for rr_, col in ((46, (150, 80, 230, int(140 + 110 * beat))), (30, (40, 36, 52, 255)), (14, (190, 120, 255, 255))):
+        d.ellipse([rcx - rr_ * pump * k, rcy - rr_ * pump * k, rcx + rr_ * pump * k, rcy + rr_ * pump * k], fill=col)
+    for i in range(3):                                                              # music notes floating up
+        u = (t * 0.6 + i / 3) % 1.0
+        nx = cx + (-120 + 120 * i + 30 * math.sin(t * 3 + i)) * k
+        ny = top + (-180 - 260 * u) * k
+        a_ = int(255 * (1 - u))
+        d.ellipse([nx - 14 * k, ny - 10 * k, nx + 14 * k, ny + 10 * k], fill=(150, 80, 230, a_))
+        d.line([(nx + 12 * k, ny), (nx + 12 * k, ny - 50 * k)], fill=(150, 80, 230, a_), width=max(1, round(6 * k)))
+    R(250, -60, 300, 40, 6, (200, 204, 212, 255), 4)                                # steel glass
+    R(-330, 20, -220, 40, 6, (40, 40, 46, 255), 3)                                  # remote
+
+
 def _fridge_frame(im, W, H, t, open_=1.0):
     """The inside of a fridge around the edges of the frame (we look out of it at the person in the kitchen), its
     cold light, and the door that swings open at the start (open_ 0..1)."""
@@ -3606,6 +3638,8 @@ class FlatComposer:
                 and not self._stick_scene(sc):           # out-of-focus grass right in front of the camera
             h_ = _h(bid, round(seg[0], 2))
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
+        if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
+            _party_table(im, self.w, self.h, t, lay.get("type") == "wide")
         if bid == "flat_kitchen_fridge":         # looking out from inside the fridge: its walls frame the shot
             im = im.convert("RGBA") if im.mode != "RGBA" else im
             _fridge_frame(im, self.w, self.h, t, self._fridge_door(sc, t))
