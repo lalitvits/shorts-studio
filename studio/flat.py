@@ -229,6 +229,26 @@ def _rocks_glass(d, P, k, o, lw, x, y):
                fill=(255, 230, 190, 200), width=max(1, round(2 * k)))
 
 
+@lru_cache(maxsize=8)
+def _prop_picture(name: str, height: int):
+    """assets/props/<name>.png (a cut-out picture with transparency), scaled to this height in pixels, or None."""
+    from .config import ASSETS_DIR
+    p = ASSETS_DIR / "props" / f"{name}.png"
+    if not p.exists() or height < 4:
+        return None
+    pic = Image.open(p).convert("RGBA")
+    return pic.resize((max(1, round(pic.width * height / pic.height)), height), Image.LANCZOS)
+
+
+def _paste_prop(im, name, x, bottom, height) -> bool:
+    """Put a picture prop standing on the floor at (x, bottom); False when there is no such picture."""
+    pic = _prop_picture(name, round(height))
+    if pic is None:
+        return False
+    im.paste(pic, (round(x - pic.width / 2), round(bottom - pic.height)), pic)
+    return True
+
+
 def _floor_snacks(im, W, H, wide=True):
     """On the floor in front: a bottle with a plain label, two open packets of namkeen with bits spilt, a steel jug."""
     k = W / 1080 * (0.9 if wide else 1.15)
@@ -246,8 +266,10 @@ def _floor_snacks(im, W, H, wide=True):
         for j in range(6):
             bx = dx + 30 * j - 40
             d.ellipse([*P(bx, 50 + (j % 2) * 14), *P(bx + 18, 64 + (j % 2) * 14)], fill=(200, 140, 70, 255))
-    _whisky_bottle(d, P, k, o, lw, -20, -10)          # in front of the packets
-    _rocks_glass(d, P, k, o, lw, 130, 20)
+    if not _paste_prop(im, "whisky_bottle", cx - 20 * k, fy - 0 * k, 470 * k):     # your own picture, if present
+        _whisky_bottle(d, P, k, o, lw, -20, -10)          # in front of the packets
+    if not _paste_prop(im, "rocks_glass", cx + 150 * k, fy + 30 * k, 230 * k):
+        _rocks_glass(d, P, k, o, lw, 130, 20)
     d.rounded_rectangle([*P(330, -150), *P(460, 30)], radius=12 * k, fill=(200, 206, 214, 255), outline=o, width=lw)
     d.arc([*P(430, -120), *P(500, -20)], 270, 90, fill=o, width=max(1, round(10 * k)))                   # jug handle
     d.ellipse([*P(330, -160), *P(460, -130)], fill=(150, 200, 230, 255), outline=o, width=lw)
@@ -2230,6 +2252,13 @@ def _prop(pen, kind, hand, other=None, skin=None, bite=0):
             pen.line([(bx - 20, by - 20), (bx - 30, by - 60)], (240, 130, 40), 10)    # a carrot
             pen.poly([(bx - 60, by - 20), (bx + 60, by - 20), (bx + 52, by + 90), (bx - 52, by + 90)], (226, 214, 180), 4)
         return
+    if kind == "whisky_glass":              # your own glass picture (assets/props/rocks_glass.png) in the hand
+        pic = _prop_picture("rocks_glass", max(4, round(150 * pen.s)))
+        if pic is not None:
+            X, Y = pen.p(x, y + 30)
+            pen.img.paste(pic, (round(X - pic.width / 2), round(Y - pic.height)), pic)
+            _fingers(pen, x + 2, y - 10, 0, 90, skin)
+            return
     if kind == "whisky_glass":              # a cut-crystal rocks glass: amber whisky over ice cubes
         gl, wh, ice = (236, 242, 246), (214, 130, 40), (250, 236, 200)
         y -= 30                                                                                     # held low
