@@ -185,6 +185,35 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
 
+def _party_fx(im, W, H, t):
+    """Party effects over the room: coloured disco beams sweeping from the top corners on the beat, and ₹500 notes
+    fluttering down."""
+    k = W / 1080
+    beat = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2.0)
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    cols = ((255, 60, 160), (60, 200, 255), (255, 220, 60), (140, 255, 120))
+    for i, (ox, sign) in enumerate(((0, 1), (W, -1), (W * 0.3, 1), (W * 0.7, -1))):
+        ang = math.radians(60 + 25 * math.sin(t * 1.3 + i * 1.7)) * sign
+        L = H * 1.3
+        tip = (ox + math.sin(ang) * L, math.cos(abs(ang)) * L)
+        spread = 0.12
+        a2 = (ox + math.sin(ang + spread) * L, math.cos(abs(ang + spread)) * L)
+        d.polygon([(ox, 0), tip, a2], fill=cols[(i + int(t * 2)) % 4] + (int(40 + 50 * beat),))
+    rnd = random.Random(7)
+    for n in range(12):                                   # ₹500 notes falling and turning
+        x0 = rnd.uniform(0, W)
+        sp = rnd.uniform(160, 260) * k
+        y = ((t * sp + rnd.uniform(0, H)) % (H + 200 * k)) - 100 * k
+        x = x0 + 40 * k * math.sin(t * 2 + n)
+        w, h = 110 * k * abs(math.cos(t * 3 + n)) + 20 * k, 52 * k
+        d.rounded_rectangle([x - w / 2, y - h / 2, x + w / 2, y + h / 2], radius=6 * k, fill=(196, 174, 150, 230),
+                            outline=(110, 90, 70, 255), width=max(1, round(2 * k)))
+        if w > 70 * k:
+            d.text((x - 18 * k, y - 12 * k), "500", fill=(90, 70, 60, 255))
+    im.alpha_composite(layer)
+
+
 def _party_table(im, W, H, t, wide=True):
     """A low wooden coffee table at the bottom of the frame with a Bluetooth speaker on it that pulses to the beat
     (glowing purple ring, little music notes), a steel glass and a remote."""
@@ -3640,6 +3669,10 @@ class FlatComposer:
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
             _party_table(im, self.w, self.h, t, lay.get("type") == "wide")
+        if bid == "flat_home_party":
+            im = im.convert("RGBA") if im.mode != "RGBA" else im
+            _party_fx(im, self.w, self.h, t)
+            im = im.convert("RGB")
         if bid == "flat_kitchen_fridge":         # looking out from inside the fridge: its walls frame the shot
             im = im.convert("RGBA") if im.mode != "RGBA" else im
             _fridge_frame(im, self.w, self.h, t, self._fridge_door(sc, t))
