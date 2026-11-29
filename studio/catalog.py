@@ -339,7 +339,11 @@ CAMERA_MOVES = {"auto": "Move: automatic (follows the emotion)", "static": "Move
                 "punch_in": "Move: snap zoom in (shock)", "punch_out": "Move: snap zoom out",
                 "dutch": "Move: tilted angle (tension)", "low": "Move: low angle (looking up)",
                 "pan": "Move: slow pan across", "shake": "Move: shaky camera (panic)",
-                "crash": "Move: crash zoom with a shake (big moment)"}
+                "crash": "Move: crash zoom with a shake (big moment)",
+                "arc": "Move: orbit round the subject", "arc_rev": "Move: orbit the other way",
+                "crane_up": "Move: crane up", "crane_down": "Move: crane down",
+                "tilt_up": "Move: tilt up from the body to the face", "dolly": "Move: slow dolly in",
+                "roll": "Move: dreamy roll"}
 
 # Camera shot for a line (flat cartoon style). "auto" picks one like a cartoon editor would.
 SHOT_LABELS = {"auto": "Camera: automatic", "wide": "Camera: wide (everyone)", "single": "Camera: on the speaker",

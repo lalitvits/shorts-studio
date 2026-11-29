@@ -36,7 +36,10 @@ MOVE_FOR = {"scared": "push_in", "worried": "push_in", "sad": "push_in", "crying
             "thinking": "push_in", "shocked": "punch_in", "surprised": "punch_in", "angry": "shake",
             "happy": "pull_out", "laughing": "pull_out", "relieved": "pull_out", "proud": "low",
             "excited": "punch_in", "embarrassed": "pull_out", "confused": "dutch", "disgusted": "dutch"}
-MOVE_CYCLE = ("push_in", "pan", "pull_out")
+MOVE_CYCLE = ("push_in", "arc", "pan", "crane_down", "pull_out", "dolly", "tilt_up", "arc_rev", "crane_up")
+# a long line is covered by several shots (like an editor cutting between angles): this long at most per shot
+COVER_S = 2.6
+WHIP_S = 0.16           # a whip-pan blur at a cut between two moving shots (seconds)
 SHOTS = ("auto", "wide", "single", "ots", "close")
 PHONE_ACTIONS = {"use_phone", "sit_phone", "phone_call", "sit_call", "squat_call"}
 # actions a character keeps doing while someone else talks (on top of the rig's long activities)
@@ -3004,9 +3007,38 @@ class FlatComposer:
                     react = dict(type="ots", subj=partner, partner=subj)
                 segs.append((cut, b, react))
             else:
-                segs.append((a, b, spec))
+                for piece in self._coverage(sc, ln, a, b, spec, auto, narr, partner, segs, i):
+                    segs.append(piece)
         self.segs[key] = segs
         return segs
+
+    def _coverage(self, sc, ln, a, b, spec, auto, narr, partner, segs, i):
+        """Cut a long line into shots of at most COVER_S seconds: the framing changes (wide, then on the speaker,
+        then a close-up, or onto the listener) when the shot was automatic, and the camera move always changes, so
+        nothing is held still for long."""
+        n = int((b - a) // COVER_S) + 1
+        if n <= 1 or self._stick_scene(sc) or spec["type"] in ("stove", "bag"):
+            return [(a, b, spec)]
+        out, step = [], (b - a) / n
+        frames = ("single", "close", "single", "wide") if spec["type"] != "wide" else ("wide", "single", "close", "wide")
+        for j in range(n):
+            sp = dict(spec)
+            if j:
+                if auto:
+                    kind = frames[j % len(frames)]
+                    if kind == "close" and spec["type"] == "wide" and len(sc.cast) > 1:
+                        kind = "single"
+                    if kind == "wide" and len(sc.cast) < 2:
+                        kind = "single"
+                    sp["type"] = kind
+                    sp["medium"] = spec.get("medium") if kind == "single" else False
+                    if partner and not narr and j == n - 1 and n >= 3 and not self._animal(partner):
+                        sp.update(type="ots", subj=partner, partner=spec["subj"], medium=False)   # a reaction
+                prev = out[-1][2]["move"]
+                choices = [m for m in MOVE_CYCLE if m != prev]
+                sp["move"] = choices[(i * 3 + j * 2) % len(choices)]
+            out.append((a + j * step, a + (j + 1) * step, sp))
+        return out
 
     def _fridge_door(self, sc, t):
         """How far the fridge door has swung open (0 shut .. 1 open); 1 when no line opens it in this scene."""
@@ -3039,7 +3071,7 @@ class FlatComposer:
             return "static"
         emo = ln.emotion if ln.char in sc.cast else (getattr(ln, "actor_emotion", "") or ln.emotion)
         prev = segs[-1][2].get("move") if segs else None
-        mv = MOVE_FOR.get(emo) or MOVE_CYCLE[i % len(MOVE_CYCLE)]
+        mv = MOVE_FOR.get(emo) or MOVE_CYCLE[(i * 4) % len(MOVE_CYCLE)]
         if mv == prev and mv not in ("punch_in", "shake"):
             mv = {"push_in": "dutch", "pull_out": "pan", "pan": "push_in", "dutch": "push_in",
                   "low": "pull_out"}.get(mv, "push_in")
@@ -3719,7 +3751,22 @@ class FlatComposer:
             zoom, pan = 1.2, -0.07 + 0.14 * u
         elif mv == "shake":
             zoom = 1.12 + 0.08 * u
-        else:                                            # static: a slow drift
+        elif mv in ("arc", "arc_rev"):                   # orbit round the subject: slide sideways, roll a little
+            sg = 1 if mv == "arc" else -1
+            zoom, pan = 1.16 + 0.06 * u, sg * (-0.06 + 0.12 * u)
+            rot = sg * (-2.2 + 4.4 * u)
+        elif mv in ("crane_up", "crane_down"):           # the camera rises (or sinks) while easing in
+            sg = 1 if mv == "crane_down" else -1
+            zoom, low = 1.14 + 0.08 * u, sg * (-0.05 + 0.1 * u)
+        elif mv == "tilt_up":                            # starts low on the body, tilts up to the face
+            zoom, low = 1.22, 0.12 * (1 - u)
+        elif mv == "dolly":                              # a slow forward move with a hint of sideways drift
+            zoom, pan = 1.04 + 0.2 * u, 0.03 * math.sin(u * math.pi)
+        elif mv == "roll":                               # a dreamy roll from one tilt to the other
+            zoom, rot = 1.1, -4 + 8 * u
+        else:                                            # static: a slow drift (never completely still)
+            zoom = 1.0 + 0.06 * u
+            jx += k * 10 * math.sin(t * 0.5)
             zoom = 1.0 + 0.045 * u
             if self._stick_scene(sc) and sc is self._last_scene() and si == len(segs) - 1:
                 zoom = 1.0 + 0.16 * u                    # the punchline: push in
@@ -3735,18 +3782,32 @@ class FlatComposer:
         if wide_group:                                   # a group shot: move gently and keep everyone in the frame
             zoom = 1.0 + (zoom - 1.0) * 0.35
             fx_, fy_ = W / 2, H * 0.56
-        if rot:                                          # tilt the picture; zoom far enough to hide the corners
-            ar = math.radians(abs(rot))
-            zoom = max(zoom, math.cos(ar) + (H / W) * math.sin(ar) + 0.06)
-            im = im.rotate(rot, resample=Image.BILINEAR, center=(W / 2, H / 2))    # about the centre: no gaps
         cw, ch = W / zoom, H / zoom
         f = min(1.0, max(0.0, (zoom - 1.0) / 0.3)) * 0.9  # the closer in, the more the face is centred
         cx = W / 2 + (fx_ - W / 2) * f + pan * W + jx
         cy = H * 0.56 + (fy_ - H * 0.56) * f * 0.8 + low * H + jy
-        if rot:                                          # tilted: stay near the centre so no corner shows
-            cx = W / 2 + (cx - W / 2) * 0.25
-            cy = H * 0.5 + (cy - H * 0.5) * 0.25
         x0b = min(max(0.0, cx - cw / 2), W - cw)
         y0b = min(max(0.0, cy - ch * (0.5 - 0.12 * f)), H - ch)       # zoomed in: room above the head
         box = (x0b, y0b, x0b + cw, y0b + ch)
+        if si > 0 and dt < WHIP_S and self.cinema and not self._stick_scene(sc) and \
+                segs[si - 1][2].get("move") not in ("static", None):         # whip pan into the new shot
+            e = 1 - dt / WHIP_S
+            sgn = 1 if si % 2 else -1
+            frames_ = []
+            for q in range(4):
+                off = sgn * e * (0.12 + 0.05 * q) * W
+                bx0 = min(max(0.0, x0b + off), W - cw)
+                frames_.append(im.resize((self.w, self.h), Image.BILINEAR, box=(bx0, y0b, bx0 + cw, y0b + ch)))
+            out_ = frames_[0]
+            for q, fr in enumerate(frames_[1:], 2):
+                out_ = Image.blend(out_, fr, 1 / q)
+            return out_
+        if rot:                                          # tilt the framed shot about its centre, then crop in just
+            fr = im.resize((self.w, self.h), Image.BILINEAR, box=box)   # enough that no corner is ever empty
+            fr = fr.rotate(rot, resample=Image.BILINEAR, center=(W / 2, H / 2))
+            ar = math.radians(abs(rot))
+            sr = math.cos(ar) + max(H / W, W / H) * math.sin(ar) + 0.01
+            cw2, ch2 = W / sr, H / sr
+            return fr.resize((self.w, self.h), Image.BILINEAR,
+                             box=((W - cw2) / 2, (H - ch2) / 2, (W + cw2) / 2, (H + ch2) / 2))
         return im.resize((self.w, self.h), Image.BILINEAR, box=box)
