@@ -7,3 +7,6 @@ tests/out/
 *.tmp
 my_backgrounds/*
 !my_backgrounds/README.md
+
+# your own cut-out prop pictures (may contain brand logos): kept local, not in the public repo
+assets/props/
