@@ -188,11 +188,11 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
 
-def _party_fx(im, W, H, t):
+def _party_fx(im, W, H, t, pulse=None):
     """Party effects over the room: coloured disco beams sweeping from the top corners on the beat, and ₹500 notes
     fluttering down."""
     k = W / 1080
-    beat = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2.0)
+    beat = pulse if pulse is not None else 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2.0)   # flashes on the beat
     layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     cols = ((255, 60, 160), (60, 200, 255), (255, 220, 60), (140, 255, 120))
@@ -217,7 +217,7 @@ def _party_fx(im, W, H, t):
     im.alpha_composite(layer)
 
 
-def _party_table(im, W, H, t, wide=True):
+def _party_table(im, W, H, t, wide=True, pulse=None):
     """A low wooden coffee table at the bottom of the frame with a Bluetooth speaker on it that pulses to the beat
     (glowing purple ring, little music notes), a steel glass and a remote."""
     k = W / 1080 * (0.8 if wide else 1.1)
@@ -231,8 +231,8 @@ def _party_table(im, W, H, t, wide=True):
     R(-400, 86, 400, 130, 8, (120, 72, 40, 255))
     for lx in (-380, 330):
         R(lx, 126, lx + 50, 320, 6, (110, 64, 34, 255))
-    beat = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2.0)                              # ~120 bpm
-    pump = 1.0 + 0.06 * beat
+    beat = pulse if pulse is not None else 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2.0)   # the real beat, or ~120 bpm
+    pump = 1.0 + 0.08 * beat
     sw, sh = 210 * pump, 140 * pump
     R(-sw / 2, 40 - sh, sw / 2, 40, 34, (34, 30, 44, 255))                          # the speaker
     rcx, rcy = cx, top + (40 - sh / 2) * k
@@ -2924,6 +2924,23 @@ class FlatComposer:
         self.kev = kitchen.events(sched)                  # the kadhai: frying, fire, covered (kitchen.py)
         self.bagplan = bag.plan(sched)                    # the mystery bag (bag.py)
         self.cinema = bool(tl.get("cinematic", True))     # warm grade, depth, passers-by (cinema.py)
+        self.beats, self.strong = [], []                  # the camera bumps on the beat of your own audio
+        if tl.get("beat_sync"):
+            try:
+                from .beat import beat_times_for
+                self.beats, self.strong = beat_times_for(tl, sched)
+            except Exception:  # noqa: BLE001  (no numpy, unreadable audio: no beat camera)
+                self.beats, self.strong = [], []
+
+    def beat_pulse(self, t: float, strong: bool = False) -> float:
+        """1 right on a beat, fading to 0 within about 0.2 s."""
+        import bisect
+        src = self.strong if strong else self.beats
+        i = bisect.bisect_right(src, t) - 1
+        if i < 0:
+            return 0.0
+        dt = t - src[i]
+        return math.exp(-dt / 0.09) if dt < 0.35 else 0.0
 
     def handles(self, sc) -> bool:
         return sc.bg in FLAT_BACKGROUNDS or any(is_flat_look(self.chars[c]["look"]) for c in sc.cast)
@@ -3700,10 +3717,10 @@ class FlatComposer:
             h_ = _h(bid, round(seg[0], 2))
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
-            _party_table(im, self.w, self.h, t, lay.get("type") == "wide")
+            _party_table(im, self.w, self.h, t, lay.get("type") == "wide", self.beat_pulse(t) if self.beats else None)
         if bid == "flat_home_party":
             im = im.convert("RGBA") if im.mode != "RGBA" else im
-            _party_fx(im, self.w, self.h, t)
+            _party_fx(im, self.w, self.h, t, self.beat_pulse(t) if self.beats else None)
             im = im.convert("RGB")
         if bid == "flat_kitchen_fridge":         # looking out from inside the fridge: its walls frame the shot
             im = im.convert("RGBA") if im.mode != "RGBA" else im
@@ -3774,6 +3791,11 @@ class FlatComposer:
             amp = 10 * k * (1.0 if mv == "shake" else 0.8 * (1 - dt / 0.7))
             jx = amp * (math.sin(t * 47) + 0.6 * math.sin(t * 83 + 1))
             jy = amp * (math.sin(t * 59 + 2) + 0.5 * math.sin(t * 97))
+        if self.beats:                                   # on the beat: a zoom bump; a kick of shake on strong beats
+            zoom *= 1 + 0.045 * self.beat_pulse(t)
+            sp_ = self.beat_pulse(t, True)
+            jx += k * 14 * sp_ * math.sin(t * 61)
+            jy += k * 10 * sp_ * math.sin(t * 53 + 1)
         if self.cinema and not self._stick_scene(sc):      # a gentle handheld sway
             zoom = max(zoom, 1.03)
             jx += k * (6 * math.sin(t * 0.83) + 3 * math.sin(t * 1.9 + 1.0))

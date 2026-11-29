@@ -192,7 +192,8 @@ def normalize(tl: dict) -> dict:
                 cinematic=bool(tl.get("cinematic", True)),
                 hook=" ".join(str(tl.get("hook") or "").split())[:80], effects=bool(tl.get("effects", True)),
                 pace="tight" if tl.get("pace") == "tight" else "normal", hook_stay=bool(tl.get("hook_stay")),
-                overlay_pos="top" if tl.get("overlay_pos") == "top" else "middle")
+                overlay_pos="top" if tl.get("overlay_pos") == "top" else "middle",
+                beat_sync=bool(tl.get("beat_sync")))
 
 
 @dataclass
