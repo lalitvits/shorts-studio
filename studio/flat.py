@@ -3172,7 +3172,7 @@ class FlatComposer:
         nothing is held still for long."""
         n = int((b - a) // COVER_S) + 1
         if n <= 1 or self._stick_scene(sc) or spec["type"] in ("stove", "bag"):
-            return [(a, b, spec)]
+            return [(a, b, dict(spec, t0=a))]
         out, step = [], (b - a) / n
         frames = ("single", "close", "single", "wide") if spec["type"] != "wide" else ("wide", "single", "close", "wide")
         for j in range(n):
@@ -3191,6 +3191,7 @@ class FlatComposer:
                 prev = out[-1][2]["move"]
                 choices = [m for m in MOVE_CYCLE if m != prev]
                 sp["move"] = choices[(i * 3 + j * 2) % len(choices)]
+            sp["t0"] = a + j * step
             out.append((a + j * step, a + (j + 1) * step, sp))
         return out
 
@@ -3200,6 +3201,14 @@ class FlatComposer:
             if getattr(ln, "sound_id", "") == "door_open":
                 return max(0.0, min(1.0, (t - ln.start - 0.1) / 0.7))
         return 1.0
+
+    def _floor_at(self, sc, cid, t) -> bool:
+        """Sitting on the floor at time t (their action then, or the latest one before it, is sit_floor)."""
+        acts = self._acts(sc, cid)
+        if t is None:
+            return any(m[2] == "sit_floor" for m in acts)
+        cur = [m for m in acts if m[0] <= t + 0.01]
+        return bool(cur) and cur[-1][2] == "sit_floor"
 
     def _door_state(self, sc, t):
         """(shake 0..1, open 0..1) of the bathroom door: banged on during a "knock" line, opening on "door_open"."""
@@ -3246,7 +3255,7 @@ class FlatComposer:
         subj, partner = spec["subj"], spec.get("partner")
         side = 1 if partner and cast.index(partner) > cast.index(subj) else -1 if partner else 1
         actors = []
-        low = {c: (420 if any(m[2] == "sit_floor" for m in self._acts(sc, c)) else 0) for c in cast}
+        low = {c: (420 if self._floor_at(sc, c, spec.get("t0")) else 0) for c in cast}
         t = spec["type"]
         if t == "stove":                                       # close on the kadhai, nobody in the shot
             return dict(bg=(kitchen.KX, 2.1, False, kitchen.KY - 70), actors=[], ground=G)
@@ -3890,7 +3899,7 @@ class FlatComposer:
         if act is not None:
             hk = act["scale"] * self.specs[subj].get("height", 1.0)
             drop = SIT_DROP if self._seated(sc, subj, t) else 0
-            if any(m[2] == "sit_floor" for m in self._acts(sc, subj)):
+            if self._floor_at(sc, subj, t):
                 drop = 420                               # sitting on the floor: the face is much lower
             fx_ = act["x"] * k
             fy_ = (act["g"] - (870 - drop) * hk) * k
