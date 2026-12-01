@@ -3868,7 +3868,7 @@ class FlatComposer:
                 and not self._stick_scene(sc):           # out-of-focus grass right in front of the camera
             h_ = _h(bid, round(seg[0], 2))
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
-        if bid == "flat_rooftop_chill" and lay.get("type") == "wide":
+        if bid in ("flat_rooftop_chill", "flat_wine_shop") and lay.get("type") == "wide":
             _floor_snacks(im, self.w, self.h, True)
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
             _party_table(im, self.w, self.h, t, lay.get("type") == "wide", self.beat_pulse(t) if self.beats else None)

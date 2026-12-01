@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
-        "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill",
+        "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop",
         "flat_bonfire")
 
 
@@ -927,6 +927,47 @@ def _bonfire_animate(d, t, px, s, visible):
         d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 200, 90, int(255 * (1 - u))))
 
 
+def _wine_shop(im, d, P, L, PW, ps, rnd):
+    """A dusty roadside by a liquor shop in the afternoon: the shop's grille counter with bottles on the shelves and
+    a red-and-yellow 'WINE SHOP' board, a brick wall, parked bikes, a tree, a dirt ground."""
+    _sky(d, im.width, ps, [(0, (150, 200, 236)), (700, (226, 236, 240))])
+    d.rectangle(P(0, 380, PW, 1240), fill=(222, 206, 178))                                    # building wall
+    d.rectangle(P(700, 300, 1900, 470), fill=(214, 40, 36), outline=OUT, width=L(6))          # shop board
+    d.rectangle(P(720, 320, 1880, 450), fill=(250, 214, 60))
+    _text(d, P, ps, 1300, 385, "WINE SHOP", 96, (190, 30, 30))
+    d.rectangle(P(700, 470, 1900, 1240), fill=(60, 50, 46), outline=OUT, width=L(6))          # shop inside
+    for y in (560, 720, 880):                                                                # shelves of bottles
+        d.rectangle(P(740, y + 120, 1860, y + 134), fill=(120, 90, 60))
+        x = 760
+        while x < 1840:
+            h = rnd.uniform(80, 120)
+            col = rnd.choice(((150, 80, 30), (60, 120, 60), (200, 160, 60), (40, 40, 44), (190, 60, 50)))
+            d.rounded_rectangle(P(x, y + 120 - h, x + 34, y + 120), radius=L(6), fill=col)
+            x += rnd.uniform(46, 70)
+    for x in range(720, 1900, 56):                                                           # the grille
+        d.line(P(x, 470, x, 1100), fill=(150, 150, 156), width=L(6))
+    d.rectangle(P(700, 1040, 1900, 1240), fill=(90, 120, 160), outline=OUT, width=L(5))       # counter
+    for x0 in (0, 2050):                                                                     # brick walls
+        d.rectangle(P(x0, 820, x0 + 550, 1240), fill=(176, 96, 64), outline=OUT, width=L(4))
+        for y in range(840, 1240, 40):
+            off = 0 if (y // 40) % 2 else 40
+            for xx in range(int(x0 + off), int(x0 + 550), 80):
+                d.rectangle(P(xx, y, xx + 76, y + 36), outline=(140, 70, 46), width=L(2))
+    d.rectangle(P(2300, 200, 2360, 820), fill=(110, 76, 50))                                 # tree
+    for dx, dy, r in ((0, 160, 220), (-160, 260, 180), (150, 260, 190)):
+        d.ellipse(P(2330 + dx - r, dy - r, 2330 + dx + r, dy + r), fill=(90, 150, 70), outline=OUT, width=L(4))
+    for bx in (180, 2120):                                                                   # parked bikes
+        for wx in (bx, bx + 240):
+            d.ellipse(P(wx - 60, 1130, wx + 60, 1250), fill=(36, 36, 40), outline=OUT, width=L(4))
+        d.polygon([tuple(P(bx, 1170)), tuple(P(bx + 240, 1170)), tuple(P(bx + 190, 1100)), tuple(P(bx + 40, 1100))],
+                  fill=(170, 40, 40), outline=OUT)
+    _ground(d, im, ps, 1240, (206, 176, 136), (176, 146, 108))                               # dirt ground
+    d.line(P(0, 1240, PW, 1240), fill=OUT, width=L(5))
+    for _ in range(80):
+        x, y = rnd.uniform(0, PW), rnd.uniform(1260, 1900)
+        d.ellipse(P(x - 7, y - 4, x + 7, y + 4), fill=(160, 130, 96))
+
+
 def _white(im, d, P, L, PW, ps, rnd):
     """Plain white, the classic stickman look: only a faint floor line."""
     d.rectangle(P(0, 0, PW, 1920), fill=(252, 252, 250))
@@ -981,7 +1022,7 @@ def _doodle(im, d, P, L, PW, ps, rnd):
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
-        "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop,
+        "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop,
         "flat_bonfire": _bonfire}
 
 
