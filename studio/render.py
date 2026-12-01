@@ -193,7 +193,7 @@ def normalize(tl: dict) -> dict:
                 hook=" ".join(str(tl.get("hook") or "").split())[:80], effects=bool(tl.get("effects", True)),
                 pace="tight" if tl.get("pace") == "tight" else "normal", hook_stay=bool(tl.get("hook_stay")),
                 overlay_pos="top" if tl.get("overlay_pos") == "top" else "middle",
-                beat_sync=bool(tl.get("beat_sync")))
+                beat_sync=bool(tl.get("beat_sync")), audio_only=bool(tl.get("audio_only")))
 
 
 @dataclass
@@ -1051,6 +1051,8 @@ def render_video(tl: dict, quality: str = "preview", progress=None) -> dict:
         events += [(ln.start + 0.05, "ping", 0.9) for sc in sched for ln in sc.lines if ln.popup]
         events += [(ln.start + 0.02, "pop", 0.6) for sc in sched for ln in sc.lines if ln.sticker]
         events += [(ln.start, ln.sound_fx, 0.9) for sc in sched for ln in sc.lines if getattr(ln, "sound_fx", "")]
+        if tl.get("audio_only"):                  # your own audio only: no added sound effects at all
+            events = []
         fx_idx = None
 
         stamp = time.strftime("%Y%m%d-%H%M%S")
