@@ -985,12 +985,32 @@ def _road(im, d, P, L, PW, ps, rnd):
 
     def poly(pts, fill, w=0):
         d.polygon([tuple(P(*p)) for p in pts], fill=fill, outline=OUT if w else None, width=L(w) if w else 0)
+    sx, sy = 2050, 260                                                                       # the sun and its glow
+    for r, col in ((260, (236, 244, 250)), (170, (250, 248, 226)), (95, (255, 246, 196))):
+        d.ellipse(P(sx - r, sy - r, sx + r, sy + r), fill=col)
+    for i, (h, col) in enumerate(((150, (170, 196, 214)), (90, (150, 180, 170)))):         # far hills
+        pts = [tuple(P(0, vy))]
+        for x in range(0, PW + 100, 100):
+            pts.append(tuple(P(x, vy - h * (0.6 + 0.4 * math.sin(x / (260 + 90 * i) + i)))))
+        pts.append(tuple(P(PW, vy)))
+        d.polygon(pts, fill=col)
+    x = 0                                                                                    # a hazy skyline
+    while x < PW:
+        w, h = rnd.uniform(40, 90), rnd.uniform(40, 150)
+        if abs(x - vx) > 160:
+            d.rectangle(P(x, vy - h, x + w, vy), fill=(176, 194, 210))
+        x += w + rnd.uniform(10, 50)
     d.rectangle(P(0, vy - 6, PW, 1920), fill=(150, 176, 96))                                  # ground
-    for side in (-1, 1):                                                                     # boundary walls
-        far, near = _road_edge(side, vy, PW) + side * 90, side * (PW * 0.75) + vx
-        poly([(far, vy - 40), (far + side * 30, vy - 46), (near + side * 400, 980), (near, 1060)], (214, 196, 170))
-        poly([(far, vy - 40), (far + side * 30, vy - 46), (near + side * 400, 980), (near + side * 400, 940),
-              (far + side * 30, vy - 56)], (236, 222, 196))
+    for side in (-1, 1):                                                                     # a low railing far off
+        for i in range(30):
+            u = (i / 30) ** 1.6
+            y = vy + 4 + u * (1100 - vy)
+            k = 0.05 + 0.95 * (y - vy) / (1920 - vy)
+            x = _road_edge(side, y, PW) + side * (1150 * k + 60)
+            d.rectangle(P(x - 4 * k, y - 120 * k, x + 4 * k, y), fill=(200, 200, 206))
+        d.line([tuple(P(_road_edge(side, vy + 4, PW) + side * 64, vy - 2)),
+                tuple(P(_road_edge(side, 1100, PW) + side * (1150 * (0.05 + 0.95 * (1100 - vy) / (1920 - vy)) + 60),
+                        1100 - 110 * (0.05 + 0.95 * (1100 - vy) / (1920 - vy))))], fill=(200, 200, 206), width=L(4))
     for side in (-1, 1):                                                                     # footpaths and kerbs
         e_far, e_near = _road_edge(side, vy, PW), _road_edge(side, 1920, PW)
         poly([(e_far, vy), (e_far + side * 70, vy), (e_near + side * 560, 1920), (e_near, 1920)], (196, 190, 180))
@@ -1002,8 +1022,12 @@ def _road(im, d, P, L, PW, ps, rnd):
             wd0, wd1 = 6 + 70 * (y0 - vy) / (1920 - vy), 6 + 70 * (y1 - vy) / (1920 - vy)
             poly([(x0, y0), (x0 + side * wd0, y0), (x1 + side * wd1, y1), (x1, y1)],
                  (30, 30, 34) if i % 2 else (246, 246, 240))
-    poly([(_road_edge(-1, vy, PW), vy), (_road_edge(1, vy, PW), vy), (_road_edge(1, 1920, PW), 1920),
-          (_road_edge(-1, 1920, PW), 1920)], (92, 96, 104))                                  # the road
+    for i in range(40):                                                                      # the road: lighter far
+        y0 = vy + (1920 - vy) * (i / 40) ** 1.4
+        y1 = vy + (1920 - vy) * ((i + 1) / 40) ** 1.4
+        c = int(132 - 44 * (i / 40))
+        poly([(_road_edge(-1, y0, PW), y0), (_road_edge(1, y0, PW), y0), (_road_edge(1, y1, PW), y1),
+              (_road_edge(-1, y1, PW), y1)], (c, c + 4, c + 12))
     for i in range(14):                                                                      # road texture
         y = vy + (1920 - vy) * (i / 14) ** 1.5
         d.line(P(_road_edge(-1, y, PW) + 20, y, _road_edge(1, y, PW) - 20, y), fill=(100, 104, 112), width=L(2))
@@ -1014,6 +1038,32 @@ def _road(im, d, P, L, PW, ps, rnd):
         poly([(vx - w / 2, y), (vx + w / 2, y), (vx + w * 0.6, min(1920, y + ln_)), (vx - w * 0.6, min(1920, y + ln_))],
              (246, 246, 240))
         y += ln_ + gap
+    for side in (-1, 1):                                                                     # hedges on the verges
+        for i in range(16, -1, -1):
+            u = (i / 16) ** 1.7
+            y = vy + 8 + u * (1880 - vy)
+            k = 0.06 + 0.95 * (y - vy) / (1920 - vy)
+            x = _road_edge(side, y, PW) + side * (70 + 330 * k)
+            for dx, r, col in ((-110, 120, (70, 140, 64)), (0, 150, (86, 156, 74)), (110, 120, (64, 132, 58))):
+                d.ellipse(P(x + dx * k - r * k, y - 2 * r * k, x + dx * k + r * k, y), fill=col)
+            if i % 3 == 0 and k > 0.3:                                                       # flowers in the hedge
+                for fx_, fy_ in ((-40, -110), (30, -140), (60, -80)):
+                    d.ellipse(P(x + fx_ * k - 10 * k, y + fy_ * k - 10 * k, x + fx_ * k + 10 * k, y + fy_ * k + 10 * k),
+                              fill=rnd.choice(((250, 90, 120), (255, 214, 60), (255, 255, 255))))
+    for side in (-1, 1):                                                                     # electric poles, wires
+        tops = []
+        for i in range(6):
+            u = (i / 6) ** 1.6
+            yb = vy + 20 + u * (1400 - vy)
+            k = 0.12 + 0.9 * (yb - vy) / (1920 - vy)
+            x = _road_edge(side, yb, PW) + side * (300 + 380 * k)
+            d.rectangle(P(x - 7 * k, yb - 900 * k, x + 7 * k, yb), fill=(110, 96, 84))
+            d.rectangle(P(x - 70 * k, yb - 880 * k, x + 70 * k, yb - 866 * k), fill=(110, 96, 84))
+            tops.append((x, yb - 870 * k))
+        for (xa, ya), (xb, yb_) in zip(tops, tops[1:]):
+            for dy in (0, 26):
+                d.line([tuple(P(xa, ya + dy)), tuple(P((xa + xb) / 2, (ya + yb_) / 2 + dy + 30)), tuple(P(xb, yb_ + dy))],
+                       fill=(60, 60, 66), width=L(2))
     for side in (-1, 1):                                                                     # street lamps
         for i in range(5):
             u = (i / 5) ** 1.7
@@ -1054,6 +1104,8 @@ def _road_animate(d, t, px, s, visible, x0, vw, PW, birds):
         if not visible(x, 600):
             continue
         sway = 10 * k * math.sin(t * 1.6 + y * 0.01)
+        sx_, sy_ = px(x - side * 120 * k, y + 10 * k)                                       # the tree's shadow
+        d.ellipse([sx_ - 260 * k * s, sy_ - 40 * k * s, sx_ + 260 * k * s, sy_ + 40 * k * s], fill=(30, 50, 20, 60))
         tb, tt = px(x, y), px(x + sway * 0.3, y - 330 * k * 1.6)
         d.line([tb, tt], fill=(110, 74, 44, 255), width=max(1, round(30 * k * s)))
         for dx, dy, r, col in ((0, -680, 190, (84, 150, 70)), (-150, -560, 150, (70, 136, 60)),
@@ -1063,7 +1115,7 @@ def _road_animate(d, t, px, s, visible, x0, vw, PW, birds):
             d.ellipse([cx - r_, cy - r_ * 0.9, cx + r_, cy + r_ * 0.9], fill=col + (255,), outline=OUT + (255,),
                       width=max(1, round(4 * k * s)))
     u = (t * 0.09) % 1.0                                                                     # an auto, driving away
-    y = 1700 - (1700 - ROAD_VY - 20) * u
+    y = 1320 - (1320 - ROAD_VY - 20) * u
     k = 0.08 + 0.9 * (y - ROAD_VY) / (1920 - ROAD_VY)
     x = ROAD_VX - 0.25 * (ROAD_VX - _road_edge(-1, y, PW))
     if visible(x, 400):
@@ -1076,7 +1128,7 @@ def _road_animate(d, t, px, s, visible, x0, vw, PW, birds):
             d.ellipse([cx + wx - 22 * k * s, cy - 30 * k * s, cx + wx + 22 * k * s, cy + 14 * k * s], fill=(24, 24, 26, 255))
         d.rectangle([cx - w * 0.3, cy - h * 0.8, cx + w * 0.3, cy - h * 0.5], fill=(200, 60, 40, 255))
     u = (t * 0.07 + 0.5) % 1.0                                                               # a car, coming toward us
-    y = ROAD_VY + 20 + (1750 - ROAD_VY) * u * u
+    y = ROAD_VY + 20 + (1300 - ROAD_VY) * u * u
     k = 0.08 + 0.9 * (y - ROAD_VY) / (1920 - ROAD_VY)
     x = ROAD_VX + 0.3 * (_road_edge(1, y, PW) - ROAD_VX)
     if visible(x, 400) and u < 0.97:
@@ -1087,6 +1139,36 @@ def _road_animate(d, t, px, s, visible, x0, vw, PW, birds):
         d.rectangle([cx - w * 0.38, cy - h * 0.92, cx + w * 0.38, cy - h * 0.55], fill=(170, 210, 236, 255))
         for hx in (-w * 0.34, w * 0.34):
             d.ellipse([cx + hx - 18 * k * s, cy - h * 0.38, cx + hx + 18 * k * s, cy - h * 0.18], fill=(255, 246, 200, 255))
+    for j in range(2):                                                                       # cloud shadows
+        X = (t * 22 + j * 1500) % (PW + 1400) - 700
+        cx, cy = px(X, 1500 + 160 * j)
+        r = 520 * s
+        d.ellipse([cx - r, cy - r * 0.18, cx + r, cy + r * 0.18], fill=(20, 30, 40, 34))
+    for side, y, k in _road_trees():                                                       # falling leaves
+        if k < 0.45:
+            continue
+        x = _road_edge(side, y, PW) + side * (260 + 300 * k)
+        for q in range(3):
+            uu = (t * 0.35 + q / 3 + y * 0.001) % 1.0
+            lx, ly = px(x + (q - 1) * 120 * k + 50 * k * math.sin(t * 2 + q), y - 600 * k + 650 * k * uu)
+            r = 9 * k * s
+            d.ellipse([lx - r, ly - r * 0.5, lx + r, ly + r * 0.5], fill=(120, 170, 70, int(255 * (1 - uu))))
+    u = (t * 0.06 + 0.25) % 1.0                                                              # a cyclist on the footpath
+    y = 1650 - (1650 - ROAD_VY - 30) * u
+    k = 0.08 + 0.9 * (y - ROAD_VY) / (1920 - ROAD_VY)
+    x = _road_edge(1, y, PW) + 60 * k
+    if visible(x, 300):
+        cx, cy = px(x, y)
+        q = k * s
+        for wx in (-60, 60):
+            d.ellipse([cx + wx * q - 34 * q, cy - 68 * q, cx + wx * q + 34 * q, cy], outline=(30, 30, 34, 255),
+                      width=max(1, round(6 * q)))
+        d.line([(cx - 60 * q, cy - 34 * q), (cx, cy - 90 * q), (cx + 60 * q, cy - 34 * q)], fill=(40, 120, 200, 255),
+               width=max(1, round(7 * q)))
+        d.rectangle([cx - 18 * q, cy - 220 * q, cx + 18 * q, cy - 110 * q], fill=(230, 120, 40, 255))
+        d.ellipse([cx - 22 * q, cy - 270 * q, cx + 22 * q, cy - 226 * q], fill=(230, 180, 140, 255))
+        leg = 30 * q * math.sin(t * 9)
+        d.line([(cx, cy - 110 * q), (cx + leg, cy - 50 * q)], fill=(40, 40, 60, 255), width=max(1, round(10 * q)))
     birds(d, x0, vw, t, px, s, 4, 300)
 
 
