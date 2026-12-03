@@ -3748,6 +3748,8 @@ class FlatComposer:
             if action in ("lie_sleep", "wake_jolt") and not walk and lay.get("type") in ("wide", "single"):
                 lx, lf, _hx = self._lie_place(a, sp)           # asleep: head toward the middle, room for the alarm
                 a = dict(a, x=lx, face=lf)
+                if lay.get("type") == "single" and len(lay["actors"]) == 1:   # alone on screen: big and centred
+                    a = dict(a, scale=0.72, x=FW * 0.66, g=a["g"] - 160)
             reach_down = action in stick.TWO_PERSON and any(  # poking / shaking someone asleep on the floor
                 self._sleeping(sc, o["cid"], t) for o in lay["actors"] if o["cid"] != cid)
             still = speaking and line.action == "idle"
@@ -3828,6 +3830,17 @@ class FlatComposer:
                     fx += lo - min(ends)
                 elif max(ends) > hi:
                     fx -= max(ends) - hi
+            if action in ("lie_sleep", "wake_jolt") and bid in ("flat_bedroom", "flat_home") and not walk:
+                hk_ = scale_px * sp.get("height", 1.0)   # asleep indoors: a mattress and a pillow under them
+                d_ = ImageDraw.Draw(im)
+                x0m, x1m = min(fx - 1150 * hk_, fx + 1150 * hk_), max(fx - 1150 * hk_, fx + 1150 * hk_)
+                d_.rounded_rectangle([x0m, fy - 210 * hk_, x1m, fy + 70 * hk_], radius=40 * hk_, fill=(120, 140, 200),
+                                     outline=OUT, width=max(1, round(5 * hk_)))
+                d_.rounded_rectangle([x0m + 20 * hk_, fy - 240 * hk_, x1m - 20 * hk_, fy - 150 * hk_], radius=40 * hk_,
+                                     fill=(236, 236, 246), outline=OUT, width=max(1, round(4 * hk_)))
+                hx_ = fx - a["face"] * 960 * hk_ * -1
+                d_.ellipse([hx_ - 190 * hk_, fy - 330 * hk_, hx_ + 190 * hk_, fy - 150 * hk_], fill=(250, 250, 250),
+                           outline=OUT, width=max(1, round(4 * hk_)))
             if a["g"] < FH and not pose.get("cloud"):   # feet in the frame: soft shadow on the ground
                 wpx = round((300 if sp["kind"] in ("human", "stick") else 360) * scale_px)
                 sh = _shadow(wpx, max(2, round(wpx * 0.12)))

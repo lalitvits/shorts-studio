@@ -214,9 +214,12 @@ def slapstick_pose(p: dict, action: str, emotion: str, t: float):
         p.update(rot=90, piv=-450, ty=LIE)
         p["L"] = p["R"] = ("ik", 30, -560 + 8 * s(t * 1.6))
         p["kick"] = 0.15
-        p["emo"] = "sleepy"
-        p["eyes"] = "closed"
-        fx.add("snore")
+        if emotion in ("neutral", "sleepy", "happy", "relieved"):   # really asleep
+            p["emo"] = "sleepy"
+            p["eyes"] = "closed"
+            fx.add("snore")
+        else:                                             # lying awake (pretending to sleep): eyes open, the feeling shows
+            p["emo"] = emotion
     elif action == "sleep_stand":                         # nods off standing up, swaying
         p.update(rot=5 * s(t * 1.4), piv=-20)
         p["head_dy"] = 18
