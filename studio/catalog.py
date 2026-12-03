@@ -207,6 +207,11 @@ _FLAT = {
         kind="human", skin=(250, 232, 216), top="tshirt", top_color=(206, 40, 44), stripes=(250, 246, 240),
         bottom="pants", bottom_color=(36, 36, 42), hat=None, hair="spiky", hair_color=(236, 112, 30), mustache=False,
         halo=True, female=False, height=0.98, build=0.9, shoe=(30, 30, 34))),
+    "flat_lalit_rider": ("Flat: Lalit on his red motorbike", False, dict(
+        kind="human", skin=(242, 198, 158), top="open_shirt", top_color=(250, 250, 246), shirt_color=(70, 130, 200),
+        bottom="pants", bottom_color=(44, 64, 110), hat=None, hair="real_side", hair_color=(66, 44, 30), mustache=False,
+        stubble=True, watch=True, female=False, height=1.02, build=0.94, shoe=(245, 245, 245), vehicle="bike",
+        vehicle_color=(206, 60, 40))),
     "flat_cool_dog": ("Flat: Cool dog (sunglasses, cap, gold chain)", False, dict(
         kind="dog", color=(150, 96, 56), light=(206, 160, 112), shades=True, cap=(40, 96, 210), chain=True,
         height=1.05)),
