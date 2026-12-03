@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
-        "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop",
+        "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
         "flat_bonfire")
 
 
@@ -968,6 +968,128 @@ def _wine_shop(im, d, P, L, PW, ps, rnd):
         d.ellipse(P(x - 7, y - 4, x + 7, y + 4), fill=(160, 130, 96))
 
 
+ROAD_VX, ROAD_VY = 1300, 860          # the vanishing point of flat_road (picture units)
+
+
+def _road_edge(side, y, PW):
+    u = (y - ROAD_VY) / (1920 - ROAD_VY)
+    return ROAD_VX + side * (30 + u * PW * 0.36)
+
+
+def _road(im, d, P, L, PW, ps, rnd):
+    """A straight city-outskirts road running to the horizon: blue sky, a line of trees and a boundary wall on both
+    sides, footpaths with black-and-white kerbs, street lamps, a dashed centre line. Clouds, swaying trees, birds and
+    traffic are drawn in _road_animate."""
+    _sky(d, im.width, ps, [(0, (70, 150, 236)), (500, (130, 196, 246)), (ROAD_VY, (214, 236, 250))])
+    vx, vy = ROAD_VX, ROAD_VY
+
+    def poly(pts, fill, w=0):
+        d.polygon([tuple(P(*p)) for p in pts], fill=fill, outline=OUT if w else None, width=L(w) if w else 0)
+    d.rectangle(P(0, vy - 6, PW, 1920), fill=(150, 176, 96))                                  # ground
+    for side in (-1, 1):                                                                     # boundary walls
+        far, near = _road_edge(side, vy, PW) + side * 90, side * (PW * 0.75) + vx
+        poly([(far, vy - 40), (far + side * 30, vy - 46), (near + side * 400, 980), (near, 1060)], (214, 196, 170))
+        poly([(far, vy - 40), (far + side * 30, vy - 46), (near + side * 400, 980), (near + side * 400, 940),
+              (far + side * 30, vy - 56)], (236, 222, 196))
+    for side in (-1, 1):                                                                     # footpaths and kerbs
+        e_far, e_near = _road_edge(side, vy, PW), _road_edge(side, 1920, PW)
+        poly([(e_far, vy), (e_far + side * 70, vy), (e_near + side * 560, 1920), (e_near, 1920)], (196, 190, 180))
+        n = 26
+        for i in range(n):                                                                   # kerb stones
+            y0 = vy + (1920 - vy) * (i / n) ** 1.6
+            y1 = vy + (1920 - vy) * ((i + 1) / n) ** 1.6
+            x0, x1 = _road_edge(side, y0, PW), _road_edge(side, y1, PW)
+            wd0, wd1 = 6 + 70 * (y0 - vy) / (1920 - vy), 6 + 70 * (y1 - vy) / (1920 - vy)
+            poly([(x0, y0), (x0 + side * wd0, y0), (x1 + side * wd1, y1), (x1, y1)],
+                 (30, 30, 34) if i % 2 else (246, 246, 240))
+    poly([(_road_edge(-1, vy, PW), vy), (_road_edge(1, vy, PW), vy), (_road_edge(1, 1920, PW), 1920),
+          (_road_edge(-1, 1920, PW), 1920)], (92, 96, 104))                                  # the road
+    for i in range(14):                                                                      # road texture
+        y = vy + (1920 - vy) * (i / 14) ** 1.5
+        d.line(P(_road_edge(-1, y, PW) + 20, y, _road_edge(1, y, PW) - 20, y), fill=(100, 104, 112), width=L(2))
+    y = vy + 4                                                                                # centre dashes
+    while y < 1920:
+        u = (y - vy) / (1920 - vy)
+        ln_, gap, w = 18 + 240 * u, 14 + 190 * u, 3 + 22 * u
+        poly([(vx - w / 2, y), (vx + w / 2, y), (vx + w * 0.6, min(1920, y + ln_)), (vx - w * 0.6, min(1920, y + ln_))],
+             (246, 246, 240))
+        y += ln_ + gap
+    for side in (-1, 1):                                                                     # street lamps
+        for i in range(5):
+            u = (i / 5) ** 1.7
+            yb = vy + 30 + u * (1500 - vy)
+            k = 0.15 + 0.9 * (yb - vy) / (1920 - vy)
+            x = _road_edge(side, yb, PW) + side * 130 * k
+            d.rectangle(P(x - 6 * k, yb - 520 * k, x + 6 * k, yb), fill=(120, 126, 136))
+            d.line(P(x, yb - 520 * k, x - side * 90 * k, yb - 540 * k), fill=(120, 126, 136), width=L(max(1, 8 * k)))
+            d.ellipse(P(x - side * 90 * k - 22 * k, yb - 552 * k, x - side * 90 * k + 22 * k, yb - 530 * k),
+                      fill=(240, 240, 230))
+
+
+def _road_trees():
+    out = []
+    for side in (-1, 1):
+        for i in range(9, -1, -1):
+            u = (i / 9) ** 1.8
+            y = ROAD_VY + 10 + u * (1350 - ROAD_VY)
+            k = 0.1 + 0.95 * (y - ROAD_VY) / (1920 - ROAD_VY)
+            out.append((side, y, k))
+    return out
+
+
+def _road_animate(d, t, px, s, visible, x0, vw, PW, birds):
+    """flat_road: clouds drift, the trees sway in the breeze, an auto-rickshaw drives away up the road and a car comes
+    toward us in the other lane, birds fly over."""
+    for j, (X, Y, sp, sc_) in enumerate(((300, 260, 14, 1.0), (900, 420, 9, 1.3), (1500, 330, 12, 0.9),
+                                         (2100, 480, 10, 1.1), (2700, 300, 11, 1.2), (3300, 520, 8, 0.8))):
+        Xc = (X + t * sp) % (PW + 800) - 400                                               # clouds
+        if visible(Xc, 500):
+            cx, cy = px(Xc, Y)
+            for dx, dy, r in ((-110, 10, 80), (0, -30, 110), (110, 10, 85), (40, 30, 80), (-50, 30, 70)):
+                r_ = r * sc_ * s
+                d.ellipse([cx + dx * sc_ * s - r_, cy + dy * sc_ * s - r_, cx + dx * sc_ * s + r_, cy + dy * sc_ * s + r_],
+                          fill=(255, 255, 255, 245))
+    for side, y, k in _road_trees():                                                       # trees, swaying
+        x = _road_edge(side, y, PW) + side * (260 + 300 * k)
+        if not visible(x, 600):
+            continue
+        sway = 10 * k * math.sin(t * 1.6 + y * 0.01)
+        tb, tt = px(x, y), px(x + sway * 0.3, y - 330 * k * 1.6)
+        d.line([tb, tt], fill=(110, 74, 44, 255), width=max(1, round(30 * k * s)))
+        for dx, dy, r, col in ((0, -680, 190, (84, 150, 70)), (-150, -560, 150, (70, 136, 60)),
+                               (150, -560, 155, (78, 146, 66)), (0, -520, 170, (92, 160, 76))):
+            cx, cy = px(x + (dx + sway * (1.4 if dy < -600 else 1.0)) * 1 * k / max(k, 1e-6) * k, y + dy * k)
+            r_ = r * k * s
+            d.ellipse([cx - r_, cy - r_ * 0.9, cx + r_, cy + r_ * 0.9], fill=col + (255,), outline=OUT + (255,),
+                      width=max(1, round(4 * k * s)))
+    u = (t * 0.09) % 1.0                                                                     # an auto, driving away
+    y = 1700 - (1700 - ROAD_VY - 20) * u
+    k = 0.08 + 0.9 * (y - ROAD_VY) / (1920 - ROAD_VY)
+    x = ROAD_VX - 0.25 * (ROAD_VX - _road_edge(-1, y, PW))
+    if visible(x, 400):
+        cx, cy = px(x, y)
+        w, h = 200 * k * s, 210 * k * s
+        d.rounded_rectangle([cx - w / 2, cy - h, cx + w / 2, cy - h * 0.25], radius=30 * k * s, fill=(40, 40, 44, 255),
+                            outline=OUT + (255,), width=max(1, round(4 * k * s)))
+        d.rectangle([cx - w / 2, cy - h * 0.35, cx + w / 2, cy - h * 0.05], fill=(250, 200, 40, 255), outline=OUT + (255,))
+        for wx in (-w * 0.35, w * 0.35):
+            d.ellipse([cx + wx - 22 * k * s, cy - 30 * k * s, cx + wx + 22 * k * s, cy + 14 * k * s], fill=(24, 24, 26, 255))
+        d.rectangle([cx - w * 0.3, cy - h * 0.8, cx + w * 0.3, cy - h * 0.5], fill=(200, 60, 40, 255))
+    u = (t * 0.07 + 0.5) % 1.0                                                               # a car, coming toward us
+    y = ROAD_VY + 20 + (1750 - ROAD_VY) * u * u
+    k = 0.08 + 0.9 * (y - ROAD_VY) / (1920 - ROAD_VY)
+    x = ROAD_VX + 0.3 * (_road_edge(1, y, PW) - ROAD_VX)
+    if visible(x, 400) and u < 0.97:
+        cx, cy = px(x, y)
+        w, h = 300 * k * s, 200 * k * s
+        d.rounded_rectangle([cx - w / 2, cy - h, cx + w / 2, cy], radius=26 * k * s, fill=(214, 50, 44, 255),
+                            outline=OUT + (255,), width=max(1, round(4 * k * s)))
+        d.rectangle([cx - w * 0.38, cy - h * 0.92, cx + w * 0.38, cy - h * 0.55], fill=(170, 210, 236, 255))
+        for hx in (-w * 0.34, w * 0.34):
+            d.ellipse([cx + hx - 18 * k * s, cy - h * 0.38, cx + hx + 18 * k * s, cy - h * 0.18], fill=(255, 246, 200, 255))
+    birds(d, x0, vw, t, px, s, 4, 300)
+
+
 def _white(im, d, P, L, PW, ps, rnd):
     """Plain white, the classic stickman look: only a faint floor line."""
     d.rectangle(P(0, 0, PW, 1920), fill=(252, 252, 250))
@@ -1022,7 +1144,7 @@ def _doodle(im, d, P, L, PW, ps, rnd):
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
-        "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop,
+        "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
         "flat_bonfire": _bonfire}
 
 
@@ -1071,6 +1193,8 @@ def animate(d, bid: str, t: float, px, s: float, visible, x0: float, vw: float, 
         _home_animate(d, t, px, s, visible)
     if bid == "flat_bonfire":
         _bonfire_animate(d, t, px, s, visible)
+    if bid == "flat_road":
+        _road_animate(d, t, px, s, visible, x0, vw, PW, birds)
     if bid == "flat_chai_tapri":
         _tapri_animate(d, t, px, s, visible, x0, vw, PW, birds)
     elif bid == "flat_sabzi_mandi":

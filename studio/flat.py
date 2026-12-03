@@ -30,7 +30,7 @@ OL = 5.5                    # outline width (world units)
 FW, FH = 1080, 1920         # frame in world units
 STRONG = {"angry", "shocked", "surprised", "crying", "laughing", "scared", "excited"}
 # where the camera looks in a place whose key part must stay in view (picture x): next to the bathroom door
-VIEW_CENTRE = {"flat_bathroom": 1720, "flat_bonfire": 1300}
+VIEW_CENTRE = {"flat_bathroom": 1720, "flat_bonfire": 1300, "flat_road": 1300}
 # the camera move that suits a line's emotion (when the line's move is "auto")
 MOVE_FOR = {"scared": "push_in", "worried": "push_in", "sad": "push_in", "crying": "push_in",
             "thinking": "push_in", "shocked": "punch_in", "surprised": "punch_in", "angry": "shake",
