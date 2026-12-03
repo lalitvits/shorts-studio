@@ -104,6 +104,12 @@ def char_spec(c: dict) -> dict:
         sp["top_color"] = OUTFIT_COLORS[o]
         if sp.get("kind") == "3d":
             sp["fallback"]["top_color"] = OUTFIT_COLORS[o]
+    pl = c.get("pillion")                             # someone riding behind on the vehicle: another look
+    if pl and sp.get("vehicle") and LOOKS.get(pl.get("look") if isinstance(pl, dict) else pl):
+        pc = pl if isinstance(pl, dict) else {"look": pl}
+        psp = char_spec(pc)
+        psp["vehicle"] = "seat"                         # sits on the seat: no vehicle of their own
+        sp["pillion"] = psp
     return sp
 
 
@@ -1309,6 +1315,12 @@ def draw_human(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t):
         stick.cartoon_fx(Pen(im, ox, oy, s), set(pose.get("fx", ())), 0, -890, 104, t, sp["skin"])
         return
     veh = sp.get("vehicle") if pose.get("ride") is not None and view != "back" else None
+    if veh and sp.get("pillion"):                    # the passenger sits behind: drawn first, peeking over a shoulder
+        pp = dict(pose, L=("fk", 12, -6), R=("ik", 90, -690), dx=pose["dx"] + 130, dy=pose["dy"] - 150)
+        draw_human(im, ox, oy, s * 0.92, sp["pillion"], view, pp, "happy", 0.0, blink, t)
+    if veh == "seat":                                # a passenger: no vehicle or pedals of their own, legs hidden
+        veh = None
+        pose = dict(pose, ride=None, hide_legs=True)
     if veh:                                          # riding a scooter / motorbike: hands on the grips
         pose = dict(pose, L=("ik", 180, -580), R=("ik", 180, -580))
     if pose.get("cycle") and view != "back" and not sp.get("vehicle"):   # standing with a cycle: it is beside them
@@ -1387,7 +1399,8 @@ def draw_human(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t):
                 pen.limb([hip, knee, foot], (40 if not dress else 36) * lw ** 0.5, col)
             pen.ellipse(foot[0] - 50 + side * 10, floor - 18, foot[0] + 50 + side * 10, floor + 18,
                         sp.get("shoe", (44, 40, 42)))
-    for side in ((-1, 1) if pose.get("ride") is None and not sit and not squat and not floorsit else ()):   # (a vehicle hides the legs)
+    for side in ((-1, 1) if pose.get("ride") is None and not sit and not squat and not floorsit
+                 and not pose.get("hide_legs") else ()):   # (a vehicle hides the legs)
         sw = 26 * math.sin(wk * 8) * side if wk else 0
         top, foot = (side * 44 * lw, hip_y), (side * 50 * lw + sw, -34)
         if side > 0 and pose.get("kick"):              # a kick: the right leg swings forward
@@ -1772,7 +1785,11 @@ def draw_human_side(im, ox, oy, s, sp, pose, emotion, mouth, blink, t):
 
     veh = sp.get("vehicle") if pose.get("ride") is not None else None
     if veh:                                           # on the motorbike: the bike under them, legs bent onto it
-        _vehicle_side(Pen(im, ox + pose["dx"] * s, oy, s), veh, sp.get("vehicle_color", (30, 30, 34)), 1, t)
+        if veh != "seat":
+            _vehicle_side(Pen(im, ox + pose["dx"] * s, oy, s), veh, sp.get("vehicle_color", (30, 30, 34)), 1, t)
+        if sp.get("pillion"):                         # the passenger behind, a little higher on the back seat
+            pp = dict(pose, L=("ik", 140, -600), R=("ik", 140, -600))   # hands forward, on the rider's waist
+            draw_human_side(im, ox + (pose["dx"] - 200) * s, oy - 30 * s, s, sp["pillion"], pp, "happy", 0.0, 0.0, t)
 
         def leg(sign, far):                           # noqa: F811
             col = bc if sp["bottom"] != "shorts" else skin
@@ -3741,7 +3758,7 @@ class FlatComposer:
             elif action in ("walk_in", "walk_out", "appear", "run_in", "run_out", "ride_out", "sneak_in"):
                 action = "talk" if speaking else "idle"
             elif action == "ride_in":                  # arrived on the cycle: stands with it
-                action = "talk" if speaking else "idle"
+                action = "ride_cycle" if sp.get("vehicle") else ("talk" if speaking else "idle")   # a motorbike: stays on
             mv = self._moved_x(sc, cid, a, lay, x0, z, t)       # walked up to the stove / to someone
             if mv is not None and not walk:
                 a = dict(a, x=mv[0], face=mv[1])
