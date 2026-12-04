@@ -20,6 +20,10 @@ from pathlib import Path
 from PIL import Image, ImageEnhance
 
 STAGE = Path(__file__).resolve().parent / "web3d" / "stage.html"
+# Characters made in other apps (Ready Player Me avatars and other rigged .glb files), one file per model:
+# assets/models/<model>.glb. They are kept local (not in the public repo). GLB_HEIGHT: their height in 3D units.
+MODELS = Path(__file__).resolve().parents[1] / "assets" / "models"
+GLB_HEIGHT = {"nancy": 1.66}
 UNIT = 560          # flat-world units per 3D unit (a 3D character is about 1.75 units tall)
 VIBRANCE = 1.2      # colour saturation of the 3D characters (1.0 = exactly the model's colours)
 
@@ -69,9 +73,9 @@ class _Worker:
             job = self.q.get()
             if job is None:
                 break
-            args, fut = job
+            expr, args, fut = job
             try:
-                fut.set_result(page.evaluate("o => R3.render(o)", args))
+                fut.set_result(page.evaluate(expr, args))
             except Exception as e:  # noqa: BLE001
                 fut.set_exception(e)
         try:
@@ -80,10 +84,12 @@ class _Worker:
         except Exception:  # noqa: BLE001
             pass
 
-    def call(self, args: dict):
+    def call(self, args, expr: str = "o => R3.render(o)", timeout: float = 60):
         fut: Future = Future()
-        self.q.put((args, fut))
-        return fut.result(timeout=60)
+        self.q.put((expr, args, fut))
+        return fut.result(timeout=timeout)
+
+    loaded: set = set()
 
 
 _W: _Worker | None = None
@@ -116,6 +122,12 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
     w = _worker()
     if w.error:
         return None
+    if model in GLB_HEIGHT and not (MODELS / f"{model}.glb").exists():
+        model = "woman"                     # the model file is not on this computer: a built 3D woman stands in
+    if model not in w.loaded and (MODELS / f"{model}.glb").exists():
+        b64 = base64.b64encode((MODELS / f"{model}.glb").read_bytes()).decode("ascii")
+        w.call([model, b64, GLB_HEIGHT.get(model, 1.68)], "a => R3.loadGLB(a[0], a[1], a[2])", 120)
+        w.loaded.add(model)
     r = w.call(dict(kind=model, action=action, mood=MOODS.get(emotion, "neutral"), t=t, mouth=mouth, blink=blink,
                     rotY=rot_y, ppu=ppu, below=below_px))
     im = Image.open(io.BytesIO(base64.b64decode(r["png"].split(",", 1)[1]))).convert("RGBA")

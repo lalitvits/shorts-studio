@@ -10,3 +10,6 @@ my_backgrounds/*
 
 # your own cut-out prop pictures (may contain brand logos): kept local, not in the public repo
 assets/props/
+
+# characters from other apps (.glb avatars, maybe of real or famous people): kept local
+assets/models/

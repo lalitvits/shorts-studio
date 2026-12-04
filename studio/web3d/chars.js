@@ -618,18 +618,152 @@
     F.blush.forEach(function(b){ b.visible = !!on.blush; });
   }
 
+
+  /* ---------------------------------------------------------------- characters from a .glb file
+     A Ready Player Me style avatar (bones Hips, Spine, Spine1, Spine2, Neck, Head, LeftShoulder, LeftArm, LeftForeArm,
+     LeftHand, LeftUpLeg, LeftLeg, LeftFoot and the Right ones; shape keys mouthOpen and mouthSmile). Python loads the
+     file once with R3.loadGLB(name, base64); the same poses as the built characters then drive its bones. Each bone is
+     turned in world space from a reference pose (standing, arms hanging at the sides), so the file's own bone axes and
+     its T-pose do not matter. */
+  var GLB = {};
+  var BONES = ['Hips','Spine','Spine1','Spine2','Neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand',
+               'RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot',
+               'RightUpLeg','RightLeg','RightFoot'];
+  function b64buf(b64){
+    var bin = atob(b64), u = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u.buffer;
+  }
+  function loadGLB(name, b64, height){
+    if(!renderer) init();
+    if(GLB[name]) return Promise.resolve(true);
+    return new Promise(function(res, rej){
+      new THREE.GLTFLoader().parse(b64buf(b64), '', function(gltf){
+        var model = gltf.scene, B = {}, morph = [];
+        model.updateMatrixWorld(true);
+        var box = new THREE.Box3().setFromObject(model), h = box.max.y - box.min.y;
+        var sc = (height || 1.68)/h;
+        model.scale.setScalar(sc);
+        model.position.y = -box.min.y*sc;
+        var pivot = new THREE.Group(), inner = new THREE.Group();
+        inner.add(model); pivot.add(inner); scene.add(pivot);
+        model.traverse(function(n){
+          if(n.isMesh){
+            n.castShadow = true; n.frustumCulled = false;
+            if(n.material){ n.material.metalness = 0; if(n.material.map) n.material.map.encoding = THREE.sRGBEncoding; }
+            if(n.morphTargetDictionary) morph.push(n);
+          }
+          if(n.isBone && BONES.indexOf(n.name) >= 0 && !B[n.name]) B[n.name] = n;
+        });
+        pivot.updateMatrixWorld(true);
+        var bind = {}, rest = {};
+        BONES.forEach(function(k){ if(B[k]){ bind[k] = B[k].getWorldQuaternion(new THREE.Quaternion()); rest[k] = B[k].quaternion.clone(); } });
+        var hip = B.Hips ? B.Hips.getWorldPosition(new THREE.Vector3()).y : 0.9;
+        inner.position.y = -hip;                       /* the pivot sits at the hips, like the built characters' root */
+        // reference pose: the T-pose's arms brought down to the sides (palms in)
+        // measured from the file: each arm bone's own direction, so T-pose and A-pose files both work
+        var down = {}, DOWN = new THREE.Vector3(0, -1, 0);
+        [['Left', 'L'], ['Right', 'R']].forEach(function(s){
+          [['Arm', 'ForeArm'], ['ForeArm', 'Hand'], ['Hand', 'HandMiddle1']].forEach(function(pr){
+            var a = B[s[0] + pr[0]], b = model.getObjectByName(s[0] + pr[1]);
+            if(!a || !b){ down[s[1] + pr[0]] = new THREE.Quaternion(); return; }
+            var d = b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize();
+            down[s[1] + pr[0]] = new THREE.Quaternion().setFromUnitVectors(d, DOWN);
+          });
+        });
+        var P = {};
+        P.phone = mesh(new THREE.BoxGeometry(0.075, 0.15, 0.012), mat(0x2e323e, 0.3));
+        var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.14), new THREE.MeshBasicMaterial({color:col(0x7fc8f5)}));
+        scr.position.z = 0.0065; P.phone.add(scr);
+        P.cup = new THREE.Group();
+        P.cup.add(mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.07, 20), mat(0xf4f1ea, 0.4)));
+        P.book = new THREE.Group();
+        P.book.add(mesh(new THREE.BoxGeometry(0.17, 0.22, 0.025), mat(0xc0392b, 0.6)));
+        P.snack = mesh(new THREE.SphereGeometry(0.035, 16, 12), mat(0xe8b54a, 0.6));
+        for(var pk in P){ P[pk].visible = false; pivot.add(P[pk]); }
+        GLB[name] = {pivot:pivot, inner:inner, B:B, bind:bind, rest:rest, hip:hip, down:down, morph:morph, props:P};
+        res(true);
+      }, function(e){ rej(String(e && e.message || e)); });
+    });
+  }
+  var _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
+  function E(x, y, z){ return new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ')); }
+  function turn(G, name, delta){                    /* give bone `name` the world rotation delta * (its bind rotation) */
+    var b = G.B[name]; if(!b) return;
+    b.parent.updateWorldMatrix(true, false);
+    b.parent.getWorldQuaternion(_p);
+    b.quaternion.copy(_p.invert()).multiply(_q.copy(delta).multiply(G.bind[name]));
+  }
+  function applyGLB(G, cur, rotY, action, t){
+    var pv = G.pivot;
+    pv.rotation.set(0, 0, 0); pv.position.set(0, 0, 0);
+    var sitting = cur.bodyY < -0.15;
+    pv.position.y = sitting ? 0.80 + cur.bodyY : G.hip + cur.bodyY;
+    pv.updateMatrixWorld(true);
+    var root = E(cur.rootX, cur.rootY + rotY, 0);
+    pv.quaternion.copy(root);
+    pv.updateMatrixWorld(true);
+    // deltas are taken in the pivot's frame, then carried into the world by the pivot's turn
+    var spine = E(cur.spineX*0.8, cur.spineY, 0), sp3 = E(cur.spineX*0.27, cur.spineY/3, 0);
+    var W = function(q){ return root.clone().multiply(q); };
+    turn(G, 'Hips', W(new THREE.Quaternion()));
+    turn(G, 'Spine', W(sp3)); turn(G, 'Spine1', W(sp3.clone().multiply(sp3)));
+    turn(G, 'Spine2', W(spine));
+    var head = E(cur.headX, cur.headY, cur.headZ);
+    turn(G, 'Neck', W(spine.clone().multiply(E(cur.headX*0.4, cur.headY*0.4, cur.headZ*0.4))));
+    turn(G, 'Head', W(spine.clone().multiply(head)));
+    [['L', 'Left'], ['R', 'Right']].forEach(function(s){
+      var x = s[0], n = s[1];
+      turn(G, n + 'Shoulder', W(spine));
+      var sh = spine.clone().multiply(E(cur['sh' + x + 'x'], x === 'R' ? cur.shRy : 0, cur['sh' + x + 'z']));
+      turn(G, n + 'Arm', W(sh.clone().multiply(G.down[x + 'Arm'])));
+      var el = sh.clone().multiply(E(cur['el' + x + 'x'], 0, cur['el' + x + 'z']));
+      turn(G, n + 'ForeArm', W(el.clone().multiply(G.down[x + 'ForeArm'])));
+      turn(G, n + 'Hand', W(el.clone().multiply(G.down[x + 'Hand'])));
+      var hip = E(cur['hip' + x + 'x'], 0, 0), knee = hip.clone().multiply(E(cur['knee' + x + 'x'], 0, 0));
+      turn(G, n + 'UpLeg', W(hip)); turn(G, n + 'Leg', W(knee));
+      turn(G, n + 'Foot', W(sitting ? knee : E(0, 0, 0)));
+    });
+    // face: an open mouth while speaking, a smile from the mood's mouth curve
+    var open = Math.min(1, Math.max(0, cur.mouthOpen*1.6)), smile = Math.min(1, Math.max(0, cur.curve*1.2));
+    G.morph.forEach(function(m){
+      var d = m.morphTargetDictionary;
+      if(d.mouthOpen != null) m.morphTargetInfluences[d.mouthOpen] = open;
+      if(d.mouthSmile != null) m.morphTargetInfluences[d.mouthSmile] = smile;
+    });
+    // the held prop, at the right hand
+    var want = PROP_FOR[action];
+    for(var k in G.props) G.props[k].visible = (k === want);
+    if(want && G.B.RightHand){
+      pv.updateMatrixWorld(true);
+      var hp = G.B.RightHand.getWorldPosition(new THREE.Vector3());
+      var ep = G.B.RightForeArm.getWorldPosition(new THREE.Vector3());
+      var dir = hp.clone().sub(ep).normalize();
+      var pr = G.props[want];
+      pr.position.copy(pv.worldToLocal(hp.clone().add(dir.multiplyScalar(0.07))));
+      pr.rotation.set(want === 'phone' && (action === 'use_phone' || action === 'sit_phone') ? -0.9 : 0, 0, 0);
+      if(want === 'book'){ pr.rotation.x = -1.1; pr.position.x += 0.06; }
+    }
+  }
+
   /* ---------------------------------------------------------------- render one picture
      o = {kind, action, mood, t, mouth, blink (0 open .. 1 shut), rotY, ppu (pixels per unit), below (pixels from feet to
      frame bottom, or null)}. Returns {png, w, h, ax, ay}: a transparent PNG and the pixel position of the feet. */
   var HW = 1.15, TOP = 1.25, BOT = 1.0;
   function render(o){
     if(!renderer) init();
-    if(!CH[o.kind]) CH[o.kind] = build(o.kind);
+    var glb = GLB[o.kind];
+    if(!glb && !CH[o.kind]) CH[o.kind] = build(o.kind);
     for(var k in CH) CH[k].root.visible = (k === o.kind);
-    var rig = CH[o.kind];
+    for(var g in GLB) GLB[g].pivot.visible = (g === o.kind);
     var cur = pose(o.t, o.action, o.mood, o.mouth);
-    apply(rig, cur, 1 - 0.88*(o.blink || 0), o.rotY || 0);
-    effects(rig, o.action, MOODS[o.mood] || MOODS.neutral, o.t);
+    if(glb){
+      applyGLB(glb, cur, o.rotY || 0, o.action, o.t);
+    } else {
+      var rig = CH[o.kind];
+      apply(rig, cur, 1 - 0.88*(o.blink || 0), o.rotY || 0);
+      effects(rig, o.action, MOODS[o.mood] || MOODS.neutral, o.t);
+    }
     stool.visible = o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep');
 
     var target = new THREE.Vector3(0, TARGET_Y, 0);
@@ -649,5 +783,5 @@
     return {png: renderer.domElement.toDataURL('image/png'), w: W, h: H, ax: ax, ay: ay};
   }
 
-  window.R3 = {render: render, kinds: Object.keys(MATS)};
+  window.R3 = {render: render, kinds: Object.keys(MATS), loadGLB: loadGLB, hasGLB: function(n){ return !!GLB[n]; }};
 })();
