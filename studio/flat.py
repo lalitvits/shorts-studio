@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 import zlib
 from collections import OrderedDict
 from functools import lru_cache
@@ -105,6 +106,12 @@ def char_spec(c: dict) -> dict:
         sp["top_color"] = OUTFIT_COLORS[o]
         if sp.get("kind") == "3d":
             sp["fallback"]["top_color"] = OUTFIT_COLORS[o]
+    if c.get("vehicle") in ("bike", "scooter"):       # rides a motorbike / scooter in every scene (any look)
+        sp["vehicle"] = c["vehicle"]
+        vc = str(c.get("vehicle_color") or "")
+        if re.fullmatch(r"#?[0-9a-fA-F]{6}", vc):
+            vc = vc.lstrip("#")
+            sp["vehicle_color"] = tuple(int(vc[i:i + 2], 16) for i in (0, 2, 4))
     pl = c.get("pillion")                             # someone riding behind on the vehicle: another look
     if pl and sp.get("vehicle") and LOOKS.get(pl.get("look") if isinstance(pl, dict) else pl):
         pc = pl if isinstance(pl, dict) else {"look": pl}
@@ -3699,10 +3706,15 @@ class FlatComposer:
         mouth = mq if speaking and not still else 0.0
         ppu = a["scale"] * k * three_d.UNIT * sp.get("height", 1.0)
         below = (FH - a["g"]) * k if a["g"] > FH * 0.9 else None
-        ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, round(blink, 1), tq,
+        bike = None                         # on a motorbike: the 3D bike under them (and whoever rides pillion)
+        if sp.get("vehicle") in ("bike", "scooter"):
+            pl = sp.get("pillion")
+            bike = dict(color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
+                        moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None)
+        ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, round(blink, 1), tq, str(bike),
               round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():
-            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below, furn)
+            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below, furn, bike=bike)
             return _trim(r[0], *r[1]) if r else r
         return self.sprites.get(ck, make)
 

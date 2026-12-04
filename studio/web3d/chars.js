@@ -881,6 +881,100 @@
     return 1.35;
   }
 
+
+  /* ---------------------------------------------------------------- the motorbike
+     Front along +z, the rider's hips (the origin) on the seat; a pillion rider sits behind. Wheels turn while moving. */
+  var BIKE = null;
+  function buildBike(){
+    var G = new THREE.Group(), K = {group: G, wheels: []};
+    var paint = new THREE.MeshStandardMaterial({color: col(0xc0392b), roughness: 0.25, metalness: 0.35});
+    var black = mat(0x1d1e22, 0.6), rubber = mat(0x18181a, 0.9), chrome = new THREE.MeshStandardMaterial({color: col(0xd9dde2), roughness: 0.18, metalness: 0.95});
+    var grey = mat(0x5a5e66, 0.45), seatM = mat(0x241f1d, 0.55);
+    K.paint = paint;
+    function bx(w, h, d, m, x, y, z, parent){ var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; (parent || G).add(b); return b; }
+    function cy(r1, r2, h, m, x, y, z, parent, seg){ var c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg || 16), m); c.position.set(x, y, z); c.castShadow = true; (parent || G).add(c); return c; }
+    function rod(a, b, r, m){                                  /* a cylinder from point a to point b */
+      var va = new THREE.Vector3().fromArray(a), vb = new THREE.Vector3().fromArray(b), d = vb.clone().sub(va);
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 12), m);
+      c.position.copy(va).add(vb).multiplyScalar(0.5);
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); c.castShadow = true; G.add(c); return c;
+    }
+    var R = 0.31, AY = 0.31 - 0.84;                            /* wheel radius; axle height below the hips */
+    [[0.72, 'front'], [-0.66, 'rear']].forEach(function(w){
+      var wg = new THREE.Group(); wg.position.set(0, AY, w[0]); G.add(wg);
+      var spin = new THREE.Group(); spin.rotation.z = Math.PI/2; wg.add(spin);
+      var tyre = new THREE.Mesh(new THREE.TorusGeometry(R - 0.055, 0.06, 14, 36), rubber); tyre.rotation.y = Math.PI/2; tyre.castShadow = true;
+      var rot = new THREE.Group(); rot.add(tyre); wg.add(rot);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.11, 0.018, 8, 30), chrome); rim.rotation.y = Math.PI/2; rot.add(rim);
+      for(var k = 0; k < 6; k++){                              /* alloy spokes */
+        var sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, R - 0.12, 0.035), grey);
+        sp.position.set(0, 0, 0); sp.geometry.translate(0, (R - 0.12)/2, 0); sp.rotation.x = k/6*Math.PI*2; rot.add(sp);
+      }
+      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 14), chrome); hub.rotation.z = Math.PI/2; rot.add(hub);
+      var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.01, 24), chrome); disc.rotation.z = Math.PI/2; disc.position.x = 0.07; rot.add(disc);
+      K.wheels.push(rot);
+      var guard = new THREE.Mesh(new THREE.TorusGeometry(R + 0.03, 0.035, 8, 20, Math.PI*0.8), w[1] === 'front' ? paint : black);
+      guard.rotation.y = Math.PI/2; guard.rotation.x = w[1] === 'front' ? 0.15 : -0.35; guard.position.set(0, AY, w[0]);
+      guard.rotation.order = 'YXZ'; guard.rotation.set(0, Math.PI/2, Math.PI*0.1 + (w[1] === 'front' ? 0.15 : -0.35));
+      G.add(guard);
+    });
+    /* frame, engine, exhaust */
+    rod([0, AY, -0.66], [0, -0.1, -0.15], 0.03, black);                       /* swing arm */
+    rod([0, -0.32, 0.38], [0, 0.0, 0.32], 0.035, black);                      /* down tube */
+    bx(0.26, 0.3, 0.36, grey, 0, -0.32, 0.08);                                /* engine */
+    for(var f = 0; f < 4; f++) bx(0.3, 0.025, 0.3, chrome, 0, -0.22 + f*0.045, 0.2);   /* cylinder fins */
+    cy(0.11, 0.11, 0.06, chrome, 0.14, -0.36, 0.05).rotation.z = Math.PI/2;   /* clutch cover */
+    rod([0.1, -0.4, 0.26], [0.17, -0.5, -0.05], 0.03, chrome);                /* exhaust pipe */
+    rod([0.17, -0.5, -0.05], [0.2, -0.38, -0.75], 0.055, chrome);             /* silencer */
+    /* tank, side panel, seat, tail */
+    var tank = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), paint); tank.scale.set(1.05, 0.72, 1.45); tank.position.set(0, 0.02, 0.33); tank.castShadow = true; G.add(tank);
+    bx(0.24, 0.2, 0.34, paint, 0, -0.14, -0.14);                              /* side panel */
+    var seat = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.82, 4, 2, 8), seatM); seat.position.set(0, -0.06, -0.3); seat.castShadow = true; G.add(seat);
+    bx(0.2, 0.08, 0.3, paint, 0, -0.04, -0.82);                               /* tail */
+    var tl = bx(0.14, 0.05, 0.02, new THREE.MeshBasicMaterial({color: col(0xff2a2a)}), 0, -0.04, -0.975);
+    bx(0.2, 0.12, 0.01, mat(0xf4f1ea, 0.5), 0, -0.2, -1.0);                    /* number plate */
+    rod([-0.16, -0.08, -0.55], [-0.16, -0.08, -0.85], 0.012, chrome);           /* grab rail */
+    rod([0.16, -0.08, -0.55], [0.16, -0.08, -0.85], 0.012, chrome);
+    /* front: forks, handlebar, headlight, mirrors */
+    [-0.1, 0.1].forEach(function(x){ rod([x, AY, 0.72], [x, 0.22, 0.52], 0.028, chrome); });
+    bx(0.26, 0.05, 0.06, black, 0, 0.22, 0.52);                               /* top clamp */
+    rod([-0.36, 0.3, 0.44], [0.36, 0.3, 0.44], 0.016, chrome);                /* handlebar */
+    [-0.36, 0.36].forEach(function(x){
+      cy(0.022, 0.022, 0.12, rubber, x + Math.sign(x)*0.03, 0.3, 0.44).rotation.z = Math.PI/2;   /* grips */
+      rod([x*0.8, 0.3, 0.46], [x*0.95, 0.52, 0.42], 0.008, chrome);             /* mirror stems */
+      var mir = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.015, 16), chrome); mir.rotation.x = Math.PI/2; mir.position.set(x*0.95, 0.54, 0.42); G.add(mir);
+    });
+    var hl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14, 0, Math.PI*2, 0, Math.PI/2), chrome); hl.rotation.x = Math.PI/2; hl.position.set(0, 0.12, 0.62); G.add(hl);
+    var lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), new THREE.MeshBasicMaterial({color: col(0xfff6d8)})); lens.position.set(0, 0.12, 0.625); G.add(lens);
+    cy(0.035, 0.035, 0.05, chrome, 0, 0.32, 0.5);                             /* speedometer */
+    [-1, 1].forEach(function(s){                                              /* footpegs: rider and pillion */
+      rod([s*0.12, -0.42, 0.12], [s*0.24, -0.42, 0.12], 0.015, chrome);
+      rod([s*0.12, -0.34, -0.42], [s*0.22, -0.34, -0.42], 0.012, chrome);
+    });
+    var stand = rod([0.1, -0.45, -0.05], [0.26, -0.84, -0.12], 0.014, black); K.stand = stand;
+    G.visible = false; scene.add(G);
+    return K;
+  }
+  /* riding: seated astride, feet on the pegs, hands on the bars (a gesture takes the hands off while standing still) */
+  var HANDS_FREE = {wave:1, point:1, talk:1, explain:1, shrug:1, think:1, facepalm:1, cheer:1, clap:1, thumbs_up:1,
+                    ok_sign:1, phone_call:1, stop:1, wipe_tears:1, arms_crossed:1};
+  function ridePose(tg, action, t, moving, pillion){
+    tg.bodyY = 0.1 + (moving ? 0.006*Math.sin(t*14) : 0); tg.rootX = 0;
+    tg.hipLx = tg.hipRx = -1.25; tg.kneeLx = tg.kneeRx = 1.45;
+    tg.spineX = pillion ? 0.08 : 0.2; tg.spineY = 0;
+    if(pillion){                                     /* hands on the rider's waist */
+      tg.shLx = tg.shRx = -0.75; tg.shLz = 0.32; tg.shRz = -0.32; tg.elLx = tg.elRx = -0.75; tg.elLz = tg.elRz = 0;
+      tg.kneeLx = tg.kneeRx = 1.25; tg.hipLx = tg.hipRx = -1.15;
+      return;
+    }
+    if(moving || !HANDS_FREE[action]){
+      tg.shLx = tg.shRx = -1.05; tg.shLz = 0.36; tg.shRz = -0.36; tg.elLx = tg.elRx = -0.35; tg.elLz = tg.elRz = 0; tg.shRy = 0;
+      if(!moving) tg.headY = 0.25*Math.sin(t*0.7);
+    } else {                                         /* one hand stays on the bar */
+      tg.shLx = -1.05; tg.shLz = 0.36; tg.elLx = -0.35; tg.elLz = 0;
+    }
+  }
+
   /* ---------------------------------------------------------------- render one picture
      o = {kind, action, mood, t, mouth, blink (0 open .. 1 shut), rotY, ppu (pixels per unit), below (pixels from feet to
      frame bottom, or null)}. Returns {png, w, h, ax, ay}: a transparent PNG and the pixel position of the feet. */
@@ -892,6 +986,7 @@
     for(var k in CH) CH[k].root.visible = (k === o.kind) && !o.furnOnly;
     for(var g in GLB) GLB[g].pivot.visible = (g === o.kind) && !o.furnOnly;
     var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && o.furn.type === 'sofa'));
+    if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
     var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
     if(inBed) cur.bodyY += FURN_BED_LIFT - 0.3*(cur.sitUp || 0);
     var shift = 0;                                     /* sitting up: the hips slide toward the pillow */
@@ -906,9 +1001,29 @@
       rig.root.position.x = sx; rig.root.position.z = sz;
       effects(rig, o.action, MOODS[o.mood] || MOODS.neutral, o.t);
     }
-    stool.visible = !o.furn && !o.furnOnly && (o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep'));
+    if(!BIKE) BIKE = buildBike();
+    BIKE.group.visible = !!o.bike && !o.furnOnly;
+    for(var pk in CH) if(pk.indexOf('#p') > 0) CH[pk].root.visible = false;
+    if(o.bike){
+      var ry = o.rotY || 0;
+      BIKE.paint.color = col(o.bike.color || '#c0392b');
+      BIKE.group.rotation.set(0, ry, 0); BIKE.group.position.set(0, 0.84, 0).add(new THREE.Vector3(Math.sin(ry)*0.08, 0, Math.cos(ry)*0.08));
+      BIKE.wheels.forEach(function(w){ w.rotation.x = o.bike.moving ? -o.t*18 : 0; });
+      BIKE.stand.visible = !o.bike.moving;
+      if(o.bike.pillion){                              /* the pillion rider, behind on the seat */
+        var pkey = o.bike.pillion + '#p';
+        if(!CH[pkey]) CH[pkey] = build(o.bike.pillion);
+        var P = CH[pkey]; P.root.visible = true;
+        var pc = pose(o.t + 1.3, 'idle', o.bike.pmood || 'happy', null);
+        ridePose(pc, 'idle', o.t, !!o.bike.moving, true);
+        apply(P, pc, 1 - 0.88*(o.blink || 0), ry);
+        effects(P, 'idle', MOODS[o.bike.pmood || 'happy'] || MOODS.neutral, o.t);
+        P.root.position.x = -Math.sin(ry)*0.5; P.root.position.z = -Math.cos(ry)*0.5; P.root.position.y += 0.02;
+      }
+    }
+    stool.visible = !o.bike && !o.furn && !o.furnOnly && (o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep'));
     var reach = placeFurniture(o, cur, o.rotY || 0);
-    var HW = Math.max(HW0, reach || 0);
+    var HW = Math.max(HW0, reach || 0, o.bike ? 1.35 : 0);
 
     var target = new THREE.Vector3(0, TARGET_Y, 0);
     camera.position.set(0, TARGET_Y + 10*Math.cos(PHI), 10*Math.sin(PHI));

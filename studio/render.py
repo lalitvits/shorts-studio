@@ -118,7 +118,9 @@ def normalize(tl: dict) -> dict:
                           height=_body(c.get("height"), HEIGHTS, 0.5, 1.3),
                           build=_body(c.get("build"), BUILDS, 0.7, 1.7),
                           outfit=c.get("outfit") if c.get("outfit") in OUTFIT_COLORS else "",
-                          pillion=c.get("pillion") or None))
+                          pillion=c.get("pillion") or None,
+                          vehicle=c.get("vehicle") if c.get("vehicle") in ("bike", "scooter") else None,
+                          vehicle_color=c.get("vehicle_color") or None))
     if not chars:
         raise RenderError("Add at least one character.")
     ids = [c["id"] for c in chars]
