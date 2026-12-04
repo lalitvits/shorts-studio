@@ -1,4 +1,4 @@
-"""The 3D characters (old man, young man, spiky-hair boy, young woman).
+"""The 3D characters (old man, young man, young woman, Riya, Chintu).
 
 They are real Three.js models (studio/web3d/chars.js, built like their preview pages). A hidden browser (Microsoft
 Edge or Google Chrome, driven by the `playwright` package) poses each one for a video frame and renders it to a

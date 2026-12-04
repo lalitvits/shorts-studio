@@ -1,4 +1,4 @@
-/* The four 3D characters (old man, young man in a yellow hoodie, spiky-hair boy, young woman in a sari),
+/* The 3D characters (old man, young man in a yellow hoodie, young woman in a sari, Riya, Chintu),
    built exactly like their preview pages, posed per video frame and rendered to a transparent PNG.
    Python calls R3.render({...}) through a headless browser (see studio/three_d.py). */
 (function(){
@@ -71,11 +71,6 @@
       hoodie:mat(0xF7C24A,0.85), hoodieDark:mat(0xE5A52C,0.85), jeans:mat(0x3B5FA8,0.9),
       shoe:mat(0xF6F6F6,0.6), sole:mat(0xE2574C,0.7), white:mat(0xFFFFFF,0.35),
       iris:mat(0x5A3A22,0.4), pupil:mat(0x17110F,0.3), lip:mat(0xB5645A,0.6), mouth:mat(0x4A1A1E,0.8)}; },
-    spiky: function(){ return {
-      skin:mat(0xE3B08A,0.65), skinDark:mat(0xD09A74,0.7), hair:mat(0x40302A,0.45),
-      hoodie:mat(0x26282E,0.5), hoodieDark:mat(0x16171B,0.5), zip:mat(0x9A9DA6,0.35), jeans:mat(0x3A3F4B,0.9),
-      shoe:mat(0xF6F6F6,0.6), sole:mat(0x3B82C4,0.7), white:mat(0xFFFFFF,0.35),
-      iris:mat(0x5A3A22,0.4), pupil:mat(0x17110F,0.3), lip:mat(0xB5645A,0.6), mouth:mat(0x4A1A1E,0.8)}; },
     woman: function(){ return {
       skin:mat(0xE8B890,0.6), skinDark:mat(0xD6A27A,0.7), hair:mat(0x4A3020,0.5), gold:mat(0xE8B84A,0.4),
       lash:mat(0x1E1614,0.5), lips:mat(0xD0566E,0.45),
@@ -120,7 +115,7 @@
       [0,1,2].forEach(function(i){ var d = sphere(0.013, M.hoodieDark); d.scale.z = 0.5; d.position.set(0, 0.37 - 0.075*i, 0.166); spine.add(d); });
       var neck = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 18), M.skinDark); neck.position.y = 0.51; spine.add(neck);
       rig.headBias = -0.07; rig.spineBias = 0.12;
-    } else if(kind === 'hoodie' || kind === 'spiky' || chintu){
+    } else if(kind === 'hoodie' || chintu){
       if(!chintu){ var chest2 = capsule(0.17, 0.30, M.hoodie); chest2.position.y = 0.42; chest2.scale.set(1.2, 1, 0.85); spine.add(chest2); }
       if(chintu){                                      /* from his design: a lathe-shaped crew-neck T-shirt, jeans, belt and buckle (design units x 0.28) */
         var bd = new THREE.Group(); bd.scale.setScalar(0.28); spine.add(bd);
@@ -133,15 +128,9 @@
         var crew = mesh(new THREE.TorusGeometry(0.27, 0.035, 10, 32), M.hoodieDark); crew.position.y = 1.86; crew.rotation.x = Math.PI/2 - 0.12; bd.add(crew);
         var neckC = mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.62, 28), M.skin); neckC.position.y = 2.08; bd.add(neckC);
         M.buckle.metalness = 1;
-      } else if(kind === 'hoodie'){
+      } else {
         var pocket2 = mesh(new THREE.BoxGeometry(0.2, 0.085, 0.03), M.hoodieDark); pocket2.position.set(0, 0.13, 0.135); spine.add(pocket2);
         [-1,1].forEach(function(s){ var d = sphere(0.012, M.white); d.position.set(0.03*s, 0.37, 0.148); spine.add(d); });
-      } else {
-        var tee = mesh(new THREE.BoxGeometry(0.07, 0.29, 0.02), M.shoe); tee.position.set(0, 0.275, 0.14); spine.add(tee);
-        [-1,1].forEach(function(s){
-          var z = mesh(new THREE.BoxGeometry(0.008, 0.29, 0.024), M.zip); z.position.set(0.039*s, 0.275, 0.14); spine.add(z);
-          var pk = mesh(new THREE.BoxGeometry(0.07, 0.012, 0.02), M.hoodieDark); pk.position.set(0.11*s, 0.15, 0.125); pk.rotation.z = -0.25*s; spine.add(pk);
-        });
       }
       if(!chintu){
         var hood2 = mesh(new THREE.TorusGeometry(0.085, 0.04, 14, 28), M.hoodieDark);
@@ -200,28 +189,6 @@
       fr.scale.set(0.11, 0.045, 0.05); fr.position.set(0.02, 0.135, 0.085); fr.rotation.z = -0.2; head.add(fr);
       var backH = sphere(0.15, M.hair); backH.position.set(0, -0.01, -0.045); backH.scale.set(1.06, 1.1, 1.05); head.add(backH);
     } else if(chintu){
-    } else if(kind === 'spiky'){
-      var capS = mesh(new THREE.SphereGeometry(1, 40, 28), M.hair);
-      capS.scale.set(RX*1.06, RY*0.9, RZ*1.03); capS.position.set(0, 0.05, -0.03); head.add(capS);
-      var backS = sphere(0.15, M.hair); backS.position.set(0, -0.01, -0.04); backS.scale.set(1.02, 1.05, 1); head.add(backS);
-      var up = new THREE.Vector3(0, 1, 0), rows = [[0,1],[0.42,6],[0.85,9],[1.25,11]], n = 0;
-      rows.forEach(function(row){
-        for(var i = 0; i < row[1]; i++){
-          n++;
-          var az = (i/row[1])*Math.PI*2 + row[0]*1.7, th = row[0];
-          var dir = new THREE.Vector3(Math.sin(th)*Math.sin(az), Math.cos(th), Math.sin(th)*Math.cos(az));
-          if(th > 1 && dir.z > 0.2 && Math.abs(dir.x) > 0.45) continue;
-          var h = 0.085 + 0.035*Math.abs(Math.sin(n*12.9898)), r = 0.034 + 0.008*Math.abs(Math.sin(n*4.1));
-          var g = new THREE.ConeGeometry(r, h, 10); g.translate(0, h/2, 0);
-          var sp = mesh(g, M.hair);
-          var p = new THREE.Vector3(dir.x*0.16, dir.y*0.165, dir.z*0.172);
-          sp.position.set(p.x, p.y + 0.05, p.z - 0.03);
-          var aim = dir.clone().add(new THREE.Vector3(Math.sin(n*7.3)*0.15, 0.55, 0.18)).normalize();
-          sp.quaternion.setFromUnitVectors(up, aim);
-          sp.position.addScaledVector(aim, -0.02);
-          head.add(sp);
-        }
-      });
     } else {
       var capW = mesh(new THREE.SphereGeometry(1, 40, 28), M.hair);
       capW.scale.set(RX*1.13, RY*0.97, RZ*1.06); capW.position.set(0, 0.055, -0.035); head.add(capW);
@@ -310,10 +277,10 @@
     arc.rotation.z = Math.PI; arcWrap.add(arc); head.add(arcWrap); rig.arcWrap = arcWrap;
     var open = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 14), M.mouth);
     open.position.set(0, mouthY - 0.012, mouthZ - 0.004); head.add(open); rig.open = open;
-    if(riya){                                          /* shaped lips that smile, frown and part as she speaks */
-      var lipMat = M.lips; lipMat.side = THREE.DoubleSide;
+    if(riya || kind === 'hoodie'){                     /* shaped lips that smile, frown and part while speaking */
+      var lipMat = riya ? M.lips : mat(0xB4705F, 0.45); lipMat.side = THREE.DoubleSide;
       rig.lipR = {faceZ: faceZ, y0: mouthY - 0.008, up: lipGrid(28, 5, lipMat), lo: lipGrid(28, 5, lipMat),
-                  in_: lipGrid(28, 2, M.mouth), teeth: lipGrid(20, 2, M.white)};
+                  in_: lipGrid(28, 2, M.mouth), teeth: lipGrid(20, 2, M.white), thin: riya ? 1 : 0.72};
       ['up', 'lo', 'in_', 'teeth'].forEach(function(k){ head.add(rig.lipR[k]); });
     }
     if(woman){
@@ -485,6 +452,12 @@
     var upB = function(u){ return lift(u) + gap(u)*0.55 - 0.0006*(1 - u*u); };
     var loT = function(u){ return lift(u) - gap(u)*1.45 - 0.0004*(1 - u*u); };
     var loB = function(u){ return lift(u) - gap(u)*1.45 - 0.0112*Math.pow(1 - u*u, 0.7); };
+    var tk = L.thin || 1;
+    if(tk < 1){                                                  /* a man's lips: thinner, the same opening */
+      var upT0 = upT, loB0 = loB;
+      upT = function(u){ return upB(u) + (upT0(u) - upB(u))*tk; };
+      loB = function(u){ return loT(u) - (loT(u) - loB0(u))*tk; };
+    }
     placeLip(L, L.up, W, upT, upB, function(u){ return 0.0042*(1 - u*u); }, 0.0028);
     placeLip(L, L.lo, W, loT, loB, function(u){ return 0.0058*(1 - u*u); }, 0.0028);
     L.in_.visible = L.teeth.visible = o > 0.05;
@@ -619,8 +592,12 @@
       tg.headX = 0; tg.headY = 0; tg.browTilt = 0; tg.browY = 0; tg.curve = 0.12;
       tg.eyeOpen = 0.05; tg.mouthOpen = 0.1 + 0.08*(s(t*1.4) + 1);
     } else if(action === 'talk'){
-      tg.shLx = -0.35; tg.shLz = 0.18; tg.elLx = -1.3 + s(t*3)*0.16;
-      tg.headX = m.headX + s(t*2.2)*0.05; tg.headY = s(t*1.1)*0.1;
+      /* talking with the hands: beats on alternate hands, nods, a little sway */
+      var bL = Math.max(0, s(t*2.3)), bR = Math.max(0, s(t*1.7 + 1.9));
+      tg.shLx = -0.38 - 0.18*bL; tg.shLz = 0.22 + 0.1*bL; tg.elLx = -1.15 - 0.3*bL + 0.08*s(t*5.3);
+      tg.shRx = -0.12 - 0.3*bR; tg.shRz = -0.14 - 0.12*bR; tg.elRx = -0.35 - 0.75*bR;
+      tg.headX = m.headX + 0.05*s(t*4.1) + 0.02*s(t*1.3); tg.headY = s(t*1.1)*0.11; tg.headZ = (m.headZ || 0) + 0.04*s(t*1.6);
+      tg.spineY = 0.06*s(t*1.1); tg.spineX = 0.02*s(t*2.3);
     } else if(action === 'point'){
       tg.shRx = -1.25; tg.shRz = -0.55; tg.elRx = -0.1 + 0.08*s(t*5); tg.headY = 0;
       tg.shLx = -0.35; tg.shLz = 0.18; tg.elLx = -1.3;
