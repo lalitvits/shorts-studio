@@ -3242,6 +3242,11 @@ class FlatComposer:
         cur = [m for m in acts if m[0] <= t + 0.01]
         return bool(cur) and cur[-1][2] == "sit_floor"
 
+    def _squat_at(self, sc, cid, t) -> bool:
+        """Squatting at time t (their action then, or the latest one before it, is a squat)."""
+        cur = [m for m in self._acts(sc, cid) if m[0] <= t + 0.01]
+        return bool(cur) and cur[-1][2] in ("squat", "squat_call", "warm_hands")
+
     def _door_state(self, sc, t):
         """(shake 0..1, open 0..1) of the bathroom door: banged on during a "knock" line, opening on "door_open"."""
         shake, open_ = 0.0, 0.0
@@ -3287,7 +3292,8 @@ class FlatComposer:
         subj, partner = spec["subj"], spec.get("partner")
         side = 1 if partner and cast.index(partner) > cast.index(subj) else -1 if partner else 1
         actors = []
-        low = {c: (420 if self._floor_at(sc, c, spec.get("t0")) else 0) for c in cast}
+        low = {c: (420 if self._floor_at(sc, c, spec.get("t0")) else
+                   300 if spec.get("t0") is not None and self._squat_at(sc, c, spec.get("t0")) else 0) for c in cast}
         t = spec["type"]
         if t == "stove":                                       # close on the kadhai, nobody in the shot
             return dict(bg=(kitchen.KX, 2.1, False, kitchen.KY - 70), actors=[], ground=G)
@@ -3999,6 +4005,8 @@ class FlatComposer:
             drop = SIT_DROP if self._seated(sc, subj, t) else 0
             if self._floor_at(sc, subj, t):
                 drop = 420                               # sitting on the floor: the face is much lower
+            elif self._squat_at(sc, subj, t):
+                drop = 300                               # squatting: the face is lower too
             fx_ = act["x"] * k
             fy_ = (act["g"] - (870 - drop) * hk) * k
         rot, jx, jy, pan, low = 0.0, 0.0, 0.0, 0.0, 0.0

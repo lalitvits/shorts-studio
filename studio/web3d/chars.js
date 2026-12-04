@@ -653,6 +653,13 @@
       if(t < 0.5){ tg.shRz = -2.6; tg.elRz = -0.8; tg.spineY = 0.3; } else { tg.shRx = -1.4; tg.shRz = -0.2; tg.spineY = -0.3; }
     } else if(action === 'look_around'){
       tg.headY = 0.55*s(t*1.6);
+    } else if(action === 'squat' || action === 'squat_call' || action === 'warm_hands'){
+      /* squatting on the ground: hips low, knees up, forearms resting on the knees, leaning forward */
+      tg.bodyY = -0.53 + s(t*1.6)*0.003;
+      tg.hipLx = tg.hipRx = -2.0; tg.kneeLx = tg.kneeRx = 2.3; tg.spineX = 0.35; tg.headX = -0.2;
+      tg.shLx = tg.shRx = -0.75; tg.elLx = tg.elRx = -0.55; tg.shLz = 0.25; tg.shRz = -0.25;
+      if(action === 'squat_call'){ tg.shRx = -1.95; tg.shRz = -0.36; tg.elRx = -2.04; tg.elRz = 0.44; tg.headZ = -0.12; }
+      if(action === 'warm_hands'){ tg.shLx = tg.shRx = -1.1; tg.elLx = tg.elRx = -0.6 + 0.08*s(t*3); }
     } else if(action === 'phone_call'){
       tg.shRx = -0.55; tg.shRz = 0.2; tg.elRx = -2.55; tg.headZ = -0.08;
     } else if(action === 'use_phone' || action === 'read_book'){
@@ -716,7 +723,7 @@
     }
   }
 
-  var PROP_FOR = {use_phone:'phone', phone_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
+  var PROP_FOR = {use_phone:'phone', phone_call:'phone', squat_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
