@@ -23,7 +23,7 @@ STAGE = Path(__file__).resolve().parent / "web3d" / "stage.html"
 # Characters made in other apps (Ready Player Me avatars and other rigged .glb files), one file per model:
 # assets/models/<model>.glb. They are kept local (not in the public repo). GLB_HEIGHT: their height in 3D units.
 MODELS = Path(__file__).resolve().parents[1] / "assets" / "models"
-GLB_HEIGHT = {"nancy": 1.66}
+GLB_HEIGHT: dict = {}
 UNIT = 560          # flat-world units per 3D unit (a 3D character is about 1.75 units tall)
 VIBRANCE = 1.2      # colour saturation of the 3D characters (1.0 = exactly the model's colours)
 
@@ -122,8 +122,6 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
     w = _worker()
     if w.error:
         return None
-    if model in GLB_HEIGHT and not (MODELS / f"{model}.glb").exists():
-        model = "woman"                     # the model file is not on this computer: a built 3D woman stands in
     if model not in w.loaded and (MODELS / f"{model}.glb").exists():
         b64 = base64.b64encode((MODELS / f"{model}.glb").read_bytes()).decode("ascii")
         w.call([model, b64, GLB_HEIGHT.get(model, 1.68)], "a => R3.loadGLB(a[0], a[1], a[2])", 120)

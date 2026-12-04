@@ -289,8 +289,14 @@
     arc.rotation.z = Math.PI; arcWrap.add(arc); head.add(arcWrap); rig.arcWrap = arcWrap;
     var open = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 14), M.mouth);
     open.position.set(0, mouthY - 0.012, mouthZ - 0.004); head.add(open); rig.open = open;
+    if(riya){                                          /* shaped lips that smile, frown and part as she speaks */
+      var lipMat = M.lips; lipMat.side = THREE.DoubleSide;
+      rig.lipR = {faceZ: faceZ, y0: mouthY - 0.008, up: lipGrid(28, 5, lipMat), lo: lipGrid(28, 5, lipMat),
+                  in_: lipGrid(28, 2, M.mouth), teeth: lipGrid(20, 2, M.white)};
+      ['up', 'lo', 'in_', 'teeth'].forEach(function(k){ head.add(rig.lipR[k]); });
+    }
     if(woman){
-      var lips = mesh(new THREE.SphereGeometry(0.02, 20, 14), M.lips); lips.castShadow = false;
+      var lips = mesh(new THREE.SphereGeometry(0.02, 20, 14), M.lips); lips.castShadow = false; lips.visible = !riya;
       lips.scale.set(1.45, 0.55, 0.3); lips.position.set(0, mouthY - 0.012, mouthZ - 0.003); head.add(lips);
       var blushM = new THREE.MeshStandardMaterial({color:col(0xF07F96), roughness:0.9, transparent:true, opacity:0.38});
       [-1,1].forEach(function(s){
@@ -407,6 +413,50 @@
   }
 
   /* ---------------------------------------------------------------- sari skirt (follows the legs) */
+
+  /* ---------------------------------------------------------------- shaped lips (Riya)
+     A strip of rows x cols points; each frame its points are placed between a top edge and a bottom edge on the face. */
+  function lipGrid(cols, rows, m){
+    var g = new THREE.BufferGeometry(), idx = [];
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cols*rows*3), 3));
+    for(var i = 0; i < cols - 1; i++) for(var j = 0; j < rows - 1; j++){
+      var a = j*cols + i, b = a + 1, c = a + cols, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    g.setIndex(idx);
+    var x = new THREE.Mesh(g, m); x.userData = {cols:cols, rows:rows}; x.frustumCulled = false; x.castShadow = false;
+    return x;
+  }
+  function placeLip(L, msh, W, top, bot, bulge, dz){
+    var c = msh.userData.cols, r = msh.userData.rows, p = msh.geometry.attributes.position.array, k = 0;
+    for(var j = 0; j < r; j++) for(var i = 0; i < c; i++){
+      var u = -1 + 2*i/(c - 1), v = j/(r - 1), x = u*W, y = L.y0 + top(u)*(1 - v) + bot(u)*v;
+      p[k++] = x; p[k++] = y; p[k++] = L.faceZ(x, y) + dz + bulge(u)*Math.sin(Math.PI*v);
+    }
+    msh.geometry.attributes.position.needsUpdate = true;
+    msh.geometry.computeVertexNormals();
+  }
+  function shapeLips(L, curve, open){
+    var o = Math.min(1, Math.max(0, open)), sm = Math.max(-1, Math.min(1, curve));
+    var W = 0.031*(1 + 0.12*Math.max(0, sm) - 0.28*o);           /* a smile widens the mouth, an open "O" narrows it */
+    var lift = function(u){ return sm*0.0075*u*u + (sm < 0 ? sm*0.002*(1 - u*u) : 0); };
+    var gap = function(u){ return 0.017*o*Math.pow(1 - u*u, 0.8); };       /* half the opening */
+    var bow = function(u){ var a = Math.abs(u); return 0.0026*Math.exp(-Math.pow((a - 0.28)/0.16, 2)) - 0.0012*Math.exp(-Math.pow(a/0.09, 2)); };
+    var upT = function(u){ return lift(u) + gap(u)*0.55 + 0.0082*Math.pow(1 - u*u, 0.55) + bow(u); };
+    var upB = function(u){ return lift(u) + gap(u)*0.55 - 0.0006*(1 - u*u); };
+    var loT = function(u){ return lift(u) - gap(u)*1.45 - 0.0004*(1 - u*u); };
+    var loB = function(u){ return lift(u) - gap(u)*1.45 - 0.0112*Math.pow(1 - u*u, 0.7); };
+    placeLip(L, L.up, W, upT, upB, function(u){ return 0.0042*(1 - u*u); }, 0.0028);
+    placeLip(L, L.lo, W, loT, loB, function(u){ return 0.0058*(1 - u*u); }, 0.0028);
+    L.in_.visible = L.teeth.visible = o > 0.05;
+    if(o > 0.05){
+      placeLip(L, L.in_, W*0.98, upB, loT, function(){ return 0; }, 0.0016);
+      var th = Math.min(0.0055, 0.011*o);                    /* the upper teeth, just under the upper lip */
+      placeLip(L, L.teeth, W*0.6, function(u){ return upB(u*0.6) + 0.0006; },
+               function(u){ return upB(u*0.6) - th*Math.sqrt(Math.max(0, 1 - u*u)); }, function(){ return 0; }, 0.0022);
+    }
+  }
+
   function buildSkirt(root, dress){
     var SK = {rings:26, seg:48}, len = dress ? 0.56 : 0.88;
     var prof = dress ? [[0.118,0.14],[0.15,0.06],[0.168,-0.02],[0.18,-0.25],[0.2,-0.42]]
@@ -595,6 +645,7 @@
     var o = cur.mouthOpen;
     rig.open.visible = o > 0.04;
     rig.open.scale.set(0.9 + o*0.25, Math.max(0.05, o*0.85), 0.3);
+    if(rig.lipR){ rig.open.visible = false; rig.arcWrap.visible = false; shapeLips(rig.lipR, cur.curve, o); }
   }
 
   var PROP_FOR = {use_phone:'phone', phone_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
