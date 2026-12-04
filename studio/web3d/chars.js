@@ -609,6 +609,10 @@
       tg.shLx = -0.55; tg.shRx = -0.55; tg.elLx = -0.5; tg.elRx = -0.5; tg.shLz = 0.12; tg.shRz = -0.12;
       if(action === 'sit_phone' || action === 'sit_read'){ tg.elLx = tg.elRx = -1.2; tg.headX = 0.25; }
       if(action === 'sit_tea' || action === 'sit_eat'){ tg.elRx = -1.4 - 0.9*Math.pow(0.5 + 0.5*s(t*1.3), 6); }
+      if(action === 'sit_worried'){                  /* elbows on the knees, head in the hands, rocking a little */
+        tg.spineX = 0.32; tg.headX = 0.3 + 0.04*s(t*2.2); tg.shLx = tg.shRx = -1.15; tg.elLx = tg.elRx = -2.0;
+        tg.shLz = -0.15; tg.shRz = 0.15; tg.headY = 0.05*s(t*0.9);
+      }
     } else if(action === 'sleep' || action === 'sit_sleep'){
       tg.bodyY = -0.61; tg.rootX = -Math.PI/2; tg.rootY = 0.9;
       tg.shLx = 0; tg.shRx = 0; tg.shLz = 0.25; tg.shRz = -0.25;
@@ -653,6 +657,16 @@
       if(t < 0.5){ tg.shRz = -2.6; tg.elRz = -0.8; tg.spineY = 0.3; } else { tg.shRx = -1.4; tg.shRz = -0.2; tg.spineY = -0.3; }
     } else if(action === 'look_around'){
       tg.headY = 0.55*s(t*1.6);
+    } else if(action === 'idle' && mood === 'laughing'){
+      /* a big laugh: head thrown back, shoulders shaking, hands on the belly, bouncing */
+      var lb = Math.abs(s(t*12));
+      tg.headX = -0.28 + 0.07*lb; tg.spineX = -0.06 + 0.06*lb; tg.bodyY = -0.012*lb;
+      tg.shLx = tg.shRx = -0.55; tg.elLx = tg.elRx = -1.35; tg.shLz = 0.32; tg.shRz = -0.32;
+      tg.headZ = 0.06*s(t*3);
+    } else if(action === 'hand_on_shoulder'){
+      /* a friendly hand out on someone's shoulder beside them, leaning in a little */
+      tg.shRx = -0.85; tg.shRz = -0.35; tg.elRx = -0.35; tg.spineX = 0.08; tg.headX = 0.1;
+      tg.shRx += 0.06*s(t*5)*Math.max(0, s(t*1.3));                 /* a couple of pats */
     } else if(action === 'squat' || action === 'squat_call' || action === 'warm_hands'){
       /* squatting on the ground: hips low, knees up, forearms resting on the knees, leaning forward */
       tg.bodyY = -0.53 + s(t*1.6)*0.003;

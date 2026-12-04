@@ -454,6 +454,21 @@ def draw_sofa(im, x, ground, u, width=1.0):
     pen.line([(-hw + 60, SEAT_TOP + 44), (hw - 60, SEAT_TOP + 44)], (206, 184, 140), 6)
 
 
+def draw_log(im, x, ground, u, width=1.0):
+    """Outdoors: a fallen log lying across the ground to sit on (bark, rings on the cut end, a little moss)."""
+    pen, rr = _sofa_pen(im, x, ground, u)
+    hw = SOFA_HW * width * 1.25
+    bark, bark_d, moss = (124, 84, 50), (92, 60, 34), (110, 150, 70)
+    rr(-hw, SEAT_TOP - 20, hw, 0, 150, bark)                         # the trunk, lying sideways
+    for i, yy in enumerate((SEAT_TOP + 40, SEAT_TOP + 120, SEAT_TOP + 200)):   # bark grooves
+        pen.line([(-hw + 90 + 30 * i, yy), (hw - 160 + 20 * i, yy + 10)], bark_d, 8)
+    pen.d.ellipse(pen.box(hw - 150, SEAT_TOP - 20, hw + 20, 0), fill=(206, 160, 104), outline=OUT, width=pen.wd(OL))
+    for r_ in (90, 55, 22):                                          # growth rings on the cut end
+        cx_, cy_ = hw - 65, (SEAT_TOP - 20) / 2
+        pen.d.ellipse(pen.box(cx_ - r_ * 0.55, cy_ - r_, cx_ + r_ * 0.55, cy_ + r_), outline=(160, 112, 66), width=pen.wd(5))
+    rr(-hw + 60, SEAT_TOP - 30, -hw + 260, SEAT_TOP + 10, 20, moss)   # moss on top
+
+
 def draw_sofa_front(im, x, ground, u, width=1.0):
     """The armchair's wooden arms, drawn over the sides of the character sitting in it."""
     pen, rr = _sofa_pen(im, x, ground, u)
@@ -3795,7 +3810,7 @@ class FlatComposer:
                 continue
             if sp_["kind"] in ("human", "stick", "3d") and not a.get("back") and self._sits(sc, a["cid"]):
                 u = a["scale"] * k * sp_.get("height", 1.0)
-                seat = draw_office_chair if bid in OFFICE_BGS else draw_sofa
+                seat = draw_office_chair if bid in OFFICE_BGS else draw_log if bid in cinema.OUTDOOR else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
                      width=max(1.0, sp_.get("build", 1.0) ** 0.8))
                 a["_chair"] = (u * 1.04 * sp_.get("build", 1.0) ** 0.25, max(1.0, sp_.get("build", 1.0) ** 0.8))
@@ -3956,7 +3971,7 @@ class FlatComposer:
                 fx += a["face"] * pose["move"][0] * hk
                 fy += pose["move"][1] * hk
             im.paste(spr, (round(fx - ax), round(fy - ay)), spr)
-            if a.get("_chair") and bid not in OFFICE_BGS and self._seated(sc, cid, t) and not walk:
+            if a.get("_chair") and bid not in OFFICE_BGS and bid not in cinema.OUTDOOR and self._seated(sc, cid, t) and not walk:
                 draw_sofa_front(im, a["x"] * k, a["g"] * k, *a["_chair"])      # the chair's arms, over the sitter
             if bid in OFFICE_BGS and sp["kind"] == "human" and self._sits(sc, cid) and self._seated(sc, cid, t):
                 draw_desk(im, fx, fy, scale_px * sp.get("height", 1.0))      # behind a desk in the office
