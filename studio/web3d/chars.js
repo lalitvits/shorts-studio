@@ -277,10 +277,10 @@
     arc.rotation.z = Math.PI; arcWrap.add(arc); head.add(arcWrap); rig.arcWrap = arcWrap;
     var open = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 14), M.mouth);
     open.position.set(0, mouthY - 0.012, mouthZ - 0.004); head.add(open); rig.open = open;
-    if(riya || kind === 'hoodie'){                     /* shaped lips that smile, frown and part while speaking */
-      var lipMat = riya ? M.lips : mat(0xB4705F, 0.45); lipMat.side = THREE.DoubleSide;
+    if(riya || kind === 'hoodie' || kind === 'oldman'){   /* shaped lips that smile, frown and part while speaking */
+      var lipMat = riya ? M.lips : kind === 'oldman' ? mat(0xA8655A, 0.5) : mat(0xB4705F, 0.45); lipMat.side = THREE.DoubleSide;
       rig.lipR = {faceZ: faceZ, y0: mouthY - 0.008, up: lipGrid(28, 5, lipMat), lo: lipGrid(28, 5, lipMat),
-                  in_: lipGrid(28, 2, M.mouth), teeth: lipGrid(20, 2, M.white), thin: riya ? 1 : 0.72};
+                  in_: lipGrid(28, 2, M.mouth), teeth: lipGrid(20, 2, M.white), thin: riya ? 1 : kind === 'oldman' ? 0.6 : 0.72};
       ['up', 'lo', 'in_', 'teeth'].forEach(function(k){ head.add(rig.lipR[k]); });
     }
     if(woman){
@@ -552,6 +552,7 @@
   var KEYS = ['shLx','shLz','elLx','elLz','shRx','shRz','elRx','elRz','hipLx','kneeLx','hipRx','kneeRx',
               'headX','headY','headZ','bodyY','spineX','spineY','shRy','rootX','rootY','mouthOpen','curve','browTilt','browY','eyeOpen'];
 
+  var POSE_KIND = null;                          /* the character being posed (some act a little differently) */
   function pose(t, action, mood, mouth, seated){
     var sitUp = action === 'wake_jolt' || action === 'bed_call', bedCall = action === 'bed_call';
     if(action === 'lie_sleep' || action === 'wake_jolt' || action === 'sleep_stand' || bedCall) action = 'sleep';
@@ -606,6 +607,13 @@
       tg.shRx = -0.12 - 0.3*bR; tg.shRz = -0.14 - 0.12*bR; tg.elRx = -0.35 - 0.75*bR;
       tg.headX = m.headX + 0.05*s(t*4.1) + 0.02*s(t*1.3); tg.headY = s(t*1.1)*0.11; tg.headZ = (m.headZ || 0) + 0.04*s(t*1.6);
       tg.spineY = 0.06*s(t*1.1); tg.spineX = 0.02*s(t*2.3);
+      if(POSE_KIND === 'oldman'){                /* an elder explaining: one hand up and wagging, the other resting, slow nods */
+        var bo = Math.max(0, s(t*1.9));
+        tg.shRx = -0.55 - 0.25*bo; tg.shRz = -0.5 - 0.25*bo; tg.elRx = -1.2 - 0.3*bo + 0.12*s(t*6.5); tg.elRz = 0.35;
+        tg.shLx = -0.35; tg.shLz = 0.35; tg.elLx = -1.1 + 0.05*s(t*1.2); tg.elLz = -0.2;
+        tg.headX = m.headX + 0.07*s(t*3.2); tg.headY = 0.12*s(t*0.9); tg.headZ = (m.headZ || 0) + 0.05*s(t*1.4);
+        tg.spineX = 0.06 + 0.02*s(t*1.6); tg.spineY = 0.08*s(t*0.9);
+      }
     } else if(action === 'point'){
       tg.shRx = -1.25; tg.shRz = -0.55; tg.elRx = -0.1 + 0.08*s(t*5); tg.headY = 0;
       tg.shLx = -0.35; tg.shLz = 0.18; tg.elLx = -1.3;
@@ -1066,7 +1074,9 @@
     if(!glb && !CH[o.kind]) CH[o.kind] = build(o.kind);
     for(var k in CH) CH[k].root.visible = (k === o.kind) && !o.furnOnly;
     for(var g in GLB) GLB[g].pivot.visible = (g === o.kind) && !o.furnOnly;
+    POSE_KIND = o.kind;
     var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && o.furn.type === 'sofa'));
+    POSE_KIND = null;
     if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
     var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
     if(inBed) cur.bodyY += FURN_BED_LIFT - 0.3*(cur.sitUp || 0);
