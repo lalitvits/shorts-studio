@@ -59,7 +59,7 @@ def _num(v):
 
 
 CARD_STYLES = ("dark", "black", "bright")
-LIGHTING = ("day", "dark", "phone", "bw", "dim")
+LIGHTING = ("day", "dark", "phone", "bw", "dim", "bw_mark")
 STICKERS = ("pizza", "burger", "money", "heart", "idea", "angry", "laugh", "question", "exclaim", "sleep", "fire")
 
 
@@ -789,15 +789,24 @@ def make_ass(sched: list, w: int, h: int, font_family: str, captions: bool = Tru
             events.append(f"Dialogue: 2,{_ass_time(sc.start + 0.05)},{_ass_time(sc.end - 0.05)},Card,,0,0,0,,"
                           "{\\fad(120,150)\\fscx60\\fscy60\\t(0,200,\\fscx106\\fscy106)\\t(200,320,\\fscx100\\fscy100)}"
                           + col + txt)
-    for sc in sched:                            # big bold text over the picture, until the scene ends
+    ov_runs = []                                # big bold text over the picture, until the next one / scene end
+    for sc in sched:
+        ovl = [ln for ln in sc.lines if getattr(ln, "overlay", "")]
+        for i, ln in enumerate(ovl):
+            end = ovl[i + 1].start if i + 1 < len(ovl) else sc.end
+            if ov_runs and ov_runs[-1][2] == ln.overlay and ln.start - ov_runs[-1][1] < 0.3:
+                ov_runs[-1][1] = end                    # the same text carries on through the cut: no flicker
+            else:
+                ov_runs.append([ln.start, end, ln.overlay])
+    for a_, b_, ov in ov_runs:
+        parts = [x.strip().replace("{", "").replace("}", "") for x in ov.split("|") if x.strip()]
+        if parts:
+            txt = parts[0] + "".join("\\N{\\fs%d}%s" % (int(h * 0.036), x) for x in parts[1:])
+            events.append(f"Dialogue: 3,{_ass_time(a_ + 0.05)},{_ass_time(b_)},{'OverTop' if overlay_top else 'Over'},,0,0,0,,"
+                          "{\\fad(150,200)\\fscx70\\fscy70\\t(0,220,\\fscx105\\fscy105)\\t(220,340,\\fscx100\\fscy100)}"
+                          + txt)
+    for sc in sched:
         for ln in sc.lines:
-            if getattr(ln, "overlay", ""):
-                parts = [x.strip().replace("{", "").replace("}", "") for x in ln.overlay.split("|") if x.strip()]
-                if parts:
-                    txt = parts[0] + "".join("\\N{\\fs%d}%s" % (int(h * 0.036), x) for x in parts[1:])
-                    events.append(f"Dialogue: 3,{_ass_time(ln.start + 0.05)},{_ass_time(sc.end)},{'OverTop' if overlay_top else 'Over'},,0,0,0,,"
-                                  "{\\fad(150,200)\\fscx70\\fscy70\\t(0,220,\\fscx105\\fscy105)\\t(220,340,\\fscx100\\fscy100)}"
-                                  + txt)
             if getattr(ln, "broll", "") in kitchen.EXPLAINERS:         # the explainer's words, step by step
                 b0, b1 = kitchen.broll_span(ln)
                 span = b1 - b0

@@ -32,7 +32,7 @@ from .catalog import (ACTION_LABELS, BUILDS, EFFECT_LABELS, EMOTIONS, HEIGHTS, L
 
 HEADER = "### SHORTS STUDIO SCRIPT v1"
 LIGHTING = {"day": "normal", "dark": "night, lights off", "phone": "dark, faces lit by a phone screen",
-            "bw": "black and white (a shocked freeze)", "dim": "lights low, cold and gloomy (suspense)"}
+            "bw": "black and white (a shocked freeze)", "bw_mark": "black and white with red rings round the faces (caught on CCTV)", "dim": "lights low, cold and gloomy (suspense)"}
 CARD_STYLES = {"dark": "dark with a ticking clock", "black": "black screen", "bright": "bright comic burst"}
 
 # ------------------------------------------------------------------ words other AI apps tend to use

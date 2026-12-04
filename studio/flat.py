@@ -3666,8 +3666,16 @@ class FlatComposer:
         if mode == "dim":                                  # lights low: a dim, cold room with dark corners
             dim = ImageChops.multiply(im, Image.new("RGB", im.size, (150, 156, 186)))
             return ImageChops.multiply(dim, _vignette(im.size))
-        if mode == "bw":                                   # black and white (a shocked freeze, a flashback)
-            return ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=1).convert("RGB")
+        if mode in ("bw", "bw_mark"):                      # black and white (a shocked freeze, a flashback)
+            im = ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=1).convert("RGB")
+            if mode == "bw_mark":                          # CCTV style: a red ring round each face, drawn in
+                d = ImageDraw.Draw(im)
+                u = min(1.0, since if since < 90 else (t - sc.start) / 0.35)
+                for gx, gy, r, kind in glows:
+                    if kind == "mark":
+                        d.arc([gx - r, gy - r, gx + r, gy + r], -90, -90 + 360 * u, fill=(226, 30, 36),
+                              width=max(2, round(r * 0.07)))
+            return im
         if mode == "day":
             if since < 0.18:                               # the light just came on: a short flash
                 return Image.blend(im, Image.new("RGB", im.size, (255, 255, 245)), 0.45 * (1 - since / 0.18))
@@ -3677,7 +3685,7 @@ class FlatComposer:
         lm = Image.new("RGB", (w // q + 1, h // q + 1), (52, 58, 96))       # dark blue night
         d = ImageDraw.Draw(lm)
         for gx, gy, sc_, kind in glows:
-            if kind == "phone" and mode != "phone":
+            if (kind == "phone" and mode != "phone") or kind == "mark":
                 continue
             flick = 1 + 0.04 * math.sin(t * 13)
             rings = ((520, (96, 112, 170)), (380, (150, 170, 230)), (240, (210, 225, 255)), (130, (255, 255, 255)))                 if kind == "phone" else ((380, (150, 110, 150)), (270, (230, 190, 220)), (190, (255, 255, 255)))
@@ -3917,6 +3925,15 @@ class FlatComposer:
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)
+                    if getattr(sc, "lighting", "") == "bw_mark":          # caught on camera: ring the face
+                        al = spr.getchannel("A")
+                        bb = al.getbbox()
+                        if bb:
+                            hh = bb[3] - bb[1]                         # the head: the top of the figure (not
+                            hb = al.crop((0, bb[1], al.width, bb[1] + round(0.2 * hh))).getbbox()   # its shadow)
+                            hx = (hb[0] + hb[2]) / 2 if hb else (bb[0] + bb[2]) / 2
+                            glows.append((round(a["x"] * k - ax) + hx,
+                                          round(a["g"] * k - ay) + bb[1] + 0.12 * hh, 0.17 * hh, "mark"))
                     if action in PHONE_ACTIONS:
                         glows.append((a["x"] * k, (a["g"] - 1.45 * three_d_unit()) * k, a["scale"] * k, "phone"))
                     continue
