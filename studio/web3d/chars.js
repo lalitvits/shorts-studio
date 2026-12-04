@@ -71,6 +71,8 @@
       hoodie:mat(0xF7C24A,0.85), hoodieDark:mat(0xE5A52C,0.85), jeans:mat(0x3B5FA8,0.9),
       shoe:mat(0xF6F6F6,0.6), sole:mat(0xE2574C,0.7), white:mat(0xFFFFFF,0.35),
       iris:mat(0x5A3A22,0.4), pupil:mat(0x17110F,0.3), lip:mat(0xB5645A,0.6), mouth:mat(0x4A1A1E,0.8)}; },
+    aunty: function(){ var A = MATS.woman(); A.sari = mat(0xE0457B, 0.7); A.jeans = mat(0xC23A6C, 0.9);
+      A.hair = mat(0x241612, 0.55); A.sariHex = 0xE0457B; A.blouseHex = 0x2E8B57; A.blouse = mat(0x2E8B57, 0.75); return A; },
     woman: function(){ return {
       skin:mat(0xE8B890,0.6), skinDark:mat(0xD6A27A,0.7), hair:mat(0x4A3020,0.5), gold:mat(0xE8B84A,0.4),
       lash:mat(0x1E1614,0.5), lips:mat(0xD0566E,0.45),
@@ -100,7 +102,8 @@
     var rig = {kind:kind, J:{}, eyes:[], brows:[], headBias:0, spineBias:0, browBias:0, SK:null};
     var J = rig.J;
     var root = new THREE.Group(); root.position.y = 0.80; root.rotation.order = 'YXZ'; scene.add(root); rig.root = root;
-    var riya = kind === 'riya', woman = kind === 'woman' || riya, chintu = kind === 'chintu';
+    var riya = kind === 'riya', aunty = kind === 'aunty', woman = kind === 'woman' || riya || aunty, chintu = kind === 'chintu';
+    var FAT = aunty ? 1.42 : 1;                       /* the aunty: a broad, heavy build */
 
     var pelvis = sphere(0.17, M.jeans);
     pelvis.scale.set(woman ? 0.95 : chintu ? 0.9 : 1.12, 0.7, woman ? 0.75 : chintu ? 0.72 : 0.85); pelvis.position.y = 0.02; root.add(pelvis);
@@ -144,12 +147,15 @@
       var chestG = new THREE.LatheGeometry(prof, 36);
       (function(){
         var p = chestG.attributes.position, c = new Float32Array(p.count*3),
-            a = col(riya ? 0x9C1029 : 0x1F7A5C), b = col(riya ? 0x9C1029 : 0xC62845);
+            a = col(riya ? 0x9C1029 : M.blouseHex || 0x1F7A5C), b = col(riya ? 0x9C1029 : M.sariHex || 0xC62845);
         for(var v = 0; v < p.count; v++){ var k = p.getY(v) > 0.2 ? a : b; c[v*3] = k.r; c[v*3+1] = k.g; c[v*3+2] = k.b; }
         chestG.setAttribute('color', new THREE.BufferAttribute(c, 3));
       })();
       M.hoodie.vertexColors = true;
-      var chest3 = mesh(chestG, M.hoodie); chest3.scale.set(1.15, 1, 0.8); spine.add(chest3);
+      var chest3 = mesh(chestG, M.hoodie); chest3.scale.set(1.15*FAT, 1, 0.8*FAT); spine.add(chest3);
+      if(aunty){                                      /* a round belly under the sari */
+        var belly = sphere(0.16, M.sari); belly.scale.set(1.35, 0.95, 0.92); belly.position.set(0, 0.11, 0.025); spine.add(belly);
+      }
       if(riya){                                       /* bare shoulders and collarbones, a thin gold chain */
         var shoulders = mesh(new THREE.SphereGeometry(1, 32, 20, 0, Math.PI*2, 0, Math.PI*0.42), M.skin);
         shoulders.scale.set(0.19, 0.12, 0.125); shoulders.position.y = 0.355; spine.add(shoulders);
@@ -213,8 +219,13 @@
       }
       [-1,1].forEach(function(s){
         var lock = mesh(new THREE.SphereGeometry(1, 24, 20), M.hair);
-        lock.scale.set(0.036, 0.17, 0.045); lock.position.set(0.152*s, -0.12, 0.015); lock.rotation.z = 0.05*s; head.add(lock);
+        lock.scale.set(0.036, 0.17, 0.045); lock.position.set(0.152*s, -0.12, 0.015); lock.rotation.z = 0.05*s; lock.visible = !aunty; head.add(lock);
       });
+      if(aunty){                                       /* hair pulled back into a bun; a big red bindi */
+        fall.visible = false;
+        var bun = sphere(0.085, M.hair); bun.scale.set(1.1, 0.9, 0.9); bun.position.set(0, 0.11, -0.17); head.add(bun);
+        var bindi = sphere(0.014, mat(0xC0141E, 0.4)); bindi.scale.z = 0.35; bindi.position.set(0, 0.075, faceZ(0, 0.075) + 0.002); head.add(bindi);
+      }
       var frW = mesh(new THREE.SphereGeometry(1, 32, 20), M.hair);
       frW.scale.set(0.115, 0.045, 0.05); frW.position.set(-0.02, 0.132, 0.082); frW.rotation.z = 0.22; head.add(frW);
     }
@@ -295,7 +306,8 @@
 
     /* arms */
     function arm(s){
-      var sh = new THREE.Group(); sh.position.set((woman ? 0.215 : 0.25)*s, 0.40, 0); spine.add(sh);
+      var sh = new THREE.Group(); sh.position.set((woman ? 0.215*(aunty ? 1.32 : 1) : 0.25)*s, 0.40, 0); spine.add(sh);
+      if(aunty) sh.scale.set(1.3, 1, 1.3);
       var el = new THREE.Group();
       if(riya){
         sh.add(capsule(0.045, 0.23, M.skin));
@@ -333,7 +345,8 @@
 
     /* legs */
     function leg(s){
-      var hip = new THREE.Group(); hip.position.set((woman ? 0.085 : 0.095)*s, 0, 0); root.add(hip);
+      var hip = new THREE.Group(); hip.position.set((woman ? 0.085*(aunty ? 1.3 : 1) : 0.095)*s, 0, 0); root.add(hip);
+      if(aunty) hip.scale.set(1.3, 1, 1.3);
       hip.add(capsule(woman ? 0.07 : 0.078, 0.36, M.jeans));
       var knee = new THREE.Group(); knee.position.y = -0.36; hip.add(knee);
       knee.add(capsule(woman ? 0.055 : 0.066, 0.34, M.jeans));
@@ -350,7 +363,8 @@
       return {hip:hip, knee:knee};
     }
     J.legL = leg(1); J.legR = leg(-1);
-    if(woman) rig.SK = buildSkirt(root, riya);
+    if(woman) rig.SK = buildSkirt(root, riya, M.sariHex);
+    if(aunty){ rig.SK.mesh.scale.set(1.45, 1, 1.4); pelvis.scale.x *= 1.4; pelvis.scale.z *= 1.3; }
 
     if(chintu){                                        /* the face rig from his design replaces the generic face */
       head.children.forEach(function(c){ c.visible = false; });
@@ -381,6 +395,17 @@
     var pages = mesh(new THREE.BoxGeometry(0.16, 0.21, 0.02), mat(0xfaf6ea, 0.8)); pages.position.z = 0.004;
     P.book.add(cover, pages);
     P.snack = mesh(new THREE.SphereGeometry(0.035, 16, 12), mat(0xe8b54a, 0.6));
+    P.cig = new THREE.Group();                         /* a cigarette between the fingers, its tip glowing, smoke rising */
+    var cigB = mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.085, 12), mat(0xf6f3ec, 0.6)); cigB.rotation.z = Math.PI/2; P.cig.add(cigB);
+    var cigF = mesh(new THREE.CylinderGeometry(0.0078, 0.0078, 0.025, 12), mat(0xd08a3c, 0.6)); cigF.rotation.z = Math.PI/2; cigF.position.x = 0.052; P.cig.add(cigF);
+    var cigT = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), new THREE.MeshBasicMaterial({color:col(0xff5a1e)}));
+    cigT.position.x = -0.045; P.cig.add(cigT);
+    P.cig.scale.setScalar(1.35); P.cig.userData.smoke = [];
+    for(var si = 0; si < 5; si++){
+      var puff = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10),
+        new THREE.MeshStandardMaterial({color:col(0xb4b9c2), roughness:1, transparent:true, opacity:0.85, depthWrite:false}));
+      puff.userData.i = si; P.cig.add(puff); P.cig.userData.smoke.push(puff);
+    }
     for(var pk in P){
       P[pk].position.set(0, handY - 0.03, 0.06); P[pk].visible = false; J.armR.el.add(P[pk]);
     }
@@ -476,7 +501,7 @@
     }
   }
 
-  function buildSkirt(root, dress){
+  function buildSkirt(root, dress, sariHex){
     var SK = {rings:26, seg:48}, len = dress ? 0.56 : 0.88;
     var prof = dress ? [[0.118,0.14],[0.15,0.06],[0.168,-0.02],[0.18,-0.25],[0.2,-0.42]]
                      : [[0.118,0.14],[0.15,0.06],[0.17,-0.02],[0.17,-0.36],[0.19,-0.74]], pts = [];
@@ -491,7 +516,7 @@
     var g = new THREE.LatheGeometry(pts, SK.seg, Math.PI, Math.PI*2);
     var pos = g.attributes.position, n = pos.count;
     var base = new Float32Array(n*3), cols = new Float32Array(n*3), wt = new Float32Array(n);
-    var cS = col(dress ? 0x9C1029 : 0xC62845), cD = col(dress ? 0x8A0C22 : 0x9C1B36), cG = col(dress ? 0x9C1029 : 0xE8B84A);
+    var cS = col(dress ? 0x9C1029 : sariHex || 0xC62845), cD = col(dress ? 0x8A0C22 : sariHex ? 0xB8305A : 0x9C1B36), cG = col(dress ? 0x9C1029 : 0xE8B84A);
     for(var v = 0; v < n; v++){
       var xn = pos.getX(v), y2 = pos.getY(v), zn = pos.getZ(v), x = xn*1.1, z = zn*0.85;
       base[v*3] = x; base[v*3+1] = y2; base[v*3+2] = z;
@@ -668,6 +693,18 @@
       tg.shLx = tg.shRx = -0.75; tg.elLx = tg.elRx = -0.55; tg.shLz = 0.25; tg.shRz = -0.25;
       if(action === 'squat_call'){ tg.shRx = -1.95; tg.shRz = -0.36; tg.elRx = -2.04; tg.elRz = 0.44; tg.headZ = -0.12; }
       if(action === 'warm_hands'){ tg.shLx = tg.shRx = -1.1; tg.elLx = tg.elRx = -0.6 + 0.08*s(t*3); }
+    } else if(action === 'hands_on_hips'){
+      /* fists on the hips, elbows out: a stern aunty keeping watch */
+      tg.shLz = 0.75; tg.shRz = -0.75; tg.shLx = tg.shRx = 0.15; tg.elLx = tg.elRx = -1.25; tg.elLz = -0.9; tg.elRz = 0.9;
+      tg.headY = 0.25*s(t*0.7); tg.headX = (m.headX || 0) - 0.04;
+    } else if(action === 'smoke' || action === 'walk_smoke'){
+      /* the cigarette goes to the lips now and then, between puffs it is held low */
+      var dr = Math.pow(0.5 + 0.5*s(t*1.2), 8);
+      tg.shRx = -0.35 - 0.25*dr; tg.shRz = -0.12 + 0.1*dr; tg.elRx = -1.3 - 1.0*dr; tg.elRz = 0.25*dr;
+      if(action === 'walk_smoke'){ var pw = t*5;
+        tg.hipLx = -s(pw)*0.45; tg.hipRx = s(pw)*0.45;
+        tg.kneeLx = Math.max(0, Math.cos(pw))*0.85 + 0.05; tg.kneeRx = Math.max(0, -Math.cos(pw))*0.85 + 0.05;
+        tg.shLx = s(pw)*0.4; tg.elLx = -0.35; tg.bodyY = Math.abs(s(pw))*0.016; }
     } else if(action === 'phone_call'){
       tg.shRx = -0.55; tg.shRz = 0.2; tg.elRx = -2.55; tg.headZ = -0.08;
     } else if(action === 'use_phone' || action === 'read_book'){
@@ -741,12 +778,19 @@
   }
 
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
-  var PROP_FOR = {use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
+  var PROP_FOR = {smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
     for(var k in rig.props) rig.props[k].visible = (k === want);
     rig.props.phone.rotation.x = (action === 'use_phone' || action === 'sit_phone') ? Math.PI/2 : 0;   // look at the screen
+    if(rig.props.cig && rig.props.cig.visible){             /* smoke curling up from the tip */
+      rig.props.cig.userData.smoke.forEach(function(pf){
+        var u = (t*0.55 + pf.userData.i/5) % 1;
+        pf.position.set(-0.045 + 0.03*Math.sin(u*7 + pf.userData.i), 0.02 + 0.32*u, 0.01*Math.cos(u*5));
+        pf.scale.setScalar(0.6 + 2.0*u); pf.material.opacity = 0.85*(1 - u);
+      });
+    }
     var call = CALLS[action] && rig.earPhone;
     if(rig.earPhone) rig.earPhone.visible = !!call;
     if(call){

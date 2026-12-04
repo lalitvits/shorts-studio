@@ -798,10 +798,23 @@ def make_ass(sched: list, w: int, h: int, font_family: str, captions: bool = Tru
                 ov_runs[-1][1] = end                    # the same text carries on through the cut: no flicker
             else:
                 ov_runs.append([ln.start, end, ln.overlay])
+    title_runs = []                             # "Title | label": the title stays put, the label is its own box
     for a_, b_, ov in ov_runs:
         parts = [x.strip().replace("{", "").replace("}", "") for x in ov.split("|") if x.strip()]
+        if not parts:
+            continue
+        for x in parts[1:]:
+            events.append(f"Dialogue: 4,{_ass_time(a_ + 0.15)},{_ass_time(b_)},Over,,0,0,0,,"
+                          "{\\an8\\pos(%d,%d)\\fs%d\\fad(120,150)\\fscx60\\fscy60\\t(0,180,\\fscx110\\fscy110)"
+                          "\\t(180,280,\\fscx100\\fscy100)}%s" % (w // 2, int(h * 0.24), int(h * 0.034), x))
+        if title_runs and title_runs[-1][2] == parts[0] and a_ - title_runs[-1][1] < 0.3:
+            title_runs[-1][1] = b_
+        else:
+            title_runs.append([a_, b_, parts[0]])
+    for a_, b_, ttl in title_runs:
+        parts = [ttl]
         if parts:
-            txt = parts[0] + "".join("\\N{\\fs%d}%s" % (int(h * 0.036), x) for x in parts[1:])
+            txt = parts[0]
             events.append(f"Dialogue: 3,{_ass_time(a_ + 0.05)},{_ass_time(b_)},{'OverTop' if overlay_top else 'Over'},,0,0,0,,"
                           "{\\fad(150,200)\\fscx70\\fscy70\\t(0,220,\\fscx105\\fscy105)\\t(220,340,\\fscx100\\fscy100)}"
                           + txt)

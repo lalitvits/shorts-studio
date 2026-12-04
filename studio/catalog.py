@@ -27,6 +27,7 @@ ACTION_LABELS = {
     "look_camera": "Look at the camera (relieved)",
     "ride_in": "Ride in on a cycle", "ride_out": "Ride away on a cycle", "ride_cycle": "Ride a cycle (in place)",
     "run_out": "Run away (leaves running)",
+    "smoke": "Smoke a cigarette (3D)", "hands_on_hips": "Hands on the hips (stern, watching)",
     "sit": "Sit on sofa", "sit_phone": "Sit and use phone", "sit_tea": "Sit and drink tea",
     "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "sit_worried": "Sit with head in hands (tense, worried)", "folded_hands": "Folded hands (pleading, namaste)", "squat": "Squat on the ground", "sit_floor": "Sit on the floor against a wall (relaxed, legs out)",
     "warm_hands": "Squat and warm hands at a fire", "squat_call": "Squat and talk on the phone", "bed_call": "Lie propped up in bed talking on the phone (3D room)", "wag_finger": "Wag a finger (scolding)",
@@ -250,6 +251,9 @@ _3D = {
     "3d_chintu": ("3D: Chintu (20, charcoal T-shirt, navy jeans, white sneakers, black fringe, stubble)", False, "chintu", dict(
         skin=(201, 141, 102), top="tshirt", top_color=(38, 42, 49), bottom="pants", bottom_color=(30, 44, 72),
         hair="short", hair_color=(28, 18, 12), mustache=False)),
+    "3d_aunty": ("3D: Aunty (45, heavy build, pink sari, green blouse, bun, bindi)", True, "aunty", dict(
+        skin=(222, 170, 128), top="kurta", top_color=(46, 139, 87), accent=(224, 69, 123), bottom="dress",
+        bottom_color=(224, 69, 123), hair="long", hair_color=(36, 22, 18), mustache=False, bindi=True)),
     "3d_woman": ("3D: Young woman (sari)", True, "woman", dict(
         skin=(232, 184, 144), top="kurta", top_color=(31, 122, 92), accent=(198, 40, 69), bottom="dress",
         bottom_color=(198, 40, 69), hair="long", hair_color=(74, 48, 32), mustache=False, bindi=False)),
@@ -288,7 +292,7 @@ OUTFIT_COLORS = {"": "Outfit: as the look", "red": (214, 60, 52), "blue": (60, 1
 # Things a character can hold or have with them (flat cartoon style). A line's "prop" stays with the character for
 # the rest of the scene ("none" puts it away).
 PROP_LABELS = {"": "Prop: none", "phone": "Mobile phone (in the hand)", "glass": "Glass of water", "bottle": "Water bottle",
-               "cup": "Tea cup", "book": "Book", "newspaper": "Newspaper", "suitcase": "Suitcase (rolling)",
+               "cup": "Tea cup", "cigarette": "Cigarette (3D, with smoke)", "book": "Book", "newspaper": "Newspaper", "suitcase": "Suitcase (rolling)",
                "bag": "Bag", "umbrella": "Umbrella (open)", "laptop": "Laptop", "flowers": "Flowers",
                "cycle": "Cycle (bicycle, standing with it)", "parcel": "Food parcel", "jug": "Water jug",
                "thali": "Steel thali (plate)", "chappal": "Chappal", "lathi": "Lathi (stick)",
@@ -337,6 +341,7 @@ FLAT_BACKGROUNDS = {
     "flat_home_party": "Flat cartoon: home living room with a coffee table and a Bluetooth speaker playing in front",
     "flat_rooftop_chill": "Flat cartoon: rooftop at night with snacks, a bottle and a jug on the floor in front",
     "flat_road": "Flat cartoon: straight road to the horizon (drifting clouds, swaying trees, traffic, lamps, kerbs)",
+    "flat_rooftop_day": "Flat cartoon: a mohalla rooftop on a sunny day (water tanks, clothes line), a parapet wall in front of the people",
     "flat_restaurant": "Flat cartoon: a cosy restaurant at night (wood walls, window with city lights, pendant lamps, diners behind)",
     "flat_wine_shop": "Flat cartoon: roadside by a liquor shop in the day (bottles, grille, bikes, a bottle and snacks in front)",
     "flat_rooftop": "Flat cartoon: rooftop terrace at night (moon, lit windows, clothes line, plant, bucket)",
@@ -419,7 +424,7 @@ SARVAM_FOR_LOOK = {
     "stick_boss": "anand", "flat_dadaji": "ratan", "flat_village_aunty": "roopa", "flat_village_girl": "suhani",
     "flat_farmer": "gokul", "flat_lalit": "aditya", "flat_rahul": "rahul", "flat_deepak": "tarun",
     "flat_cool_dog": "sunny", "flat_brain": "rehan", "flat_dog": "mani", "flat_cat": "kavitha",
-    "3d_oldman": "ratan", "3d_youngman": "amit", "3d_woman": "shreya", "narrator": "kabir",
+    "3d_oldman": "ratan", "3d_youngman": "amit", "3d_woman": "shreya", "3d_aunty": "shreya", "narrator": "kabir",
     "flat_majdoor_a": "gokul", "flat_majdoor_b": "vijay", "flat_scooter_uncle": "ratan", "flat_biker": "varun",
     "flat_boss": "kabir", "flat_employee": "rohan", "flat_employee_angel": "rohan",
 }
@@ -432,7 +437,7 @@ for _n, (_id, _g, _d) in _ELEVEN.items():
 ELEVEN_FOR_LOOK = {"flat_lalit": "liam", "flat_rahul": "will", "flat_deepak": "chris", "flat_dadaji": "bill",
                    "flat_boss": "adam", "flat_employee": "liam", "flat_employee_angel": "liam", "narrator": "brian",
                    "flat_village_aunty": "lily", "flat_village_girl": "jessica", "flat_aunty": "matilda",
-                   "maa": "lily", "priya": "jessica", "3d_woman": "sarah", "flat_girl": "sarah"}
+                   "maa": "lily", "priya": "jessica", "3d_woman": "sarah", "3d_aunty": "sarah", "flat_girl": "sarah"}
 ELEVEN_FOR_GENDER = {"male": "liam", "female": "jessica"}
 # Edge voice used when a Gemini voice fails or its daily limit is used up, and the Gemini voice used for an
 # Edge voice when the engine is "Gemini for everyone".
@@ -440,7 +445,7 @@ EDGE_FOR_GENDER = {"male": "hi-IN-MadhurNeural", "female": "hi-IN-SwaraNeural"}
 # (pitch Hz, speed %) that suits each look's age and build; the Cast step fills these in when you pick a look
 VOICE_TUNE = {"3d_oldman": (-10, -10), "flat_uncle": (-6, -4), "flat_police": (-8, -6), "maa": (-4, -10),
               "flat_aunty": (-2, -4), "flat_boy": (28, 8), "flat_girl": (12, 4),
-              "3d_woman": (6, 2), "flat_man": (0, 2), "3d_youngman": (0, 2), "flat_dog": (8, 10), "flat_cat": (24, 6),
+              "3d_woman": (6, 2), "3d_aunty": (6, 2), "flat_man": (0, 2), "3d_youngman": (0, 2), "flat_dog": (8, 10), "flat_cat": (24, 6),
               "flat_kid": (34, 10), "narrator": (-4, -4), "flat_youth_a": (6, 4), "flat_youth_b": (4, 6),
               "flat_youth_c": (8, 4), "flat_lalit": (4, 4), "flat_rahul": (8, 6), "flat_deepak": (0, 0), "flat_dadaji": (-12, -12), "flat_village_aunty": (-2, -4),
               "flat_village_girl": (14, 4), "flat_farmer": (-6, -2), "flat_cool_dog": (6, 8), "stick_kid": (30, 10), "stick_girl": (12, 4), "stick_boss": (-6, -4),
@@ -453,7 +458,7 @@ VOICE_FX_FOR_LOOK = {"flat_brain": "devil_whisper"}
 # Gemini voice for each look when the engine picks Gemini for a character that has a Microsoft voice
 GEMINI_FOR_LOOK = {"flat_lalit": "Achird", "flat_rahul": "Puck", "flat_deepak": "Sadachbia", "flat_dadaji": "Algenib", "flat_farmer": "Orus", "flat_village_aunty": "Kore",
                    "flat_village_girl": "Leda", "flat_cool_dog": "Puck", "flat_youth_a": "Puck", "flat_youth_b": "Sadachbia", "flat_youth_c": "Achird", "narrator": "Charon", "flat_kid": "Sadachbia", "flat_brain": "Fenrir", "3d_oldman": "Algenib", "flat_uncle": "Algenib", "flat_police": "Orus", "flat_boy": "Sadachbia",
-                   "3d_youngman": "Puck", "flat_man": "Achird", "3d_woman": "Leda",
+                   "3d_youngman": "Puck", "flat_man": "Achird", "3d_woman": "Leda", "3d_aunty": "Leda",
                    "flat_girl": "Leda", "flat_aunty": "Sulafat", "maa": "Gacrux", "priya": "Kore", "rahul": "Charon",
                    "aman": "Puck"}
 GEMINI_FOR_GENDER = {"male": "Charon", "female": "Kore"}

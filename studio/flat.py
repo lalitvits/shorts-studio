@@ -17,7 +17,7 @@ import zlib
 from collections import OrderedDict
 from functools import lru_cache
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from .backgrounds import get_background, stamp as bg_stamp
 from .catalog import BUILD_VALUES, FLAT_BACKGROUNDS, HEIGHT_VALUES, LOOKS, OUTFIT_COLORS
@@ -317,6 +317,48 @@ def _party_fx(im, W, H, t, pulse=None):
         if w > 70 * k:
             d.text((x - 18 * k, y - 12 * k), "500", fill=(90, 70, 60, 255))
     im.alpha_composite(layer)
+
+
+def _cctv_hud(d, size, t, k):
+    """A security camera's screen furniture: a blinking red REC dot, CAM 02, a ticking date and time, corner marks."""
+    w, h = size
+    f = _hud_font(max(8, round(34 * k)))
+    m = 40 * k
+    if int(t * 2) % 2 == 0:
+        d.ellipse([m, h * 0.13, m + 26 * k, h * 0.13 + 26 * k], fill=(230, 30, 30))
+    d.text((m + 40 * k, h * 0.13 - 6 * k), "REC", font=f, fill=(255, 255, 255))
+    d.text((w - m - d.textlength("CAM 02", font=f), h * 0.13 - 6 * k), "CAM 02", font=f, fill=(255, 255, 255))
+    s_ = 47 * 60 + 12 + int(t)
+    d.text((m, h - m - 120 * k), "12-08-2025  23:%02d:%02d" % (s_ // 60 % 60, s_ % 60), font=f, fill=(255, 255, 255))
+    L_, wd = 70 * k, max(2, round(5 * k))
+    for cx, cy, sx, sy in ((m, h * 0.11, 1, 1), (w - m, h * 0.11, -1, 1), (m, h - m - 40 * k, 1, -1), (w - m, h - m - 40 * k, -1, -1)):
+        d.line([(cx, cy), (cx + sx * L_, cy)], fill=(255, 255, 255), width=wd)
+        d.line([(cx, cy), (cx, cy + sy * L_)], fill=(255, 255, 255), width=wd)
+
+
+@lru_cache(maxsize=8)
+def _hud_font(px):
+    for fp in ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        try:
+            return ImageFont.truetype(fp, px)
+        except Exception:  # noqa: BLE001
+            pass
+    return ImageFont.load_default()
+
+
+def _parapet(im, W, H, top, k):
+    """A rooftop's low plastered wall across the frame from `top` down: cream plaster with a darker coping on top,
+    a few cracks and stains, and a potted tulsi plant on it at one side."""
+    d = ImageDraw.Draw(im, "RGBA")
+    top = max(H * 0.35, min(H * 0.92, top))
+    cap = max(8, 34 * k)
+    d.rectangle([0, top + cap, W, H], fill=(236, 222, 190, 255), outline=OUT + (255,), width=max(1, round(5 * k)))
+    d.rectangle([-10, top, W + 10, top + cap], fill=(206, 186, 150, 255), outline=OUT + (255,), width=max(1, round(5 * k)))
+    d.rectangle([0, top + cap, W, top + cap + 10 * k], fill=(180, 160, 128, 140))           # shadow under the coping
+    for x0, y0, x1, y1 in ((0.12, 0.3, 0.18, 0.55), (0.78, 0.25, 0.83, 0.5)):             # cracks
+        d.line([(W * x0, top + cap + (H - top) * y0), (W * (x0 + x1) / 2 + 6 * k, top + cap + (H - top) * (y0 + y1) / 2),
+                (W * x1, top + cap + (H - top) * y1)], fill=(150, 130, 100, 255), width=max(1, round(3 * k)))
+    d.ellipse([W * 0.55, top + cap + (H - top) * 0.45, W * 0.75, top + cap + (H - top) * 0.7], fill=(200, 180, 140, 90))
 
 
 def _dining_table(im, W, H, wide=True):
@@ -3670,6 +3712,7 @@ class FlatComposer:
             im = ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=1).convert("RGB")
             if mode == "bw_mark":                          # CCTV style: a red ring round each face, drawn in
                 d = ImageDraw.Draw(im)
+                _cctv_hud(d, im.size, t, self.k)
                 u = min(1.0, since if since < 90 else (t - sc.start) / 0.35)
                 for gx, gy, r, kind in glows:
                     if kind == "mark":
@@ -3867,6 +3910,7 @@ class FlatComposer:
                      width=max(1.0, sp_.get("build", 1.0) ** 0.8))
                 a["_chair"] = (u * 1.04 * sp_.get("build", 1.0) ** 0.25, max(1.0, sp_.get("build", 1.0) ** 0.8))
         glows = []                               # faces lit by a phone screen (for the dark lighting)
+        figs = []                                # waist heights of the 3D people (for the rooftop parapet)
         for a in lay["actors"]:
             cid = a["cid"]
             sp = self.specs[cid]
@@ -3921,10 +3965,17 @@ class FlatComposer:
                         furn = dict(type="sofa")
                     elif action in self.LIE_ACTIONS:
                         furn = dict(type="bed", face=a["face"], call=action == "bed_call")
+                if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
+                    action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along
                 spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn)
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)
+                    if bid == "flat_rooftop_day":                          # where the parapet goes in front
+                        fb = spr.getchannel("A").getbbox()
+                        if fb:
+                            top_ = round(a["g"] * k - ay) + fb[1]          # (close-ups crop the legs: use the feet)
+                            figs.append(top_ + 0.5 * (a["g"] * k - top_))
                     if getattr(sc, "lighting", "") == "bw_mark":          # caught on camera: ring the face
                         al = spr.getchannel("A")
                         bb = al.getbbox()
@@ -4050,6 +4101,8 @@ class FlatComposer:
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
         if bid in ("flat_rooftop_chill", "flat_wine_shop") and lay.get("type") == "wide":
             _floor_snacks(im, self.w, self.h, True)
+        if bid == "flat_rooftop_day":            # the rooftop's parapet wall, in front of them up to the waist
+            _parapet(im, self.w, self.h, min(figs) if figs else self.h * 0.78, k)
         if bid == "flat_restaurant" and lay.get("type") in ("wide", "single"):   # the dinner table in front
             _dining_table(im, self.w, self.h, lay.get("type") == "wide")
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front

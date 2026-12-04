@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day")
 
 
 def _mix(c, k):
@@ -1284,11 +1284,58 @@ def _restaurant(im, d, P, L, PW, ps, rnd):
     d.line(P(0, 1240, PW, 1240), fill=OUT, width=L(5))
 
 
+def _rooftop_day(im, d, P, L, PW, ps, rnd):
+    """A flat rooftop in a crowded mohalla on a sunny day: blue sky and clouds, the tops of the neighbours' houses
+    with water tanks, dish antennas and a clothes line, a TV antenna, potted plants. The parapet wall in front of
+    whoever stands here is drawn over them (flat._parapet)."""
+    _sky(d, im.width, ps, [(0, (70, 160, 236)), (700, (150, 206, 246)), (1000, (214, 236, 250))])
+    for cx_, cy_, r in ((420, 260, 80), (1700, 200, 95), (2350, 330, 70)):                      # clouds
+        for dx, dy, rr in ((-r, 20, r * 0.8), (0, 0, r), (r, 20, r * 0.8), (r * 0.5, -r * 0.4, r * 0.7)):
+            d.ellipse(P(cx_ + dx - rr, cy_ + dy - rr, cx_ + dx + rr, cy_ + dy + rr), fill=(255, 255, 255))
+    x = -50                                                                                  # neighbours' houses
+    while x < PW:
+        w, top = rnd.uniform(300, 480), rnd.uniform(930, 1080)
+        col = rnd.choice([(240, 200, 150), (214, 170, 160), (190, 210, 180), (230, 220, 190), (200, 190, 220)])
+        d.rectangle(P(x, top, x + w, 1240), fill=col, outline=OUT, width=L(4))
+        d.rectangle(P(x - 10, top - 30, x + w + 10, top), fill=_mix(col, 0.85), outline=OUT, width=L(4))
+        for wy in range(int(top + 60), 1180, 140):
+            for wx in range(int(x + 40), int(x + w - 80), 120):
+                d.rectangle(P(wx, wy, wx + 60, wy + 80), fill=(90, 120, 150), outline=OUT, width=L(3))
+        r_ = rnd.random()
+        if r_ < 0.45:                                                                        # black water tank
+            tx = x + rnd.uniform(40, w - 150)
+            d.rounded_rectangle(P(tx, top - 170, tx + 110, top - 30), radius=L(18), fill=(40, 40, 44), outline=OUT, width=L(3))
+            for yy in (top - 140, top - 100, top - 60):
+                d.line(P(tx, yy, tx + 110, yy), fill=(70, 70, 76), width=L(3))
+        elif r_ < 0.7:                                                                       # dish antenna
+            tx = x + rnd.uniform(60, w - 100)
+            d.line(P(tx, top - 30, tx, top - 110), fill=(120, 120, 126), width=L(5))
+            d.ellipse(P(tx - 50, top - 170, tx + 40, top - 90), fill=(236, 236, 240), outline=OUT, width=L(3))
+        x += w + rnd.uniform(-20, 30)
+    d.line(P(300, 1060, 1100, 1090), fill=(80, 80, 86), width=L(3))                         # clothes line
+    for i, cx_ in enumerate(range(360, 1080, 150)):
+        col = ((220, 60, 60), (60, 120, 220), (250, 210, 70), (90, 170, 90), (230, 130, 200))[i % 5]
+        y_ = 1065 + (cx_ - 300) * 30 / 800
+        d.rectangle(P(cx_, y_, cx_ + 90, y_ + 120), fill=col, outline=OUT, width=L(3))
+    d.line(P(2100, 760, 2100, 1240), fill=(110, 110, 116), width=L(6))                       # TV antenna
+    for i in range(4):
+        d.line(P(2030 + 10 * i, 800 + 40 * i, 2170 - 10 * i, 800 + 40 * i), fill=(110, 110, 116), width=L(4))
+    _ground(d, im, ps, 1240, (196, 186, 170), (170, 160, 146))                                # roof floor
+    d.line(P(0, 1240, PW, 1240), fill=OUT, width=L(5))
+    for px_ in (160, 2420):                                                                  # potted plants
+        d.polygon([tuple(P(px_ - 60, 1180)), tuple(P(px_ + 60, 1180)), tuple(P(px_ + 45, 1300)), tuple(P(px_ - 45, 1300))],
+                  fill=(186, 96, 56), outline=OUT)
+        for i in range(7):
+            a = -math.pi / 2 + (i - 3) * 0.35
+            d.ellipse(P(px_ + 150 * math.cos(a) - 45, 1180 + 170 * math.sin(a) - 22, px_ + 150 * math.cos(a) + 45,
+                        1180 + 170 * math.sin(a) + 22), fill=(80, 150, 70), outline=OUT, width=L(3))
+
+
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
-        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant}
+        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):
