@@ -24,7 +24,7 @@ from .places import PLACES, animate as animate_place, draw_static as draw_place
 from .realms import REALMS, animate as animate_realm, draw_static as draw_realm
 from .rig import KEEP_EMOTION, PERSISTENT, SIT_ACTIONS, blink_amount
 from . import bag, cinema, kitchen, stick
-from .three_d import ROOMS as ROOMS_3D
+from .three_d import INDOOR as INDOOR_3D, ROOMS as ROOMS_3D
 
 OUT = (36, 31, 32)          # outline colour
 OL = 5.5                    # outline width (world units)
@@ -3769,7 +3769,7 @@ class FlatComposer:
         if self.cinema and bid in PASSERS and lay.get("type") in ("wide", "single"):
             self._passersby(im, bid, t, x0, y0, z, k, lay["ground"], blur)
         line = next((l for l in sc.lines if l.start <= t < l.end), None)
-        room3d = bid in ROOMS_3D
+        room3d = bid in INDOOR_3D
         for a in lay["actors"]:                  # a sofa under everyone who sits in this scene
             sp_ = self.specs[a["cid"]]
             if room3d and sp_["kind"] == "3d" and not a.get("back"):
@@ -3831,7 +3831,7 @@ class FlatComposer:
             tq = round(t_act * fq) / fq
             if sp["kind"] == "3d":                  # real 3D model, rendered by the hidden browser
                 furn = None                           # in a 3D room: the sofa or bed they are on right now
-                if bid in ROOMS_3D and not walk and not a.get("back"):
+                if bid in INDOOR_3D and not walk and not a.get("back"):
                     if self._seated(sc, cid, t) and mv is None:
                         furn = dict(type="sofa")
                     elif action in self.LIE_ACTIONS:

@@ -137,7 +137,9 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
 
 
 # 3D rooms: backgrounds rendered by studio/web3d/room.js (id -> options)
-ROOMS = {"3d_room": dict(night=False), "3d_room_night": dict(night=True)}
+ROOMS = {"3d_room": dict(night=False), "3d_room_night": dict(night=True),
+         "3d_road": dict(scene="road"), "3d_road_sunset": dict(scene="road", sunset=True)}
+INDOOR = {k for k, v in ROOMS.items() if v.get("scene", "room") == "room"}     # 3D sofa and bed come with 3D characters
 
 
 def room(bid: str, w: int, h: int, ps: float):

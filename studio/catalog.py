@@ -342,6 +342,8 @@ FLAT_BACKGROUNDS = {
     "flat_bonfire": "Flat cartoon: village lane at night with a bonfire (shop with bulbs, motorbike, street lamp)",
     "3d_room": "3D: living room (sofa and bed come with 3D characters who sit or sleep; window, TV, bookshelf, lamp)",
     "3d_room_night": "3D: living room at night (lamps lit, city lights in the window)",
+    "3d_road": "3D: straight road to the horizon (trees, street lamps, shops, fields, hills, clouds)",
+    "3d_road_sunset": "3D: the same road at sunset (golden sky, long shadows)",
     "flat_white": "Plain white (stickman comedy)",
     "flat_doodle": "Doodle paper (hand-drawn hills, sun, clouds)",
 }
