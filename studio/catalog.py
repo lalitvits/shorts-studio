@@ -29,7 +29,7 @@ ACTION_LABELS = {
     "run_out": "Run away (leaves running)",
     "sit": "Sit on sofa", "sit_phone": "Sit and use phone", "sit_tea": "Sit and drink tea",
     "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "sit_worried": "Sit with head in hands (tense, worried)", "folded_hands": "Folded hands (pleading, namaste)", "squat": "Squat on the ground", "sit_floor": "Sit on the floor against a wall (relaxed, legs out)",
-    "warm_hands": "Squat and warm hands at a fire", "squat_call": "Squat and talk on the phone", "wag_finger": "Wag a finger (scolding)",
+    "warm_hands": "Squat and warm hands at a fire", "squat_call": "Squat and talk on the phone", "bed_call": "Lie propped up in bed talking on the phone (3D room)", "wag_finger": "Wag a finger (scolding)",
     "wipe_sweat": "Wipe sweat off the forehead (nervous)",
     "go_to_bag": "Walk up to the mystery bag (bends toward it)",
 }

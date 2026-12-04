@@ -43,7 +43,7 @@ MOVE_CYCLE = ("push_in", "arc", "pan", "crane_down", "pull_out", "dolly", "tilt_
 COVER_S = 2.6
 WHIP_S = 0.16           # a whip-pan blur at a cut between two moving shots (seconds)
 SHOTS = ("auto", "wide", "single", "ots", "close")
-PHONE_ACTIONS = {"use_phone", "sit_phone", "phone_call", "sit_call", "squat_call"}
+PHONE_ACTIONS = {"use_phone", "sit_phone", "phone_call", "sit_call", "squat_call", "bed_call"}
 # actions a character keeps doing while someone else talks (on top of the rig's long activities)
 FLAT_PERSIST = PERSISTENT | {"sit_floor", "squat", "warm_hands", "squat_call", "cook", "hold_jug", "lower_jug", "hand_on_shoulder", "look_camera", "go_to_bag", "dance"} | \
     stick.STAYS | stick.LOOPS
@@ -3482,7 +3482,7 @@ class FlatComposer:
             return 0.03 * FW + 450 * su, -1, 0.03 * FW + 1040 * su           # (feet anchor x, face, head x)
         return 0.97 * FW - 450 * su, 1, 0.97 * FW - 1040 * su
 
-    LIE_ACTIONS = ("lie_sleep", "wake_jolt")
+    LIE_ACTIONS = ("lie_sleep", "wake_jolt", "bed_call")
 
     def _lies(self, sc, cid) -> bool:
         """Lies down to sleep at some point in this scene (a 3D room then has a bed for them)."""
@@ -3698,12 +3698,12 @@ class FlatComposer:
             furn, home = dict(type="sofa"), a
         elif self._lies(sc, cid) and lay.get("type") in ("wide", "single"):
             home = self._lie_actor(a, sp, lay)
-            furn = dict(type="bed", face=home["face"])
+            furn = dict(type="bed", face=home["face"], call=any(m[2] == "bed_call" for m in self._acts(sc, cid)))
         else:
             return
         ppu = home["scale"] * k * three_d.UNIT * sp.get("height", 1.0)
         below = (FH - home["g"]) * k if home["g"] > FH * 0.9 else None
-        ck = ("3dfurn", cid, furn["type"], furn.get("face"), round(ppu, 1), round(below) if below is not None else None)
+        ck = ("3dfurn", cid, furn["type"], furn.get("face"), furn.get("call"), round(ppu, 1), round(below) if below is not None else None)
         def make():
             r = three_d.sprite(sp["model"], "idle", "neutral", 0.0, 0.0, 0.0, 0.0, ppu, below, furn, True)
             return _trim(r[0], *r[1]) if r else r
@@ -3868,7 +3868,7 @@ class FlatComposer:
                     if self._seated(sc, cid, t) and mv is None:
                         furn = dict(type="sofa")
                     elif action in self.LIE_ACTIONS:
-                        furn = dict(type="bed", face=a["face"])
+                        furn = dict(type="bed", face=a["face"], call=action == "bed_call")
                 spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn)
                 if spr3 is not None:
                     spr, (ax, ay) = spr3

@@ -573,8 +573,8 @@
               'headX','headY','headZ','bodyY','spineX','spineY','shRy','rootX','rootY','mouthOpen','curve','browTilt','browY','eyeOpen'];
 
   function pose(t, action, mood, mouth, seated){
-    var sitUp = action === 'wake_jolt';
-    if(action === 'lie_sleep' || action === 'wake_jolt' || action === 'sleep_stand') action = 'sleep';
+    var sitUp = action === 'wake_jolt' || action === 'bed_call', bedCall = action === 'bed_call';
+    if(action === 'lie_sleep' || action === 'wake_jolt' || action === 'sleep_stand' || bedCall) action = 'sleep';
     var m = MOODS[mood] || MOODS.neutral, tg = {}, s = Math.sin, k;
     for(k = 0; k < KEYS.length; k++) tg[KEYS[k]] = 0;
     tg.shLz = 0.1; tg.shRz = -0.1;
@@ -688,6 +688,14 @@
       tg.shLz = 0.5; tg.shRz = -0.5; tg.elLx = tg.elRx = -0.4; tg.shLx = tg.shRx = -0.2;
       tg.headX = -0.05; tg.headY = 0; tg.curve = m.curve; tg.browTilt = m.browTilt; tg.browY = m.browY;
       tg.eyeOpen = Math.max(1.1, m.eyeOpen); tg.mouthOpen = Math.max(0.3, m.mouthOpen); tg.sitUp = j;
+      if(bedCall){                               /* propped up on the pillow, chatting on the phone for hours */
+        j = 0.72; tg.sitUp = j; tg.rootY = 0.1; tg.rootX = -Math.PI/2*(1 - j); tg.bodyY = -0.61 + 0.27*j; tg.hipLx = tg.hipRx = -1.5*j;
+        tg.shRx = -1.95; tg.shRz = -0.36; tg.elRx = -2.04; tg.elRz = 0.44;
+        tg.shLx = -0.3; tg.shLz = 0.35; tg.elLx = -0.9 + 0.15*s(t*0.8);
+        tg.headX = 0.12; tg.headZ = -0.15 + 0.05*s(t*0.7); tg.headY = 0.1*s(t*0.4);
+        tg.eyeOpen = m.eyeOpen; tg.mouthOpen = m.mouthOpen;
+        if(mood === 'laughing') tg.mouthOpen = 0.35 + 0.3*Math.abs(s(t*11));
+      }
     }
     if(seated && !sitting && action !== 'sleep' && action !== 'sit_sleep'){   /* on the sofa: legs seated, the rest acts */
       tg.bodyY = -0.34 + s(t*1.6)*0.003; tg.rootX = 0;
@@ -737,7 +745,7 @@
     }
   }
 
-  var PROP_FOR = {use_phone:'phone', phone_call:'phone', squat_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
+  var PROP_FOR = {use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
@@ -949,7 +957,7 @@
       return 1.2;
     }
     B.visible = true;                                  /* the bed along the sleeper's body, hips at the origin */
-    var th = (o.furnOnly || cur.sitUp) ? 0.9 + 0.42*(f.face || 1) : cur.rootY + rotY, hd = 0.12;
+    var th = (o.furnOnly || cur.sitUp) ? (f.call ? 0.1 : 0.9) + 0.42*(f.face || 1) : cur.rootY + rotY, hd = 0.12;   /* on a call: turned toward us */
     B.rotation.set(0, th, 0);
     B.position.set(-Math.sin(th)*hd, 0, -Math.cos(th)*hd);
     return 1.35;
@@ -1065,7 +1073,7 @@
     if(inBed) cur.bodyY += FURN_BED_LIFT - 0.3*(cur.sitUp || 0);
     var shift = 0;                                     /* sitting up: the hips slide toward the pillow */
     if(inBed && cur.sitUp) shift = -0.42*cur.sitUp;
-    var thb = 0.9 + 0.42*((o.furn && o.furn.face) || 1), sx = Math.sin(thb)*shift, sz = Math.cos(thb)*shift;
+    var thb = (o.furn && o.furn.call ? 0.1 : 0.9) + 0.42*((o.furn && o.furn.face) || 1), sx = Math.sin(thb)*shift, sz = Math.cos(thb)*shift;
     if(glb){
       applyGLB(glb, cur, o.rotY || 0, o.action, o.t);
       glb.pivot.position.x = sx; glb.pivot.position.z = sz;
