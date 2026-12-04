@@ -250,6 +250,9 @@ _3D = {
     "3d_riya": ("3D: Riya (22, red satin dress, long wavy hair, gold hoops)", True, "riya", dict(
         skin=(239, 189, 153), top="kurta", top_color=(156, 16, 41), accent=(217, 164, 65), bottom="dress",
         bottom_color=(156, 16, 41), hair="long", hair_color=(42, 22, 14), mustache=False, bindi=False)),
+    "3d_chintu": ("3D: Chintu (20, charcoal T-shirt, navy jeans, white sneakers, black fringe, stubble)", False, "chintu", dict(
+        skin=(201, 141, 102), top="tshirt", top_color=(38, 42, 49), bottom="pants", bottom_color=(30, 44, 72),
+        hair="short", hair_color=(28, 18, 12), mustache=False)),
     "3d_woman": ("3D: Young woman (sari)", True, "woman", dict(
         skin=(232, 184, 144), top="kurta", top_color=(31, 122, 92), accent=(198, 40, 69), bottom="dress",
         bottom_color=(198, 40, 69), hair="long", hair_color=(74, 48, 32), mustache=False, bindi=False)),
