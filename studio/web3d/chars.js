@@ -225,6 +225,18 @@
         fall.visible = false;
         var bun = sphere(0.085, M.hair); bun.scale.set(1.1, 0.9, 0.9); bun.position.set(0, 0.11, -0.17); head.add(bun);
         var bindi = sphere(0.014, mat(0xC0141E, 0.4)); bindi.scale.z = 0.35; bindi.position.set(0, 0.075, faceZ(0, 0.075) + 0.002); head.add(bindi);
+        /* a CCTV camera mounted on top of her head, scanning the street */
+        var camM = mat(0xEDEFF2, 0.35), camD = mat(0x2A2D33, 0.4);
+        var base = mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.02, 20), camD); base.position.y = 0.19; head.add(base);
+        var pole = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.08, 12), camD); pole.position.y = 0.23; head.add(pole);
+        var pan = new THREE.Group(); pan.position.y = 0.27; pan.scale.setScalar(1.6); head.add(pan); rig.cctv = pan;
+        var tilt = new THREE.Group(); tilt.rotation.x = 0.25; pan.add(tilt);
+        var body = mesh(new THREE.BoxGeometry(0.075, 0.07, 0.2), camM); body.position.z = 0.04; tilt.add(body);
+        var hood = mesh(new THREE.BoxGeometry(0.09, 0.012, 0.23), camM); hood.position.set(0, 0.041, 0.05); tilt.add(hood);
+        var lensR = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 20), camD); lensR.rotation.x = Math.PI/2; lensR.position.z = 0.142; tilt.add(lensR);
+        var glass = mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.006, 20), mat(0x101418, 0.05)); glass.rotation.x = Math.PI/2; glass.position.z = 0.149; tilt.add(glass);
+        var led = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), new THREE.MeshBasicMaterial({color:col(0xff2020)}));
+        led.position.set(0.026, -0.022, 0.141); tilt.add(led); rig.cctvLed = led;
       }
       var frW = mesh(new THREE.SphereGeometry(1, 32, 20), M.hair);
       frW.scale.set(0.115, 0.045, 0.05); frW.position.set(-0.02, 0.132, 0.082); frW.rotation.z = 0.22; head.add(frW);
@@ -784,6 +796,7 @@
     var want = PROP_FOR[action];
     for(var k in rig.props) rig.props[k].visible = (k === want);
     rig.props.phone.rotation.x = (action === 'use_phone' || action === 'sit_phone') ? Math.PI/2 : 0;   // look at the screen
+    if(rig.cctv){ rig.cctv.rotation.y = 0.55*Math.sin(t*0.9); rig.cctvLed.visible = Math.floor(t*2) % 2 === 0; }
     if(rig.props.cig && rig.props.cig.visible){             /* smoke curling up from the tip */
       rig.props.cig.userData.smoke.forEach(function(pf){
         var u = (t*0.55 + pf.userData.i/5) % 1;
