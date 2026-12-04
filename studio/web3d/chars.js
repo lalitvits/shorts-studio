@@ -359,7 +359,7 @@
     }
 
     /* props held in the right hand (shown for phone, tea, book and snack actions) */
-    var handY = woman ? -0.255 : -0.275, P = {};
+    var handY = woman ? -0.255 : -0.275, P = {}; rig.handY = handY;
     P.phone = new THREE.Group();
     var ph = mesh(new THREE.BoxGeometry(0.085, 0.17, 0.014), mat(0x2e323e, 0.3));      /* real-sized phone */
     var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.077, 0.16), new THREE.MeshBasicMaterial({color:col(0x7fc8f5)}));
@@ -386,6 +386,13 @@
     }
     P.book.position.set(-0.06, handY - 0.02, 0.09); P.book.rotation.x = -Math.PI/2;
     rig.props = P;
+    /* during a phone call the phone sits against the cheek (parented to the head, placed from the hand each frame),
+       a bit bigger and in a bright case so it reads clearly at small sizes */
+    var ep = new THREE.Group();
+    var epb = mesh(new THREE.BoxGeometry(0.09, 0.18, 0.016), mat(0x1e88e5, 0.35));
+    var eps = new THREE.Mesh(new THREE.PlaneGeometry(0.078, 0.165), new THREE.MeshBasicMaterial({color:col(0x10131a)}));
+    eps.position.z = 0.0085; epb.add(eps);
+    ep.add(epb); ep.visible = false; J.head.add(ep); rig.earPhone = ep;
 
     /* face effects: tears, sweat drop, anger mark, blush */
     var FX = {tears:[], sweat:null, anger:null, blush:[]};
@@ -725,12 +732,24 @@
     }
   }
 
+  var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
     for(var k in rig.props) rig.props[k].visible = (k === want);
     rig.props.phone.rotation.x = (action === 'use_phone' || action === 'sit_phone') ? Math.PI/2 : 0;   // look at the screen
+    var call = CALLS[action] && rig.earPhone;
+    if(rig.earPhone) rig.earPhone.visible = !!call;
+    if(call){
+      rig.props.phone.visible = false;
+      rig.root.updateMatrixWorld(true);
+      var hw = rig.J.armR.el.localToWorld(new THREE.Vector3(0, (rig.handY || -0.275), 0.02));
+      var hl = rig.J.head.worldToLocal(hw);
+      var ep = rig.earPhone;
+      ep.position.set(hl.x*0.92, hl.y - 0.06, hl.z + 0.05);
+      ep.rotation.set(0.25, -1.25, -0.25);
+    }
     var on = {}; (m.fx || []).forEach(function(f){ on[f] = true; });
     var F = rig.fx;
     F.tears.forEach(function(d){
