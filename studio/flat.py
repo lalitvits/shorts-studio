@@ -199,6 +199,7 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
             "ride_out", "ride_cycle", "throw", "punch", "slap", "hold_jug", "turn_off_gas", "cover_kadhai"}
 
 
+DINING_BGS = {"flat_restaurant"}         # a seated character here gets a wooden dining chair
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
 
@@ -316,6 +317,34 @@ def _party_fx(im, W, H, t, pulse=None):
         if w > 70 * k:
             d.text((x - 18 * k, y - 12 * k), "500", fill=(90, 70, 60, 255))
     im.alpha_composite(layer)
+
+
+def _dining_table(im, W, H, wide=True):
+    """A restaurant table across the bottom of the frame: white tablecloth, plates with leftovers, steel glasses of
+    water, a small bowl and the black bill folder."""
+    k = W / 1080 * (0.8 if wide else 1.1)
+    d = ImageDraw.Draw(im, "RGBA")
+    cx, top = W / 2, H - 230 * k
+
+    def E(x0, y0, x1, y1, fill, w=4):
+        d.ellipse([cx + x0 * k, top + y0 * k, cx + x1 * k, top + y1 * k], fill=fill, outline=OUT + (255,),
+                  width=max(1, round(w * k)))
+
+    def R(x0, y0, x1, y1, r, fill, w=5):
+        d.rounded_rectangle([cx + x0 * k, top + y0 * k, cx + x1 * k, top + y1 * k], radius=r * k, fill=fill,
+                            outline=OUT + (255,), width=max(1, round(w * k)))
+    d.polygon([(cx - 560 * k, top + 60 * k), (cx + 560 * k, top + 60 * k), (cx + 640 * k, H + 10), (cx - 640 * k, H + 10)],
+              fill=(246, 242, 232, 255), outline=OUT + (255,))                                # tablecloth
+    d.line([(cx - 560 * k, top + 60 * k), (cx + 560 * k, top + 60 * k)], fill=OUT + (255,), width=max(1, round(5 * k)))
+    for px, (food, fc) in ((-300, (1, (220, 150, 60))), (260, (1, (190, 70, 50)))):          # plates + leftovers
+        E(px - 150, 90, px + 150, 190, (255, 255, 255, 255))
+        E(px - 110, 105, px + 110, 175, (236, 236, 236, 255), 2)
+        E(px - 60, 120, px + 40, 160, fc + (255,), 2)
+    R(420, -10, 480, 120, 8, (200, 204, 212, 255), 4)                                         # steel glasses
+    R(-470, 0, -410, 130, 8, (200, 204, 212, 255), 4)
+    E(-80, 100, 60, 150, (210, 214, 220, 255))                                               # a small bowl
+    R(40, 190, 230, 250, 6, (30, 30, 34, 255), 3)                                            # the bill folder
+    d.rectangle([cx + 60 * k, top + 202 * k, cx + 120 * k, top + 212 * k], fill=(214, 180, 90, 255))
 
 
 def _party_table(im, W, H, t, wide=True, pulse=None):
@@ -452,6 +481,20 @@ def draw_sofa(im, x, ground, u, width=1.0):
     rr(-hw + 20, SEAT_TOP + 40, hw - 20, -52, 22, dark)              # seat base (seen between the shins)
     rr(-hw + 40, SEAT_TOP - 26, hw - 40, SEAT_TOP + 56, 30, light)   # seat cushion: the hips rest on it
     pen.line([(-hw + 60, SEAT_TOP + 44), (hw - 60, SEAT_TOP + 44)], (206, 184, 140), 6)
+
+
+def draw_dining_chair(im, x, ground, u, width=1.0):
+    """In a restaurant: a wooden dining chair with a slatted back and a red seat pad."""
+    pen, rr = _sofa_pen(im, x, ground, u)
+    hw = SOFA_HW * width * 0.8
+    wood, wood_d, pad = (150, 92, 50), (112, 64, 28), (170, 50, 46)
+    for lx in (-hw + 10, hw - 50):                                   # legs and back posts
+        rr(lx, -800, lx + 40, 0, 10, wood_d)
+    rr(-hw + 10, -800, hw - 10, -730, 20, wood)                      # top rail
+    for sx in (-0.45, 0.0, 0.45):                                    # slats
+        rr(sx * hw - 18, -730, sx * hw + 18, SEAT_TOP - 20, 8, wood)
+    rr(-hw, SEAT_TOP - 20, hw, SEAT_TOP + 50, 14, wood)              # seat frame
+    rr(-hw + 20, SEAT_TOP - 40, hw - 20, SEAT_TOP + 10, 18, pad)     # seat pad
 
 
 def draw_log(im, x, ground, u, width=1.0):
@@ -3810,7 +3853,8 @@ class FlatComposer:
                 continue
             if sp_["kind"] in ("human", "stick", "3d") and not a.get("back") and self._sits(sc, a["cid"]):
                 u = a["scale"] * k * sp_.get("height", 1.0)
-                seat = draw_office_chair if bid in OFFICE_BGS else draw_log if bid in cinema.OUTDOOR else draw_sofa
+                seat = draw_office_chair if bid in OFFICE_BGS else draw_log if bid in cinema.OUTDOOR \
+                    else draw_dining_chair if bid in DINING_BGS else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
                      width=max(1.0, sp_.get("build", 1.0) ** 0.8))
                 a["_chair"] = (u * 1.04 * sp_.get("build", 1.0) ** 0.25, max(1.0, sp_.get("build", 1.0) ** 0.8))
@@ -3971,7 +4015,7 @@ class FlatComposer:
                 fx += a["face"] * pose["move"][0] * hk
                 fy += pose["move"][1] * hk
             im.paste(spr, (round(fx - ax), round(fy - ay)), spr)
-            if a.get("_chair") and bid not in OFFICE_BGS and bid not in cinema.OUTDOOR and self._seated(sc, cid, t) and not walk:
+            if a.get("_chair") and bid not in OFFICE_BGS | DINING_BGS and bid not in cinema.OUTDOOR and self._seated(sc, cid, t) and not walk:
                 draw_sofa_front(im, a["x"] * k, a["g"] * k, *a["_chair"])      # the chair's arms, over the sitter
             if bid in OFFICE_BGS and sp["kind"] == "human" and self._sits(sc, cid) and self._seated(sc, cid, t):
                 draw_desk(im, fx, fy, scale_px * sp.get("height", 1.0))      # behind a desk in the office
@@ -3989,6 +4033,8 @@ class FlatComposer:
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
         if bid in ("flat_rooftop_chill", "flat_wine_shop") and lay.get("type") == "wide":
             _floor_snacks(im, self.w, self.h, True)
+        if bid == "flat_restaurant" and lay.get("type") in ("wide", "single"):   # the dinner table in front
+            _dining_table(im, self.w, self.h, lay.get("type") == "wide")
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
             _party_table(im, self.w, self.h, t, lay.get("type") == "wide", self.beat_pulse(t) if self.beats else None)
         if bid == "flat_home_party":

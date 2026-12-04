@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire")
+        "flat_bonfire", "flat_restaurant")
 
 
 def _mix(c, k):
@@ -1223,11 +1223,72 @@ def _doodle(im, d, P, L, PW, ps, rnd):
         d.ellipse(P(fx_ - 12, 1398, fx_ + 12, 1422), fill=(255, 220, 90), outline=OUT, width=L(3))
 
 
+def _restaurant(im, d, P, L, PW, ps, rnd):
+    """A cosy restaurant in the evening: warm wood-panelled walls, a big window with city lights outside, hanging
+    pendant lamps, framed pictures, potted plants, back tables with other diners as dark silhouettes, a tiled floor."""
+    g = ImageDraw.Draw(im, "RGBA")                                                           # for the soft glows
+    _sky(d, im.width, ps, [(0, (120, 66, 40)), (700, (170, 100, 60)), (1240, (150, 86, 50))])   # warm wall
+    for x in range(0, PW, 140):                                                              # wood panelling
+        d.line(P(x, 760, x, 1240), fill=(120, 66, 38), width=L(4))
+    d.rectangle(P(0, 740, PW, 770), fill=(96, 52, 30), outline=OUT, width=L(4))               # dado rail
+    wx0, wx1 = 820, 1780                                                                     # the window
+    d.rectangle(P(wx0 - 30, 160, wx1 + 30, 720), fill=(80, 50, 34), outline=OUT, width=L(6))
+    d.rectangle(P(wx0, 190, wx1, 690), fill=(26, 30, 60))
+    x = wx0
+    while x < wx1:                                                                           # city outside at night
+        w, h = rnd.uniform(60, 130), rnd.uniform(120, 380)
+        d.rectangle(P(x, 690 - h, min(wx1, x + w), 690), fill=(44, 46, 80))
+        for yy in range(int(700 - h), 680, 40):
+            for xx in range(int(x + 12), int(min(wx1, x + w) - 14), 30):
+                if rnd.random() < 0.45:
+                    d.rectangle(P(xx, yy, xx + 12, yy + 16), fill=(250, 210, 120))
+        x += w + 8
+    for mx in ((wx0 + wx1) / 2,):
+        d.rectangle(P(mx - 12, 190, mx + 12, 690), fill=(80, 50, 34))
+    d.rectangle(P(wx0, 420, wx1, 436), fill=(80, 50, 34))
+    for fx_, fy, fw, fh, col in ((180, 260, 300, 220, (60, 120, 110)), (2120, 240, 280, 300, (170, 60, 60))):  # pictures
+        d.rectangle(P(fx_ - 20, fy - 20, fx_ + fw + 20, fy + fh + 20), fill=(214, 172, 90), outline=OUT, width=L(5))
+        d.rectangle(P(fx_, fy, fx_ + fw, fy + fh), fill=col)
+        d.ellipse(P(fx_ + fw * 0.3, fy + fh * 0.3, fx_ + fw * 0.7, fy + fh * 0.7), fill=_mix(col, 1.5))
+    for lx in (420, 1300, 2180):                                                             # pendant lamps
+        d.line(P(lx, 0, lx, 300), fill=(40, 30, 26), width=L(4))
+        for r, a in ((260, 40), (170, 60), (100, 90)):
+            g.ellipse(P(lx - r, 380 - r, lx + r, 380 + r), fill=(255, 210, 120, a))
+        d.polygon([tuple(P(lx - 30, 300)), tuple(P(lx + 30, 300)), tuple(P(lx + 110, 380)), tuple(P(lx - 110, 380))],
+                  fill=(40, 40, 46), outline=OUT)
+        d.ellipse(P(lx - 50, 360, lx + 50, 410), fill=(255, 236, 170))
+    for px_ in (90, 2500):                                                                   # potted plants
+        d.polygon([tuple(P(px_ - 70, 1080)), tuple(P(px_ + 70, 1080)), tuple(P(px_ + 50, 1240)), tuple(P(px_ - 50, 1240))],
+                  fill=(176, 96, 60), outline=OUT)
+        for i in range(9):
+            a = -math.pi / 2 + (i - 4) * 0.3
+            d.ellipse(P(px_ + 220 * math.cos(a) - 60, 1080 + 260 * math.sin(a) - 30, px_ + 220 * math.cos(a) + 60,
+                        1080 + 260 * math.sin(a) + 30), fill=(70, 140, 70), outline=OUT, width=L(3))
+    for tx in (520, 2000):                                                                   # back tables + diners
+        for sx in (-170, 170):
+            hx = tx + sx
+            d.ellipse(P(hx - 60, 820, hx + 60, 940), fill=(70, 40, 30))
+            d.rounded_rectangle(P(hx - 95, 930, hx + 95, 1130), radius=L(50), fill=(70, 40, 30))
+        d.rectangle(P(tx - 220, 1040, tx + 220, 1070), fill=(250, 246, 236), outline=OUT, width=L(4))
+        d.polygon([tuple(P(tx - 220, 1070)), tuple(P(tx + 220, 1070)), tuple(P(tx + 200, 1160)), tuple(P(tx - 200, 1160))],
+                  fill=(236, 230, 216), outline=OUT)
+        d.rectangle(P(tx - 10, 1160, tx + 10, 1240), fill=(60, 40, 30))
+        d.rectangle(P(tx - 14, 990, tx + 14, 1040), fill=(250, 220, 150))                   # candle glow
+        g.ellipse(P(tx - 40, 950, tx + 40, 1010), fill=(255, 220, 120, 80))
+    tile = 120                                                                               # chequered floor
+    _ground(d, im, ps, 1240, (110, 70, 50), (80, 50, 36))
+    for i, y in enumerate(range(1240, 1920, tile)):
+        for j, x in enumerate(range(-tile, PW + tile, tile)):
+            if (i + j) % 2:
+                d.rectangle(P(x, y, x + tile, y + tile), fill=(140, 96, 70))
+    d.line(P(0, 1240, PW, 1240), fill=OUT, width=L(5))
+
+
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
-        "flat_bonfire": _bonfire}
+        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):
