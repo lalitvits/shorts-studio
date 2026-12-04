@@ -24,6 +24,7 @@ from .places import PLACES, animate as animate_place, draw_static as draw_place
 from .realms import REALMS, animate as animate_realm, draw_static as draw_realm
 from .rig import KEEP_EMOTION, PERSISTENT, SIT_ACTIONS, blink_amount
 from . import bag, cinema, kitchen, stick
+from .three_d import ROOMS as ROOMS_3D
 
 OUT = (36, 31, 32)          # outline colour
 OL = 5.5                    # outline width (world units)
@@ -2912,6 +2913,13 @@ def _panorama(bid: str, k: float, _stamp: float):
     if bid in REALMS:                      # Swarg / Nark: drawn in realms.py
         draw_realm(bid, im, ps, PW)
         return im, ps, PW, GROUND["flat"]
+    if bid in ROOMS_3D:                    # 3D rooms: rendered by the hidden browser (web3d/room.js)
+        from . import three_d
+        pic = three_d.room(bid, W, H, ps)
+        if pic is not None:
+            return pic, ps, PW, GROUND["flat"]
+        draw_place("flat_home", im, ps, PW)    # no browser: the flat living room stands in
+        return im, ps, PW, GROUND["flat"]
     if bid in PLACES:                      # village, school, kitchen, office, market: places.py
         draw_place(bid, im, ps, PW)
         return im, ps, PW, GROUND["flat"]
@@ -3446,6 +3454,20 @@ class FlatComposer:
             return 0.03 * FW + 450 * su, -1, 0.03 * FW + 1040 * su           # (feet anchor x, face, head x)
         return 0.97 * FW - 450 * su, 1, 0.97 * FW - 1040 * su
 
+    LIE_ACTIONS = ("lie_sleep", "wake_jolt")
+
+    def _lies(self, sc, cid) -> bool:
+        """Lies down to sleep at some point in this scene (a 3D room then has a bed for them)."""
+        return any(m[2] in self.LIE_ACTIONS for m in self._acts(sc, cid))
+
+    def _lie_actor(self, a, sp, lay):
+        """Where and how big someone lying asleep is drawn in a wide or single shot."""
+        lx, lf, _hx = self._lie_place(a, sp)           # asleep: head toward the middle, room for the alarm
+        a = dict(a, x=lx, face=lf)
+        if lay.get("type") == "single" and len(lay["actors"]) == 1:   # alone on screen: big and centred
+            a = dict(a, scale=0.72, x=FW * 0.66, g=a["g"] - 160)
+        return a
+
     def _sits(self, sc, cid) -> bool:
         """Sits on a sofa in this scene: has a sit_* line (own or meanwhile)."""
         return any(m[2] in SIT_ACTIONS for m in self._acts(sc, cid))
@@ -3637,7 +3659,32 @@ class FlatComposer:
                     return (a["x"] + (off - a["x"]) * e, 1 if off > a["x"] else -1, kind)
         return None
 
-    def _sprite_3d(self, a, sp, action, emotion, speaking, still, mq, blink, tq, k):
+    def _furniture_3d(self, im, sc, a, sp, lay, t, k):
+        """Draw a 3D character's sofa or bed where it stands in a 3D room (behind everyone; when they are on it,
+        their own picture brings it again, so they sit in it or lie under the blanket)."""
+        from . import three_d
+        if three_d.status():
+            return
+        cid = a["cid"]
+        if self._sits(sc, cid):
+            furn, home = dict(type="sofa"), a
+        elif self._lies(sc, cid) and lay.get("type") in ("wide", "single"):
+            home = self._lie_actor(a, sp, lay)
+            furn = dict(type="bed", face=home["face"])
+        else:
+            return
+        ppu = home["scale"] * k * three_d.UNIT * sp.get("height", 1.0)
+        below = (FH - home["g"]) * k if home["g"] > FH * 0.9 else None
+        ck = ("3dfurn", cid, furn["type"], furn.get("face"), round(ppu, 1), round(below) if below is not None else None)
+        def make():
+            r = three_d.sprite(sp["model"], "idle", "neutral", 0.0, 0.0, 0.0, 0.0, ppu, below, furn, True)
+            return _trim(r[0], *r[1]) if r else r
+        r = self.sprites.get(ck, make)
+        if r:
+            spr, (ax, ay) = r
+            im.paste(spr, (round(home["x"] * k - ax), round(home["g"] * k - ay)), spr)
+
+    def _sprite_3d(self, a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn=None):
         """A 3D character's picture for this frame, or None (then a flat stand-in is drawn)."""
         from . import three_d
         msg = three_d.status()
@@ -3653,9 +3700,9 @@ class FlatComposer:
         ppu = a["scale"] * k * three_d.UNIT * sp.get("height", 1.0)
         below = (FH - a["g"]) * k if a["g"] > FH * 0.9 else None
         ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, round(blink, 1), tq,
-              round(below) if below is not None else None)
+              round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():
-            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below)
+            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below, furn)
             return _trim(r[0], *r[1]) if r else r
         return self.sprites.get(ck, make)
 
@@ -3687,6 +3734,8 @@ class FlatComposer:
                           door=self._door_state(sc, t) if bid == "flat_bathroom" else None)
             if kst is not None:
                 kitchen.draw(im, kst, t, x0, y0, z, k)
+        elif bid in ROOMS_3D:
+            pass
         elif flat_bg:
             vw = FW / z
             # birds
@@ -3720,8 +3769,12 @@ class FlatComposer:
         if self.cinema and bid in PASSERS and lay.get("type") in ("wide", "single"):
             self._passersby(im, bid, t, x0, y0, z, k, lay["ground"], blur)
         line = next((l for l in sc.lines if l.start <= t < l.end), None)
+        room3d = bid in ROOMS_3D
         for a in lay["actors"]:                  # a sofa under everyone who sits in this scene
             sp_ = self.specs[a["cid"]]
+            if room3d and sp_["kind"] == "3d" and not a.get("back"):
+                self._furniture_3d(im, sc, a, sp_, lay, t, k)        # their 3D sofa or bed, in its place
+                continue
             if sp_["kind"] in ("human", "stick", "3d") and not a.get("back") and self._sits(sc, a["cid"]):
                 u = a["scale"] * k * sp_.get("height", 1.0)
                 seat = draw_office_chair if bid in OFFICE_BGS else draw_sofa
@@ -3763,10 +3816,7 @@ class FlatComposer:
             if mv is not None and not walk:
                 a = dict(a, x=mv[0], face=mv[1])
             if action in ("lie_sleep", "wake_jolt") and not walk and lay.get("type") in ("wide", "single"):
-                lx, lf, _hx = self._lie_place(a, sp)           # asleep: head toward the middle, room for the alarm
-                a = dict(a, x=lx, face=lf)
-                if lay.get("type") == "single" and len(lay["actors"]) == 1:   # alone on screen: big and centred
-                    a = dict(a, scale=0.72, x=FW * 0.66, g=a["g"] - 160)
+                a = self._lie_actor(a, sp, lay)
             reach_down = action in stick.TWO_PERSON and any(  # poking / shaking someone asleep on the floor
                 self._sleeping(sc, o["cid"], t) for o in lay["actors"] if o["cid"] != cid)
             still = speaking and line.action == "idle"
@@ -3780,7 +3830,13 @@ class FlatComposer:
             fq = 15 if speaking or action in SMOOTH_ACTIONS or sp["kind"] == "stick" else 6
             tq = round(t_act * fq) / fq
             if sp["kind"] == "3d":                  # real 3D model, rendered by the hidden browser
-                spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k)
+                furn = None                           # in a 3D room: the sofa or bed they are on right now
+                if bid in ROOMS_3D and not walk and not a.get("back"):
+                    if self._seated(sc, cid, t) and mv is None:
+                        furn = dict(type="sofa")
+                    elif action in self.LIE_ACTIONS:
+                        furn = dict(type="bed", face=a["face"])
+                spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn)
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)

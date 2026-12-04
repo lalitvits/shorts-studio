@@ -340,6 +340,8 @@ FLAT_BACKGROUNDS = {
     "flat_wine_shop": "Flat cartoon: roadside by a liquor shop in the day (bottles, grille, bikes, a bottle and snacks in front)",
     "flat_rooftop": "Flat cartoon: rooftop terrace at night (moon, lit windows, clothes line, plant, bucket)",
     "flat_bonfire": "Flat cartoon: village lane at night with a bonfire (shop with bulbs, motorbike, street lamp)",
+    "3d_room": "3D: living room (sofa and bed come with 3D characters who sit or sleep; window, TV, bookshelf, lamp)",
+    "3d_room_night": "3D: living room at night (lamps lit, city lights in the window)",
     "flat_white": "Plain white (stickman comedy)",
     "flat_doodle": "Doodle paper (hand-drawn hills, sun, clouds)",
 }

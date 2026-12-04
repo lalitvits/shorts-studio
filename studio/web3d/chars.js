@@ -533,7 +533,9 @@
   var KEYS = ['shLx','shLz','elLx','elLz','shRx','shRz','elRx','elRz','hipLx','kneeLx','hipRx','kneeRx',
               'headX','headY','headZ','bodyY','spineX','spineY','shRy','rootX','rootY','mouthOpen','curve','browTilt','browY','eyeOpen'];
 
-  function pose(t, action, mood, mouth){
+  function pose(t, action, mood, mouth, seated){
+    var sitUp = action === 'wake_jolt';
+    if(action === 'lie_sleep' || action === 'wake_jolt' || action === 'sleep_stand') action = 'sleep';
     var m = MOODS[mood] || MOODS.neutral, tg = {}, s = Math.sin, k;
     for(k = 0; k < KEYS.length; k++) tg[KEYS[k]] = 0;
     tg.shLz = 0.1; tg.shRz = -0.1;
@@ -619,7 +621,20 @@
     } else if(action === 'drink_tea' || action === 'eat'){
       tg.shRx = -0.45; tg.elRx = -1.4 - 0.9*Math.pow(0.5 + 0.5*s(t*1.3), 6);
     }
-    if(mouth != null && action !== 'sleep' && action !== 'sit_sleep') tg.mouthOpen = Math.max(mood === 'surprised' ? 0.3 : 0, mouth);
+    if(sitUp){                                   /* woken with a jolt: sits bolt upright, legs still under the covers */
+      var j = Math.min(1, t*5);
+      tg.rootX = -Math.PI/2*(1 - j); tg.rootY = 0.9; tg.bodyY = -0.61 + 0.27*j;
+      tg.hipLx = tg.hipRx = -1.5*j; tg.kneeLx = tg.kneeRx = 0;
+      tg.shLz = 0.5; tg.shRz = -0.5; tg.elLx = tg.elRx = -0.4; tg.shLx = tg.shRx = -0.2;
+      tg.headX = -0.05; tg.headY = 0; tg.curve = m.curve; tg.browTilt = m.browTilt; tg.browY = m.browY;
+      tg.eyeOpen = Math.max(1.1, m.eyeOpen); tg.mouthOpen = Math.max(0.3, m.mouthOpen); tg.sitUp = j;
+    }
+    if(seated && !sitting && action !== 'sleep' && action !== 'sit_sleep'){   /* on the sofa: legs seated, the rest acts */
+      tg.bodyY = -0.34 + s(t*1.6)*0.003; tg.rootX = 0;
+      tg.hipLx = -1.5; tg.hipRx = -1.5; tg.kneeLx = 1.5; tg.kneeRx = 1.5;
+      if(action === 'idle'){ tg.shLx = tg.shRx = -0.55; tg.elLx = tg.elRx = -0.5; tg.shLz = 0.12; tg.shRz = -0.12; }
+    }
+    if(mouth != null && (action !== 'sleep' || sitUp) && action !== 'sit_sleep') tg.mouthOpen = Math.max(mood === 'surprised' ? 0.3 : 0, mouth);
     return tg;
   }
 
@@ -797,25 +812,103 @@
     }
   }
 
+
+  /* ---------------------------------------------------------------- furniture that comes with a 3D character
+     (in the 3D rooms): a sofa they sit on and a bed they sleep in. o.furn = {type:'sofa'|'bed', dx (3D units from
+     the character to the furniture's spot), seated / face}. */
+  var FURN = null, FURN_BED_LIFT = 0.44;
+  function buildFurniture(){
+    var F = {sofa: new THREE.Group(), bed: new THREE.Group()};
+    var fab = mat(0x2f6f73, 0.85), fab2 = mat(0x3b8589, 0.85), leg = mat(0x3a2a20, 0.5), pil = mat(0xf2c14e, 0.8);
+    function bx(g, w, h, d, m, x, y, z, r){
+      var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z);
+      b.castShadow = true; b.receiveShadow = true; g.add(b); return b;
+    }
+    function soft(g, w, h, d, m, x, y, z){                 /* a cushion: a box with rounded edges */
+      var geo = new THREE.BoxGeometry(w, h, d, 6, 4, 6), p = geo.attributes.position, v = new THREE.Vector3();
+      var r = Math.min(w, h, d)*0.42;
+      for(var i = 0; i < p.count; i++){
+        v.fromBufferAttribute(p, i);
+        var ix = Math.max(Math.abs(v.x) - (w/2 - r), 0)*Math.sign(v.x), iy = Math.max(Math.abs(v.y) - (h/2 - r), 0)*Math.sign(v.y),
+            iz = Math.max(Math.abs(v.z) - (d/2 - r), 0)*Math.sign(v.z), n = Math.sqrt(ix*ix + iy*iy + iz*iz);
+        if(n > 0){ var c = r/n; v.set(v.x - ix + ix*c, v.y - iy + iy*c, v.z - iz + iz*c); }
+        p.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      var b = new THREE.Mesh(geo, m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; g.add(b); return b;
+    }
+    /* sofa: two seats; the front of the seat at z 0.45, so a sitter's hips (at the origin) rest on it */
+    var S = F.sofa, W = 1.9;
+    bx(S, W, 0.22, 0.86, fab, 0, 0.2, 0.02);                                   /* base */
+    soft(S, W/2 - 0.12, 0.17, 0.74, fab2, -W/4 + 0.03, 0.38, 0.07);           /* seat cushions */
+    soft(S, W/2 - 0.12, 0.17, 0.74, fab2, W/4 - 0.03, 0.38, 0.07);
+    soft(S, W - 0.1, 0.62, 0.22, fab, 0, 0.62, -0.33);                         /* back */
+    soft(S, W/2 - 0.16, 0.44, 0.16, fab2, -W/4 + 0.03, 0.66, -0.19).rotation.x = -0.12;   /* back cushions */
+    soft(S, W/2 - 0.16, 0.44, 0.16, fab2, W/4 - 0.03, 0.66, -0.19).rotation.x = -0.12;
+    [-1, 1].forEach(function(s){
+      soft(S, 0.2, 0.5, 0.88, fab, s*(W/2 + 0.02), 0.4, 0.02);                  /* arms */
+      [-0.36, 0.38].forEach(function(z){
+        var l = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.018, 0.1, 10), leg);
+        l.position.set(s*(W/2 - 0.02), 0.05, z); S.add(l);
+      });
+    });
+    soft(S, 0.36, 0.34, 0.12, pil, -W/2 + 0.32, 0.62, -0.1).rotation.set(-0.2, 0.25, 0.12);    /* throw pillow */
+    /* bed: long axis along z, the head end at -z (where a sleeper's head lies) */
+    var B = F.bed, wood = mat(0x8a5a36, 0.55), sheet = mat(0xf3f1ec, 0.7), blanket = mat(0x4a6fa5, 0.85);
+    bx(B, 1.1, 0.3, 2.1, wood, 0, 0.2, 0);                                     /* frame */
+    bx(B, 1.2, 0.95, 0.08, wood, 0, 0.48, -1.07);                              /* headboard */
+    bx(B, 1.2, 0.45, 0.06, wood, 0, 0.27, 1.07);                               /* footboard */
+    soft(B, 1.04, 0.2, 2.0, sheet, 0, 0.42, 0);                                /* mattress */
+    soft(B, 0.6, 0.13, 0.34, mat(0xffffff, 0.75), 0, 0.57, -0.78);             /* pillow */
+    F.blanket = soft(B, 1.1, 0.24, 1.12, blanket, 0, 0.62, 0.42);              /* blanket over the legs */
+    F.bedSurface = 0.52;
+    [F.sofa, F.bed].forEach(function(g){ g.visible = false; scene.add(g); });
+    return F;
+  }
+  function placeFurniture(o, cur, rotY){
+    if(!FURN) FURN = buildFurniture();
+    var f = o.furn, S = FURN.sofa, B = FURN.bed;
+    S.visible = B.visible = false;
+    if(!f) return 0;
+    if(f.type === 'sofa'){                             /* the sitter's hips (the origin) rest on the seat */
+      S.visible = true; S.position.set(0, 0, 0); S.rotation.set(0, 0, 0);
+      return 1.2;
+    }
+    B.visible = true;                                  /* the bed along the sleeper's body, hips at the origin */
+    var th = (o.furnOnly || cur.sitUp) ? 0.9 + 0.42*(f.face || 1) : cur.rootY + rotY, hd = 0.12;
+    B.rotation.set(0, th, 0);
+    B.position.set(-Math.sin(th)*hd, 0, -Math.cos(th)*hd);
+    return 1.35;
+  }
+
   /* ---------------------------------------------------------------- render one picture
      o = {kind, action, mood, t, mouth, blink (0 open .. 1 shut), rotY, ppu (pixels per unit), below (pixels from feet to
      frame bottom, or null)}. Returns {png, w, h, ax, ay}: a transparent PNG and the pixel position of the feet. */
-  var HW = 1.15, TOP = 1.25, BOT = 1.0;
+  var HW0 = 1.15, TOP = 1.25, BOT = 1.0;
   function render(o){
     if(!renderer) init();
     var glb = GLB[o.kind];
     if(!glb && !CH[o.kind]) CH[o.kind] = build(o.kind);
-    for(var k in CH) CH[k].root.visible = (k === o.kind);
-    for(var g in GLB) GLB[g].pivot.visible = (g === o.kind);
-    var cur = pose(o.t, o.action, o.mood, o.mouth);
+    for(var k in CH) CH[k].root.visible = (k === o.kind) && !o.furnOnly;
+    for(var g in GLB) GLB[g].pivot.visible = (g === o.kind) && !o.furnOnly;
+    var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && o.furn.type === 'sofa'));
+    var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
+    if(inBed) cur.bodyY += FURN_BED_LIFT - 0.3*(cur.sitUp || 0);
+    var shift = 0;                                     /* sitting up: the hips slide toward the pillow */
+    if(inBed && cur.sitUp) shift = -0.42*cur.sitUp;
+    var thb = 0.9 + 0.42*((o.furn && o.furn.face) || 1), sx = Math.sin(thb)*shift, sz = Math.cos(thb)*shift;
     if(glb){
       applyGLB(glb, cur, o.rotY || 0, o.action, o.t);
+      glb.pivot.position.x = sx; glb.pivot.position.z = sz;
     } else {
       var rig = CH[o.kind];
       apply(rig, cur, 1 - 0.88*(o.blink || 0), o.rotY || 0);
+      rig.root.position.x = sx; rig.root.position.z = sz;
       effects(rig, o.action, MOODS[o.mood] || MOODS.neutral, o.t);
     }
-    stool.visible = o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep');
+    stool.visible = !o.furn && !o.furnOnly && (o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep'));
+    var reach = placeFurniture(o, cur, o.rotY || 0);
+    var HW = Math.max(HW0, reach || 0);
 
     var target = new THREE.Vector3(0, TARGET_Y, 0);
     camera.position.set(0, TARGET_Y + 10*Math.cos(PHI), 10*Math.sin(PHI));
