@@ -107,6 +107,7 @@
       m.gold.metalness = 0.9; return m; }
   };
 
+  var NECK = 0.07;                                   /* a visible neck: the head sits this much above the shoulders */
   function build(kind){
     var M = MATS[kind](); M.lip.side = THREE.DoubleSide;
     if(kind === 'rahul' || kind === 'police') kind = 'hoodie';
@@ -129,7 +130,7 @@
       var hood = mesh(new THREE.TorusGeometry(0.085, 0.04, 14, 28), M.hoodieDark);
       hood.rotation.x = Math.PI/2 - 0.25; hood.position.set(0, 0.485, -0.015); hood.scale.set(1.15, 1.1, 1); spine.add(hood);
       [0,1,2].forEach(function(i){ var d = sphere(0.013, M.hoodieDark); d.scale.z = 0.5; d.position.set(0, 0.37 - 0.075*i, 0.166); spine.add(d); });
-      var neck = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 18), M.skinDark); neck.position.y = 0.51; spine.add(neck);
+      var neck = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 18), M.skinDark); neck.position.y = 0.6; spine.add(neck);
       rig.headBias = -0.07; rig.spineBias = 0.12;
     } else if(kind === 'hoodie' || chintu){
       if(!chintu){ var chest2 = capsule(0.17, 0.30, M.hoodie); chest2.position.y = 0.42; chest2.scale.set(1.2, 1, 0.85); spine.add(chest2); }
@@ -142,14 +143,14 @@
         var belt = mesh(new THREE.CylinderGeometry(0.575, 0.575, 0.09, 40), M.belt); belt.position.y = 0.1; belt.scale.set(1, 1, 0.79); bd.add(belt);
         var buckle = mesh(new THREE.BoxGeometry(0.12, 0.09, 0.03), M.buckle); buckle.position.set(0, 0.1, 0.45); bd.add(buckle);
         var crew = mesh(new THREE.TorusGeometry(0.27, 0.035, 10, 32), M.hoodieDark); crew.position.y = 1.86; crew.rotation.x = Math.PI/2 - 0.12; bd.add(crew);
-        var neckC = mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.62, 28), M.skin); neckC.position.y = 2.08; bd.add(neckC);
+        var neckC = mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.9, 28), M.skin); neckC.position.y = 2.2; bd.add(neckC);
         M.buckle.metalness = 1;
       } else {
         if(!M.police){
         var pocket2 = mesh(new THREE.BoxGeometry(0.2, 0.085, 0.03), M.hoodieDark); pocket2.position.set(0, 0.13, 0.135); spine.add(pocket2);
         [-1,1].forEach(function(s){ var d = sphere(0.012, M.white); d.position.set(0.03*s, 0.37, 0.148); spine.add(d); });
         } else {
-          var neckP = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 18), M.skinDark); neckP.position.y = 0.51; spine.add(neckP);
+          var neckP = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 18), M.skinDark); neckP.position.y = 0.6; spine.add(neckP);
           var collar = mesh(new THREE.TorusGeometry(0.07, 0.02, 8, 24), M.hoodieDark); collar.rotation.x = Math.PI/2 - 0.2; collar.position.y = 0.475; spine.add(collar);
           [0,1,2].forEach(function(i){ var bt = sphere(0.009, mat(0xD9B44A, 0.3)); bt.position.set(0, 0.4 - 0.08*i, 0.16); spine.add(bt); });
         }
@@ -165,7 +166,7 @@
       if(!chintu && !M.police){
         var hood2 = mesh(new THREE.TorusGeometry(0.085, 0.04, 14, 28), M.hoodieDark);
         hood2.rotation.x = Math.PI/2 - 0.25; hood2.position.set(0, 0.485, -0.015); hood2.scale.set(1.15, 1.1, 1); spine.add(hood2);
-        var neck2 = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 18), M.skinDark); neck2.position.y = 0.51; spine.add(neck2);
+        var neck2 = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 18), M.skinDark); neck2.position.y = 0.6; spine.add(neck2);
       }
     } else {
       var prof = [[0.15,-0.09],[0.168,-0.02],[0.152,0.06],[0.118,0.16],[0.134,0.25],[0.15,0.33],[0.14,0.39],[0.09,0.44],[0.05,0.465]]
@@ -189,7 +190,7 @@
         var chain = mesh(new THREE.TorusGeometry(0.07, 0.0035, 6, 40), M.gold);
         chain.rotation.x = Math.PI/2 - 0.55; chain.position.set(0, 0.425, 0.03); spine.add(chain);
         var pend = sphere(0.009, M.gold); pend.position.set(0, 0.385, 0.088); spine.add(pend);
-        var neckR = mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.12, 18), M.skin); neckR.position.y = 0.51; spine.add(neckR);
+        var neckR = mesh(new THREE.CylinderGeometry(0.038, 0.046, 0.2, 18), M.skin); neckR.position.y = 0.55; spine.add(neckR);
         rig.browBias = 0.08;
       }
       var drape = new THREE.Group(); drape.position.set(0, 0.27, 0); drape.rotation.z = 0.75; if(!riya) spine.add(drape);
@@ -199,7 +200,7 @@
       var tail = mesh(new THREE.BoxGeometry(0.15, 0.42, 0.014), M.sari); tail.position.set(0.13, 0.2, -0.15); tail.rotation.z = -0.06; spine.add(tail);
       var tailEdge = mesh(new THREE.BoxGeometry(0.152, 0.035, 0.016), M.gold); tailEdge.position.set(0.142, -0.005, -0.15); tailEdge.rotation.z = -0.06; spine.add(tailEdge);
       var trim = mesh(new THREE.TorusGeometry(0.052, 0.008, 8, 28), M.gold); trim.rotation.x = Math.PI/2; trim.scale.set(1.15, 0.8, 1); trim.position.y = 0.465; spine.add(trim);
-      var neck3 = mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.12, 18), M.skin); neck3.position.y = 0.51; spine.add(neck3);
+      var neck3 = mesh(new THREE.CylinderGeometry(0.038, 0.046, 0.2, 18), M.skin); neck3.position.y = 0.55; spine.add(neck3);
       }
       rig.browBias = 0.08;
     }
@@ -207,7 +208,7 @@
     /* head */
     var RX = woman ? 0.15 : 0.156, RY = woman ? 0.185 : 0.19, RZ = 0.17;
     function faceZ(x, y){ return RZ*Math.sqrt(Math.max(0, 1 - (x*x)/(RX*RX) - (y*y)/(RY*RY))); }
-    var head = new THREE.Group(); head.position.y = chintu ? 0.735 : 0.69; spine.add(head); J.head = head;
+    var head = new THREE.Group(); head.position.y = (chintu ? 0.735 : 0.69) + NECK + (kind === 'hoodie' || kind === 'oldman' ? 0.05 : 0); spine.add(head); J.head = head;
     var skull = sphere(1, M.skin); skull.scale.set(RX, RY, RZ); head.add(skull);
     var jaw = sphere(woman ? 0.1 : 0.11, M.skin); jaw.position.set(0, woman ? -0.085 : -0.088, 0.02); jaw.scale.set(woman ? 1 : 1.05, 1, 1.05); head.add(jaw);
 
