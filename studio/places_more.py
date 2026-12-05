@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock")
 
 
 def _mix(c, k):
@@ -1370,11 +1370,60 @@ def _moon_field(im, d, P, L, PW, ps, rnd):
         d.line(P(x, y, x + rnd.uniform(-8, 8), y - h), fill=col, width=L(2))
 
 
+def _court(im, d, P, L, PW, ps, rnd):
+    """An Indian courtroom: tall wood-panelled walls, the scales of justice on the wall, the judge's raised bench
+    with the judge in a black robe and white collar bands behind it, a flag, a ceiling fan, a polished floor.
+    In flat_court the witness box's rail is drawn in front of whoever stands there (flat._witness_box)."""
+    d.rectangle(P(0, 0, PW, 1240), fill=(150, 92, 52))                                        # wall
+    for x in range(0, PW, 260):                                                              # tall panels
+        d.rectangle(P(x + 20, 140, x + 240, 1120), fill=(166, 104, 60), outline=(110, 64, 34), width=L(5))
+        d.rectangle(P(x + 50, 180, x + 210, 620), outline=(130, 78, 42), width=L(4))
+        d.rectangle(P(x + 50, 680, x + 210, 1080), outline=(130, 78, 42), width=L(4))
+    d.rectangle(P(0, 0, PW, 120), fill=(120, 70, 38), outline=OUT, width=L(5))               # cornice
+    sx, sy = 1300, 260                                                                       # scales of justice
+    gold, dk = (226, 180, 70), (150, 110, 40)
+    d.rectangle(P(sx - 10, sy - 60, sx + 10, sy + 200), fill=gold, outline=dk, width=L(3))
+    d.line(P(sx - 200, sy, sx + 200, sy), fill=gold, width=L(14))
+    d.polygon([tuple(P(sx - 60, sy + 220)), tuple(P(sx + 60, sy + 220)), tuple(P(sx + 30, sy + 190)), tuple(P(sx - 30, sy + 190))], fill=gold, outline=dk)
+    for side in (-1, 1):
+        px_ = sx + side * 190
+        d.line(P(px_, sy, px_ - 60, sy + 150), fill=dk, width=L(3)); d.line(P(px_, sy, px_ + 60, sy + 150), fill=dk, width=L(3))
+        d.chord(P(px_ - 80, sy + 110, px_ + 80, sy + 190), 0, 180, fill=gold, outline=dk, width=L(3))
+    d.ellipse(P(sx - 22, sy - 82, sx + 22, sy - 38), fill=gold, outline=dk, width=L(3))
+    jx = 1300                                                                                # the judge, at the bench
+    d.rounded_rectangle(P(jx - 150, 540, jx + 150, 900), radius=L(30), fill=(90, 50, 30), outline=OUT, width=L(4))   # chair back
+    d.polygon([tuple(P(jx - 130, 900)), tuple(P(jx + 130, 900)), tuple(P(jx + 90, 690)), tuple(P(jx - 90, 690))], fill=(24, 24, 28), outline=OUT)  # robe
+    d.polygon([tuple(P(jx - 18, 700)), tuple(P(jx + 18, 700)), tuple(P(jx + 12, 770)), tuple(P(jx - 12, 770))], fill=(250, 250, 250), outline=OUT)  # bands
+    d.rectangle(P(jx - 18, 650, jx + 18, 695), fill=(214, 166, 126))                        # neck
+    d.ellipse(P(jx - 62, 540, jx + 62, 670), fill=(222, 172, 132), outline=OUT, width=L(4))  # head
+    d.chord(P(jx - 66, 532, jx + 66, 640), 180, 360, fill=(226, 226, 230), outline=OUT, width=L(3))   # grey hair
+    for ex in (-24, 24):
+        d.ellipse(P(jx + ex - 9, 595, jx + ex + 9, 613), fill=(30, 24, 22))
+        d.rectangle(P(jx + ex - 28, 588, jx + ex + 28, 620), outline=(40, 40, 44), width=L(3))   # spectacles
+    d.arc(P(jx - 30, 620, jx + 30, 650), 200, 340, fill=(90, 40, 30), width=L(4))
+    d.rectangle(P(jx - 26, 630, jx + 26, 642), fill=(220, 220, 224))                         # moustache
+    d.rectangle(P(700, 860, 1900, 1240), fill=(120, 68, 34), outline=OUT, width=L(6))        # the judge's bench
+    d.rectangle(P(680, 830, 1920, 880), fill=(140, 82, 42), outline=OUT, width=L(5))
+    for x in range(760, 1880, 190):
+        d.rectangle(P(x, 920, x + 140, 1190), outline=(90, 50, 24), width=L(4))
+    d.rectangle(P(1250, 790, 1350, 830), fill=(70, 40, 20), outline=OUT, width=L(3))         # gavel block
+    d.line(P(1270, 770, 1340, 800), fill=(90, 54, 26), width=L(12))
+    fx_ = 2250                                                                               # flag on a pole
+    d.line(P(fx_, 300, fx_, 1240), fill=(200, 170, 80), width=L(10))
+    for i, col in enumerate(((255, 153, 51), (255, 255, 255), (19, 136, 8))):
+        d.polygon([tuple(P(fx_, 320 + 70 * i)), tuple(P(fx_ + 220, 340 + 70 * i)), tuple(P(fx_ + 220, 410 + 70 * i)), tuple(P(fx_, 390 + 70 * i))], fill=col)
+    d.ellipse(P(fx_ + 95, 395, fx_ + 125, 425), outline=(0, 0, 128), width=L(3))
+    _ground(d, im, ps, 1240, (120, 76, 46), (90, 56, 34))                                    # polished floor
+    for x in range(-400, PW + 400, 200):
+        d.line(P(x, 1240, x - 300, 1920), fill=(104, 64, 38), width=L(3))
+    d.line(P(0, 1240, PW, 1240), fill=OUT, width=L(5))
+
+
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
-        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field}
+        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):

@@ -75,6 +75,13 @@
       R.skin = mat(0xC98E66, 0.65); R.skinDark = mat(0xB47B55, 0.7); R.hair = mat(0x15100D, 0.5);
       R.hoodie = mat(0x3D7FD9, 0.85); R.hoodieDark = mat(0x2C63B3, 0.85); R.jeans = mat(0x55585F, 0.9);
       R.sole = mat(0x2C63B3, 0.7); R.lip = mat(0x9E5A4C, 0.6); R.glasses = true; return R; },
+    police: function(){ var P = MATS.hoodie();      /* a constable: khaki uniform, black hair, a thick moustache, beret */
+      P.skin = mat(0xB98058, 0.65); P.skinDark = mat(0xA36D48, 0.7); P.hair = mat(0x141010, 0.5);
+      P.hoodie = mat(0xC2A46A, 0.85); P.hoodieDark = mat(0xA88A52, 0.85); P.jeans = mat(0xB89A60, 0.9);
+      P.shoe = mat(0x1A1614, 0.4); P.sole = mat(0x0E0C0B, 0.6); P.lip = mat(0x8E4E40, 0.6); P.police = true; return P; },
+    neha: function(){ var N = MATS.woman();         /* Neha: a pink kurta with a white dupatta, long open hair */
+      N.sari = mat(0xF6F2EC, 0.75); N.sariHex = 0xEE8FB0; N.blouseHex = 0xEE8FB0; N.blouse = mat(0xEE8FB0, 0.75);
+      N.jeans = mat(0xEE8FB0, 0.9); N.hair = mat(0x2A1A14, 0.5); N.shoe = mat(0xC9A27A, 0.5); return N; },
     aunty: function(){ var A = MATS.woman(); A.sari = mat(0xE0457B, 0.7); A.jeans = mat(0xC23A6C, 0.9);
       A.hair = mat(0x241612, 0.55); A.sariHex = 0xE0457B; A.blouseHex = 0x2E8B57; A.blouse = mat(0x2E8B57, 0.75); return A; },
     woman: function(){ return {
@@ -102,7 +109,8 @@
 
   function build(kind){
     var M = MATS[kind](); M.lip.side = THREE.DoubleSide;
-    if(kind === 'rahul') kind = 'hoodie';             /* same body and face rig as Aman, his own colours */
+    if(kind === 'rahul' || kind === 'police') kind = 'hoodie';
+    if(kind === 'neha') kind = 'woman';             /* same body and face rig as Aman, his own colours */
     if(kind !== 'oldman') hairTexture(M);
     var rig = {kind:kind, J:{}, eyes:[], brows:[], headBias:0, spineBias:0, browBias:0, SK:null};
     var J = rig.J;
@@ -137,10 +145,24 @@
         var neckC = mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.62, 28), M.skin); neckC.position.y = 2.08; bd.add(neckC);
         M.buckle.metalness = 1;
       } else {
+        if(!M.police){
         var pocket2 = mesh(new THREE.BoxGeometry(0.2, 0.085, 0.03), M.hoodieDark); pocket2.position.set(0, 0.13, 0.135); spine.add(pocket2);
         [-1,1].forEach(function(s){ var d = sphere(0.012, M.white); d.position.set(0.03*s, 0.37, 0.148); spine.add(d); });
+        } else {
+          var neckP = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 18), M.skinDark); neckP.position.y = 0.51; spine.add(neckP);
+          var collar = mesh(new THREE.TorusGeometry(0.07, 0.02, 8, 24), M.hoodieDark); collar.rotation.x = Math.PI/2 - 0.2; collar.position.y = 0.475; spine.add(collar);
+          [0,1,2].forEach(function(i){ var bt = sphere(0.009, mat(0xD9B44A, 0.3)); bt.position.set(0, 0.4 - 0.08*i, 0.16); spine.add(bt); });
+        }
       }
-      if(!chintu){
+      if(M.police){                                    /* uniform: belt with buckle, two chest pockets, shoulder flaps */
+        var beltP = mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 32), mat(0x2A1E14, 0.5)); beltP.rotation.x = Math.PI/2;
+        beltP.scale.set(1.22, 0.88, 1); beltP.position.y = 0.06; spine.add(beltP);
+        var bk = mesh(new THREE.BoxGeometry(0.05, 0.035, 0.01), mat(0xD9B44A, 0.3)); bk.position.set(0, 0.06, 0.155); spine.add(bk);
+        [-1,1].forEach(function(s){
+          var pk = mesh(new THREE.BoxGeometry(0.075, 0.07, 0.01), M.hoodieDark); pk.position.set(0.075*s, 0.42, 0.145); spine.add(pk);
+        });
+      }
+      if(!chintu && !M.police){
         var hood2 = mesh(new THREE.TorusGeometry(0.085, 0.04, 14, 28), M.hoodieDark);
         hood2.rotation.x = Math.PI/2 - 0.25; hood2.position.set(0, 0.485, -0.015); hood2.scale.set(1.15, 1.1, 1); spine.add(hood2);
         var neck2 = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 18), M.skinDark); neck2.position.y = 0.51; spine.add(neck2);
@@ -282,6 +304,17 @@
       brow.userData = {side:s, y:by}; brow.castShadow = false; head.add(brow); rig.brows.push(brow);
     });
 
+    if(M.police){                                     /* a thick black moustache and a navy beret with a badge */
+      [-1,1].forEach(function(s){
+        var mu = sphere(0.022, M.hair); mu.castShadow = false; mu.scale.set(1.7, 0.6, 0.6); mu.rotation.z = -0.3*s;
+        mu.position.set(0.026*s, -0.066, faceZ(0.026*s, -0.066) + 0.009); head.add(mu);
+      });
+      var beret = sphere(0.17, mat(0x1E2840, 0.7)); beret.scale.set(1.05, 0.38, 1.05); beret.position.set(0.02, 0.15, -0.01); beret.rotation.z = -0.15; head.add(beret);
+      var band = mesh(new THREE.TorusGeometry(0.152, 0.012, 8, 32), mat(0x141A2C, 0.7)); band.rotation.x = Math.PI/2; band.position.set(0, 0.125, -0.01); head.add(band);
+      var badge = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.006, 16), mat(0xD9B44A, 0.3)); badge.rotation.x = Math.PI/2 - 0.3;
+      badge.position.set(-0.06, 0.15, faceZ(-0.06, 0.12) + 0.03); head.add(badge);
+      rig.browBias = 0.22;                             /* stern */
+    }
     if(M.glasses){                                    /* round black-framed glasses */
       var gm = mat(0x111114, 0.3);
       [-1,1].forEach(function(s){
@@ -423,6 +456,10 @@
     var pages = mesh(new THREE.BoxGeometry(0.16, 0.21, 0.02), mat(0xfaf6ea, 0.8)); pages.position.z = 0.004;
     P.book.add(cover, pages);
     P.snack = mesh(new THREE.SphereGeometry(0.035, 16, 12), mat(0xe8b54a, 0.6));
+    P.cuffs = new THREE.Group();                      /* handcuffs round both wrists, joined by a short chain */
+    var cufM = mat(0xB8BCC4, 0.25); cufM.metalness = 0.9;
+    [-0.045, 0.045].forEach(function(x){ var r = mesh(new THREE.TorusGeometry(0.045, 0.009, 8, 24), cufM); r.rotation.x = Math.PI/2; r.position.set(x, 0.05, 0); P.cuffs.add(r); });
+    var chn = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.05, 8), cufM); chn.rotation.z = Math.PI/2; chn.position.y = 0.05; P.cuffs.add(chn);
     P.cig = new THREE.Group();                         /* a cigarette between the fingers, its tip glowing, smoke rising */
     var cigB = mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.085, 12), mat(0xf6f3ec, 0.6)); cigB.rotation.z = Math.PI/2; P.cig.add(cigB);
     var cigF = mesh(new THREE.CylinderGeometry(0.0078, 0.0078, 0.025, 12), mat(0xd08a3c, 0.6)); cigF.rotation.z = Math.PI/2; cigF.position.x = 0.052; P.cig.add(cigF);
@@ -458,6 +495,10 @@
     });
     FX.faceZ = faceZ; FX.eyeX = woman ? 0.06 : 0.058; FX.eyeY = woman ? 0.016 : 0.02;
     if(rig.dz){ FX.faceZ = rig.dz.faceZ; FX.eyeX = rig.dz.eyeX; FX.eyeY = rig.dz.eyeY; }
+    var bex = -FX.eyeX, bey = FX.eyeY;                 /* a black eye (beaten up), round the right eye */
+    var be = new THREE.Mesh(new THREE.SphereGeometry(0.042, 20, 14),
+      new THREE.MeshStandardMaterial({color:col(0x4A2546), roughness:0.8, transparent:true, opacity:0.85}));
+    be.scale.set(1.1, 0.95, 0.25); be.position.set(bex, bey, FX.faceZ(bex, bey) - 0.004); be.visible = false; head.add(be); FX.blackEye = be;
     var sw = new THREE.Group();
     var swb = new THREE.Mesh(new THREE.SphereGeometry(0.02, 14, 12), tearM);
     var swt = new THREE.Mesh(new THREE.ConeGeometry(0.0195, 0.035, 14), tearM); swt.position.y = 0.024;
@@ -723,6 +764,10 @@
       tg.shLx = tg.shRx = -0.75; tg.elLx = tg.elRx = -0.55; tg.shLz = 0.25; tg.shRz = -0.25;
       if(action === 'squat_call'){ tg.shRx = -1.95; tg.shRz = -0.36; tg.elRx = -2.04; tg.elRz = 0.44; tg.headZ = -0.12; }
       if(action === 'warm_hands'){ tg.shLx = tg.shRx = -1.1; tg.elLx = tg.elRx = -0.6 + 0.08*s(t*3); }
+    } else if(action === 'handcuffed'){
+      /* wrists cuffed together in front, shoulders slumped, head hanging */
+      tg.shLx = tg.shRx = -0.45; tg.shLz = -0.65; tg.shRz = 0.65; tg.elLx = tg.elRx = -0.6; tg.elLz = 0.2; tg.elRz = -0.2;
+      tg.spineX = 0.1; tg.headX = (m.headX || 0) + 0.15 + 0.03*s(t*1.3); tg.headY = 0.08*s(t*0.6);
     } else if(action === 'hands_on_hips'){
       /* fists on the hips, elbows out: a stern aunty keeping watch */
       tg.shLz = 0.75; tg.shRz = -0.75; tg.shLx = tg.shRx = 0.15; tg.elLx = tg.elRx = -1.25; tg.elLz = -0.9; tg.elRz = 0.9;
@@ -808,12 +853,13 @@
   }
 
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
-  var PROP_FOR = {smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
+  var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
     for(var k in rig.props) rig.props[k].visible = (k === want);
     rig.props.phone.rotation.x = (action === 'use_phone' || action === 'sit_phone') ? Math.PI/2 : 0;   // look at the screen
+    if(rig.fx.blackEye) rig.fx.blackEye.visible = action === 'handcuffed';
     if(rig.cctv){ rig.cctv.rotation.y = 0.55*Math.sin(t*0.9); rig.cctvLed.visible = Math.floor(t*2) % 2 === 0; }
     if(rig.props.cig && rig.props.cig.visible){             /* smoke curling up from the tip */
       rig.props.cig.userData.smoke.forEach(function(pf){

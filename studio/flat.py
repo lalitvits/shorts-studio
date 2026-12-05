@@ -347,6 +347,24 @@ def _hud_font(px):
     return ImageFont.load_default()
 
 
+def _witness_box(im, W, H, top, k):
+    """The witness box in court: a polished wooden rail across the frame from `top` down, with raised panels, and a
+    slim microphone on a gooseneck rising from it."""
+    d = ImageDraw.Draw(im, "RGBA")
+    top = max(H * 0.35, min(H * 0.92, top))
+    cap = max(8, 30 * k)
+    d.rectangle([0, top + cap, W, H], fill=(128, 72, 36, 255), outline=OUT + (255,), width=max(1, round(5 * k)))
+    d.rectangle([-10, top, W + 10, top + cap], fill=(156, 92, 46, 255), outline=OUT + (255,), width=max(1, round(5 * k)))
+    pw = W / 3
+    for i in range(3):
+        d.rectangle([i * pw + 30 * k, top + cap + 40 * k, (i + 1) * pw - 30 * k, H + 10], outline=(92, 50, 24, 255),
+                    width=max(1, round(5 * k)))
+    d.rectangle([0, top + cap, W, top + cap + 8 * k], fill=(90, 50, 24, 120))
+    mx = W * 0.82                                                                           # the microphone
+    d.line([(mx, top), (mx, top - 90 * k), (mx - 50 * k, top - 170 * k)], fill=(40, 40, 44, 255), width=max(2, round(7 * k)))
+    d.ellipse([mx - 80 * k, top - 200 * k, mx - 30 * k, top - 150 * k], fill=(30, 30, 34, 255), outline=OUT + (255,))
+
+
 def _parapet(im, W, H, top, k):
     """A rooftop's low plastered wall across the frame from `top` down: cream plaster with a darker coping on top,
     a few cracks and stains, and a potted tulsi plant on it at one side."""
@@ -3444,7 +3462,7 @@ class FlatComposer:
             if self._animal(subj):
                 actors.append(dict(cid=subj, view="side", x=300, g=G + 100, scale=1.05, face=1))
             else:
-                actors.append(dict(cid=subj, view="front", x=380, g=G + 60, scale=0.64, face=1))
+                actors.append(dict(cid=subj, view="front", x=380, g=G + 420 - low[subj] * 1.2, scale=1.2, face=1))
             if partner:
                 if self._animal(partner):
                     actors.append(dict(cid=partner, view="side", x=760, g=G + 820, scale=2.4, face=-1, back=True))
@@ -3661,6 +3679,8 @@ class FlatComposer:
                         ox_ = self._lie_place(o, self.specs[o["cid"]])[2]
                     side = 1 if ox_ > a["x"] else -1
                     dist = (300 if action == "grab_hand" or ox_ != o["x"] else 250) * max(a["scale"], o["scale"])
+                    if self.specs[cid].get("kind") == "3d":         # 3D bodies are wider: stand beside, not in front
+                        dist *= 1.55
                     tgt, face = ox_ - side * dist, side
             if tgt is None:
                 continue
@@ -3977,7 +3997,7 @@ class FlatComposer:
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)
-                    if bid == "flat_rooftop_day":                          # where the parapet goes in front
+                    if bid in ("flat_rooftop_day", "flat_court"):          # where the parapet / rail goes in front
                         fb = spr.getchannel("A").getbbox()
                         if fb:
                             top_ = round(a["g"] * k - ay) + fb[1]          # (close-ups crop the legs: use the feet)
@@ -4109,6 +4129,8 @@ class FlatComposer:
             _floor_snacks(im, self.w, self.h, True)
         if bid == "flat_rooftop_day":            # the rooftop's parapet wall, in front of them up to the waist
             _parapet(im, self.w, self.h, min(figs) if figs else self.h * 0.78, k)
+        if bid == "flat_court":                  # the witness box's wooden rail and microphone
+            _witness_box(im, self.w, self.h, min(figs) if figs else self.h * 0.78, k)
         if bid == "flat_restaurant" and lay.get("type") in ("wide", "single"):   # the dinner table in front
             _dining_table(im, self.w, self.h, lay.get("type") == "wide")
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
