@@ -3734,6 +3734,18 @@ class FlatComposer:
         if mode == "dim":                                  # lights low: a dim, cold room with dark corners
             dim = ImageChops.multiply(im, Image.new("RGB", im.size, (150, 156, 186)))
             return ImageChops.multiply(dim, _vignette(im.size))
+        if mode == "snow":                                 # a cold night: a frosty tint and snow falling in front of everything
+            w, h = im.size
+            im = ImageChops.multiply(im, Image.new("RGB", im.size, (208, 218, 242)))
+            d = ImageDraw.Draw(im, "RGBA")
+            rnd = random.Random(7)
+            for i in range(170):
+                x0, y0, sp, r = rnd.random() * w, rnd.random() * h, 0.05 + rnd.random() * 0.12, 1.2 + rnd.random() * 3.2
+                y = (y0 + t * sp * h) % (h + 20) - 10
+                x = (x0 + math.sin(t * 1.3 + i) * 18 * self.k + t * 14 * self.k) % w
+                rr = r * self.k * (1.6 if r > 3.6 else 1)
+                d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(255, 255, 255, 150 + int(r * 25)))
+            return im
         if mode in ("bw", "bw_mark"):                      # black and white (a shocked freeze, a flashback)
             im = ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=1).convert("RGB")
             if mode == "bw_mark":                          # CCTV style: a red ring round each face, drawn in

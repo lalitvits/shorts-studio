@@ -59,7 +59,7 @@ def _num(v):
 
 
 CARD_STYLES = ("dark", "black", "bright")
-LIGHTING = ("day", "dark", "phone", "bw", "dim", "bw_mark")
+LIGHTING = ("day", "dark", "phone", "bw", "dim", "bw_mark", "snow")
 STICKERS = ("pizza", "burger", "money", "heart", "idea", "angry", "laugh", "question", "exclaim", "sleep", "fire")
 
 

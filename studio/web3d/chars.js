@@ -846,7 +846,7 @@
   var KEYS = ['shLx','shLz','elLx','elLz','shRx','shRz','elRx','elRz','hipLx','kneeLx','hipRx','kneeRx',
               'headX','headY','headZ','bodyY','spineX','spineY','shRy','rootX','rootY','mouthOpen','curve','browTilt','browY','eyeOpen'];
 
-  var REACT = {scratch_head:1, forehead_slap:1, jump_joy:1, drag:1, slip_fall:1, faint:1, fall_face:1, get_up:1, freeze:1, shiver:1,
+  var REACT = {folded_hands:1, namaste:1, scratch_head:1, forehead_slap:1, jump_joy:1, drag:1, slip_fall:1, faint:1, fall_face:1, get_up:1, freeze:1, shiver:1,
                dizzy:1, hit_head:1, double_take:1};
   var IDLE_LAYER = {idle:1, talk:1, explain:1, arms_crossed:1, hands_on_hips:1, think:1, phone_call:1, use_phone:1, smoke:1, drink_tea:1, point:1, shrug:1};
   var POSE_KIND = null;                          /* the character being posed (some act a little differently) */
@@ -926,7 +926,11 @@
     } else if(REACT[action]){                        /* reactions and slapstick */
       var ez = function(x){ x = Math.min(1, Math.max(0, x)); return x*x*(3 - 2*x); };
       tg.headY = 0;
-      if(action === 'scratch_head'){                 /* puzzled: scratching the side of the head */
+      if(action === 'folded_hands' || action === 'namaste'){   /* palms pressed together in front of the chest, pleading */
+        tg.shLx = tg.shRx = -0.55; tg.shLz = -0.12; tg.shRz = 0.12; tg.elLx = tg.elRx = -1.65; tg.elLz = -0.95; tg.elRz = 0.95;
+        tg.headX = (m.headX || 0) + 0.06 + 0.04*s(t*2.4); tg.spineX = 0.05;
+        tg.shLx += 0.05*s(t*2.4); tg.shRx += 0.05*s(t*2.4);    /* a small pleading shake of the joined hands */
+      } else if(action === 'scratch_head'){                 /* puzzled: scratching the side of the head */
         tg.shRx = -2.2; tg.shRz = -0.75; tg.elRx = -2.05 + 0.18*s(t*16); tg.elRz = 0.2;
         tg.headZ = 0.14; tg.browTilt = 0.22; tg.curve = -0.15;
       } else if(action === 'forehead_slap'){         /* "oh no!": the palm smacks the forehead, the head knocks back */
@@ -1132,7 +1136,7 @@
       else if(act === 'wave' || act === 'cheer' || act === 'shrug' || act === 'talk' || act === 'explain') hp = 'open';
       else if(act === 'point') hp = 'point';
       else if(act === 'thumbs_up') hp = 'thumb';
-      else if(act === 'clap' || act === 'facepalm' || act === 'namaste') hp = 'flat';
+      else if(act === 'clap' || act === 'facepalm' || act === 'namaste' || act === 'folded_hands') hp = 'flat';
       else if(act === 'forehead_slap' || act === 'hit_head') hp = 'flat';
       else if(act === 'drag') hp = 'grip';
       else if(act === 'jump_joy' || act === 'shiver') hp = 'fist';
