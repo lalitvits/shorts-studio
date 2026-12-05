@@ -341,6 +341,7 @@ FLAT_BACKGROUNDS = {
     "flat_home_party": "Flat cartoon: home living room with a coffee table and a Bluetooth speaker playing in front",
     "flat_rooftop_chill": "Flat cartoon: rooftop at night with snacks, a bottle and a jug on the floor in front",
     "flat_road": "Flat cartoon: straight road to the horizon (drifting clouds, swaying trees, traffic, lamps, kerbs)",
+    "flat_moon_field": "Flat cartoon: open field on a full-moon night (huge moon, bare tree, dry grass); people sit on logs",
     "flat_rooftop_day": "Flat cartoon: a mohalla rooftop on a sunny day (water tanks, clothes line), a parapet wall in front of the people",
     "flat_restaurant": "Flat cartoon: a cosy restaurant at night (wood walls, window with city lights, pendant lamps, diners behind)",
     "flat_wine_shop": "Flat cartoon: roadside by a liquor shop in the day (bottles, grille, bikes, a bottle and snacks in front)",

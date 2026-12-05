@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant", "flat_rooftop_day")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field")
 
 
 def _mix(c, k):
@@ -1331,11 +1331,50 @@ def _rooftop_day(im, d, P, L, PW, ps, rnd):
                         1180 + 170 * math.sin(a) + 22), fill=(80, 150, 70), outline=OUT, width=L(3))
 
 
+def _moon_field(im, d, P, L, PW, ps, rnd):
+    """An open field far from town on a full-moon night: deep blue sky with stars, a huge glowing moon, a bare
+    twisted tree, far hills, dry grass catching the moonlight."""
+    _sky(d, im.width, ps, [(0, (10, 22, 60)), (600, (30, 60, 120)), (1100, (70, 100, 150))])
+    for _ in range(140):                                                                     # stars
+        x, y, r = rnd.uniform(0, PW), rnd.uniform(0, 900), rnd.uniform(2, 5)
+        d.ellipse(P(x - r, y - r, x + r, y + r), fill=(230, 236, 255))
+    g = ImageDraw.Draw(im, "RGBA")
+    mx, my = 1650, 330                                                                       # the moon and its glow
+    for r, a in ((520, 30), (400, 45), (300, 70)):
+        g.ellipse(P(mx - r, my - r, mx + r, my + r), fill=(200, 220, 255, a))
+    d.ellipse(P(mx - 230, my - 230, mx + 230, my + 230), fill=(246, 246, 236))
+    for cx_, cy_, r in ((-70, -40, 50), (60, 50, 36), (-20, 110, 28), (100, -90, 24)):        # craters
+        g.ellipse(P(mx + cx_ - r, my + cy_ - r, mx + cx_ + r, my + cy_ + r), fill=(200, 200, 196, 120))
+    for i, (h, col) in enumerate(((160, (40, 56, 90)), (90, (52, 66, 88)))):               # far hills
+        pts = [tuple(P(0, 1160))]
+        for x in range(0, PW + 100, 100):
+            pts.append(tuple(P(x, 1160 - h * (0.6 + 0.4 * math.sin(x / (300 + 120 * i) + i)))))
+        pts.append(tuple(P(PW, 1160)))
+        d.polygon(pts, fill=col)
+    tx = 520                                                                                 # bare twisted tree
+    d.polygon([tuple(P(tx - 50, 1180)), tuple(P(tx + 50, 1180)), tuple(P(tx + 25, 700)), tuple(P(tx - 30, 700))], fill=(26, 22, 30))
+    def branch(x, y, ang, ln, w, depth):
+        if depth == 0 or ln < 20:
+            return
+        x2, y2 = x + ln * math.cos(ang), y - ln * math.sin(ang)
+        d.line(P(x, y, x2, y2), fill=(26, 22, 30), width=L(w))
+        for da in (-0.5, 0.45):
+            branch(x2, y2, ang + da + rnd.uniform(-0.2, 0.2), ln * 0.68, max(2, w * 0.65), depth - 1)
+    for a0 in (1.2, 1.9, 1.55):
+        branch(tx, 720, a0, 260, 26, 6)
+    _ground(d, im, ps, 1160, (92, 84, 70), (60, 52, 44))                                     # dry field
+    for _ in range(900):                                                                     # grass blades
+        x, y = rnd.uniform(0, PW), rnd.uniform(1160, 1920)
+        h = 18 + (y - 1160) * 0.06
+        col = rnd.choice(((150, 136, 104), (120, 108, 84), (176, 160, 120)))
+        d.line(P(x, y, x + rnd.uniform(-8, 8), y - h), fill=col, width=L(2))
+
+
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
-        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day}
+        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):

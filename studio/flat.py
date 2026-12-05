@@ -199,6 +199,7 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
             "ride_out", "ride_cycle", "throw", "punch", "slap", "hold_jug", "turn_off_gas", "cover_kadhai"}
 
 
+LOG_BGS = {"flat_moon_field"}            # outdoors at night: sit on a log (no daylight grading)
 DINING_BGS = {"flat_restaurant"}         # a seated character here gets a wooden dining chair
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
@@ -3904,7 +3905,7 @@ class FlatComposer:
                 continue
             if sp_["kind"] in ("human", "stick", "3d") and not a.get("back") and self._sits(sc, a["cid"]):
                 u = a["scale"] * k * sp_.get("height", 1.0)
-                seat = draw_office_chair if bid in OFFICE_BGS else draw_log if bid in cinema.OUTDOOR \
+                seat = draw_office_chair if bid in OFFICE_BGS else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
                     else draw_dining_chair if bid in DINING_BGS else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
                      width=max(1.0, sp_.get("build", 1.0) ** 0.8))
@@ -3965,6 +3966,11 @@ class FlatComposer:
                         furn = dict(type="sofa")
                     elif action in self.LIE_ACTIONS:
                         furn = dict(type="bed", face=a["face"], call=action == "bed_call")
+                elif not walk and not a.get("back") and mv is None and action not in self.LIE_ACTIONS \
+                        and self._seated(sc, cid, t) and (action not in SIT_ACTIONS or bid in cinema.OUTDOOR | LOG_BGS):
+                    furn = dict(type="seat")              # stays on the flat seat while talking, laughing, ...
+                    if bid in cinema.OUTDOOR | LOG_BGS:
+                        furn["bare"] = True               # straight on the log: no block under the hips
                 if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
                     action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along
                 spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn)
@@ -4083,7 +4089,7 @@ class FlatComposer:
                 fx += a["face"] * pose["move"][0] * hk
                 fy += pose["move"][1] * hk
             im.paste(spr, (round(fx - ax), round(fy - ay)), spr)
-            if a.get("_chair") and bid not in OFFICE_BGS | DINING_BGS and bid not in cinema.OUTDOOR and self._seated(sc, cid, t) and not walk:
+            if a.get("_chair") and bid not in OFFICE_BGS | DINING_BGS | LOG_BGS and bid not in cinema.OUTDOOR and self._seated(sc, cid, t) and not walk:
                 draw_sofa_front(im, a["x"] * k, a["g"] * k, *a["_chair"])      # the chair's arms, over the sitter
             if bid in OFFICE_BGS and sp["kind"] == "human" and self._sits(sc, cid) and self._seated(sc, cid, t):
                 draw_desk(im, fx, fy, scale_px * sp.get("height", 1.0))      # behind a desk in the office
@@ -4099,7 +4105,7 @@ class FlatComposer:
                 and not self._stick_scene(sc):           # out-of-focus grass right in front of the camera
             h_ = _h(bid, round(seg[0], 2))
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
-        if bid in ("flat_rooftop_chill", "flat_wine_shop") and lay.get("type") == "wide":
+        if bid in ("flat_rooftop_chill", "flat_wine_shop", "flat_moon_field") and lay.get("type") == "wide":
             _floor_snacks(im, self.w, self.h, True)
         if bid == "flat_rooftop_day":            # the rooftop's parapet wall, in front of them up to the waist
             _parapet(im, self.w, self.h, min(figs) if figs else self.h * 0.78, k)

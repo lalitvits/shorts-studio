@@ -1018,7 +1018,7 @@
     if(!FURN) FURN = buildFurniture();
     var f = o.furn, S = FURN.sofa, B = FURN.bed;
     S.visible = B.visible = false;
-    if(!f) return 0;
+    if(!f || f.type === 'seat') return 0;          /* 'seat': sitting on a flat-drawn seat (log, chair, sofa) */
     if(f.type === 'sofa'){                             /* the sitter's hips (the origin) rest on the seat */
       S.visible = true; S.position.set(0, 0, 0); S.rotation.set(0, 0, 0);
       return 1.2;
@@ -1135,7 +1135,7 @@
     for(var k in CH) CH[k].root.visible = (k === o.kind) && !o.furnOnly;
     for(var g in GLB) GLB[g].pivot.visible = (g === o.kind) && !o.furnOnly;
     POSE_KIND = o.kind;
-    var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && o.furn.type === 'sofa'));
+    var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && (o.furn.type === 'sofa' || o.furn.type === 'seat')));
     POSE_KIND = null;
     if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
     var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
@@ -1174,7 +1174,8 @@
         P.root.position.x = -Math.sin(ry)*0.5; P.root.position.z = -Math.cos(ry)*0.5; P.root.position.y += 0.02;
       }
     }
-    stool.visible = !o.bike && !o.furn && !o.furnOnly && (o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep'));
+    stool.visible = !o.bike && !o.furnOnly && (!o.furn || (o.furn.type === 'seat' && !o.furn.bare)) &&
+      (o.furn || o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep'));
     var reach = placeFurniture(o, cur, o.rotY || 0);
     var HW = Math.max(HW0, reach || 0, o.bike ? 1.35 : 0);
 
