@@ -71,6 +71,10 @@
       hoodie:mat(0xF7C24A,0.85), hoodieDark:mat(0xE5A52C,0.85), jeans:mat(0x3B5FA8,0.9),
       shoe:mat(0xF6F6F6,0.6), sole:mat(0xE2574C,0.7), white:mat(0xFFFFFF,0.35),
       iris:mat(0x5A3A22,0.4), pupil:mat(0x17110F,0.3), lip:mat(0xB5645A,0.6), mouth:mat(0x4A1A1E,0.8)}; },
+    rahul: function(){ var R = MATS.hoodie();        /* Rahul: Aman's build in a blue hoodie, black hair, glasses */
+      R.skin = mat(0xC98E66, 0.65); R.skinDark = mat(0xB47B55, 0.7); R.hair = mat(0x15100D, 0.5);
+      R.hoodie = mat(0x3D7FD9, 0.85); R.hoodieDark = mat(0x2C63B3, 0.85); R.jeans = mat(0x55585F, 0.9);
+      R.sole = mat(0x2C63B3, 0.7); R.lip = mat(0x9E5A4C, 0.6); R.glasses = true; return R; },
     aunty: function(){ var A = MATS.woman(); A.sari = mat(0xE0457B, 0.7); A.jeans = mat(0xC23A6C, 0.9);
       A.hair = mat(0x241612, 0.55); A.sariHex = 0xE0457B; A.blouseHex = 0x2E8B57; A.blouse = mat(0x2E8B57, 0.75); return A; },
     woman: function(){ return {
@@ -98,6 +102,7 @@
 
   function build(kind){
     var M = MATS[kind](); M.lip.side = THREE.DoubleSide;
+    if(kind === 'rahul') kind = 'hoodie';             /* same body and face rig as Aman, his own colours */
     if(kind !== 'oldman') hairTexture(M);
     var rig = {kind:kind, J:{}, eyes:[], brows:[], headBias:0, spineBias:0, browBias:0, SK:null};
     var J = rig.J;
@@ -277,6 +282,16 @@
       brow.userData = {side:s, y:by}; brow.castShadow = false; head.add(brow); rig.brows.push(brow);
     });
 
+    if(M.glasses){                                    /* round black-framed glasses */
+      var gm = mat(0x111114, 0.3);
+      [-1,1].forEach(function(s){
+        var ex = 0.058*s, ey = 0.02, rim = mesh(new THREE.TorusGeometry(0.036, 0.0055, 8, 28), gm);
+        rim.position.set(ex, ey, faceZ(ex, ey) + 0.012); rim.rotation.y = 0.28*s; head.add(rim);
+        var arm_ = mesh(new THREE.BoxGeometry(0.006, 0.006, 0.12), gm); arm_.position.set(0.135*s, ey + 0.005, 0.05); head.add(arm_);
+      });
+      var brg = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 8), gm); brg.rotation.z = Math.PI/2;
+      brg.position.set(0, 0.03, faceZ(0, 0.03) + 0.014); head.add(brg);
+    }
     /* nose, mustache, wrinkles, mouth */
     if(kind === 'oldman'){
       var nose = sphere(0.026, M.skinDark); nose.scale.set(0.8, 1.25, 1); nose.position.set(0, -0.03, faceZ(0, -0.03) + 0.006); head.add(nose);
