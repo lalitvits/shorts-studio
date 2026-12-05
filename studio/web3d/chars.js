@@ -107,7 +107,8 @@
       m.gold.metalness = 0.9; return m; }
   };
 
-  var NECK = 0.07;                                   /* a visible neck: the head sits this much above the shoulders */
+  var NECK = 0.07, NECK_W = 0.03;   /* women: a shorter neck */
+                                   /* a visible neck: the head sits this much above the shoulders */
   function build(kind){
     var M = MATS[kind](); M.lip.side = THREE.DoubleSide;
     if(kind === 'rahul' || kind === 'police') kind = 'hoodie';
@@ -190,7 +191,7 @@
         var chain = mesh(new THREE.TorusGeometry(0.07, 0.0035, 6, 40), M.gold);
         chain.rotation.x = Math.PI/2 - 0.55; chain.position.set(0, 0.425, 0.03); spine.add(chain);
         var pend = sphere(0.009, M.gold); pend.position.set(0, 0.385, 0.088); spine.add(pend);
-        var neckR = mesh(new THREE.CylinderGeometry(0.038, 0.046, 0.2, 18), M.skin); neckR.position.y = 0.55; spine.add(neckR);
+        var neckR = mesh(new THREE.CylinderGeometry(0.041, 0.048, 0.16, 18), M.skin); neckR.position.y = 0.55; spine.add(neckR);
         rig.browBias = 0.08;
       }
       var drape = new THREE.Group(); drape.position.set(0, 0.27, 0); drape.rotation.z = 0.75; if(!riya) spine.add(drape);
@@ -200,7 +201,7 @@
       var tail = mesh(new THREE.BoxGeometry(0.15, 0.42, 0.014), M.sari); tail.position.set(0.13, 0.2, -0.15); tail.rotation.z = -0.06; spine.add(tail);
       var tailEdge = mesh(new THREE.BoxGeometry(0.152, 0.035, 0.016), M.gold); tailEdge.position.set(0.142, -0.005, -0.15); tailEdge.rotation.z = -0.06; spine.add(tailEdge);
       var trim = mesh(new THREE.TorusGeometry(0.052, 0.008, 8, 28), M.gold); trim.rotation.x = Math.PI/2; trim.scale.set(1.15, 0.8, 1); trim.position.y = 0.465; spine.add(trim);
-      var neck3 = mesh(new THREE.CylinderGeometry(0.038, 0.046, 0.2, 18), M.skin); neck3.position.y = 0.55; spine.add(neck3);
+      var neck3 = mesh(new THREE.CylinderGeometry(0.041, 0.048, 0.16, 18), M.skin); neck3.position.y = 0.55; spine.add(neck3);
       }
       rig.browBias = 0.08;
     }
@@ -208,7 +209,7 @@
     /* head */
     var RX = woman ? 0.15 : 0.156, RY = woman ? 0.185 : 0.19, RZ = 0.17;
     function faceZ(x, y){ return RZ*Math.sqrt(Math.max(0, 1 - (x*x)/(RX*RX) - (y*y)/(RY*RY))); }
-    var head = new THREE.Group(); head.position.y = (chintu ? 0.735 : 0.69) + NECK + (kind === 'hoodie' || kind === 'oldman' ? 0.05 : 0); spine.add(head); J.head = head;
+    var head = new THREE.Group(); head.position.y = (chintu ? 0.735 : 0.69) + (woman ? NECK_W : NECK) + (kind === 'hoodie' || kind === 'oldman' ? 0.05 : 0); spine.add(head); J.head = head;
     var skull = sphere(1, M.skin); skull.scale.set(RX, RY, RZ); head.add(skull);
     var jaw = sphere(woman ? 0.1 : 0.11, M.skin); jaw.position.set(0, woman ? -0.085 : -0.088, 0.02); jaw.scale.set(woman ? 1 : 1.05, 1, 1.05); head.add(jaw);
 
