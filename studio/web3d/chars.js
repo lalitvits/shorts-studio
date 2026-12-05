@@ -36,6 +36,15 @@
   /* Colours are written as sRGB hex; three.js r128 works in linear light, so convert them (otherwise they look washed out). */
   function col(c){ return new THREE.Color(c).convertSRGBToLinear(); }
   function mat(c, r){ return new THREE.MeshStandardMaterial({color:col(c), roughness:r == null ? 0.75 : r, metalness:0}); }
+  /* squared-off shoulders on a round (lathe) torso: widen it sideways around the shoulder line, sloping down from the neck */
+  function shoulderize(g, yc, w, amt){
+    var p = g.attributes.position;
+    for(var i = 0; i < p.count; i++){
+      var y = p.getY(i), d = (y - yc)/w, k = y > yc ? Math.exp(-d*d*1.6) : Math.exp(-d*d);
+      p.setX(i, p.getX(i)*(1 + amt*k));
+    }
+    p.needsUpdate = true; g.computeVertexNormals(); return g;
+  }
   function mesh(geo, m){ var x = new THREE.Mesh(geo, m); x.castShadow = true; return x; }
   function sphere(r, m){ return mesh(new THREE.SphereGeometry(r, 28, 20), m); }
   function capsule(r, len, m){
@@ -159,7 +168,7 @@
     function torso2(depth){                            /* a shaped torso: broad chest and shoulders, narrower waist, ribbed hem */
       var tp2 = [[0.001,-0.08],[0.168,-0.075],[0.172,0.0],[0.162,0.1],[0.163,0.2],[0.178,0.31],[0.18,0.39],[0.165,0.45],[0.12,0.5],[0.07,0.525],[0.001,0.53]]
         .map(function(q){ return new THREE.Vector2(q[0], q[1]); });
-      var t2 = mesh(new THREE.LatheGeometry(new THREE.SplineCurve(tp2).getPoints(40), 40), M.hoodie);
+      var t2 = mesh(shoulderize(new THREE.LatheGeometry(new THREE.SplineCurve(tp2).getPoints(40), 40), 0.41, 0.075, 0.3), M.hoodie);
       t2.scale.set(1.2, 1, depth); spine.add(t2); rig.chest = t2; rig.chestZ = depth;
       var hm = mesh(new THREE.TorusGeometry(0.152, 0.016, 8, 40), M.hoodieDark); hm.rotation.x = Math.PI/2; hm.scale.set(1.36, 0.98*depth/0.88, 1); hm.position.y = -0.06; spine.add(hm);
       return t2;
@@ -211,7 +220,7 @@
         var bd = new THREE.Group(); bd.scale.setScalar(0.28); spine.add(bd);
         var tprof = new THREE.SplineCurve([[0,-.12],[.49,-.1],[.5,.25],[.53,.65],[.61,1.08],[.66,1.38],[.62,1.62],[.48,1.8],[.28,1.9],[0,1.93]]
           .map(function(q){ return new THREE.Vector2(q[0], q[1]); })).getPoints(48);
-        var tor = mesh(new THREE.LatheGeometry(tprof, 48), M.hoodie); tor.scale.set(1, 1, 0.68); bd.add(tor);
+        var tor = mesh(shoulderize(new THREE.LatheGeometry(tprof, 48), 1.5, 0.25, 0.42), M.hoodie); tor.scale.set(1, 1, 0.68); bd.add(tor);
         var pc = mesh(new THREE.CylinderGeometry(0.56, 0.55, 0.42, 40), M.jeans); pc.position.y = -0.1; pc.scale.set(1, 1, 0.78); bd.add(pc);
         var belt = mesh(new THREE.CylinderGeometry(0.575, 0.575, 0.09, 40), M.belt); belt.position.y = 0.1; belt.scale.set(1, 1, 0.79); bd.add(belt);
         var buckle = mesh(new THREE.BoxGeometry(0.12, 0.09, 0.03), M.buckle); buckle.position.set(0, 0.1, 0.45); bd.add(buckle);
@@ -246,7 +255,7 @@
       var prof = [[0.15,-0.09],[0.168,-0.02],[0.152,0.06],[0.118,0.16],[0.134,0.25],[0.15,0.33],[0.14,0.39],[0.09,0.44],[0.05,0.465]]
         .map(function(p){ return new THREE.Vector2(p[0], p[1]); });
       M.hoodie.side = THREE.DoubleSide;
-      var chestG = new THREE.LatheGeometry(prof, 36);
+      var chestG = shoulderize(new THREE.LatheGeometry(prof, 36), 0.39, 0.07, riya ? 0.12 : 0.5);
       (function(){
         var p = chestG.attributes.position, c = new Float32Array(p.count*3),
             a = col(riya ? 0x9C1029 : M.blouseHex || 0x1F7A5C), b = col(riya ? 0x9C1029 : M.sariHex || 0xC62845);
@@ -260,7 +269,7 @@
       }
       if(riya){                                       /* bare shoulders and collarbones, a thin gold chain */
         var shoulders = mesh(new THREE.SphereGeometry(1, 32, 20, 0, Math.PI*2, 0, Math.PI*0.42), M.skin);
-        shoulders.scale.set(0.19, 0.12, 0.125); shoulders.position.y = 0.355; spine.add(shoulders);
+        shoulders.scale.set(v2 ? 0.225 : 0.19, 0.12, 0.125); shoulders.position.y = 0.355; spine.add(shoulders);
         var chain = mesh(new THREE.TorusGeometry(0.07, 0.0035, 6, 40), M.gold);
         chain.rotation.x = Math.PI/2 - 0.55; chain.position.set(0, 0.425, 0.03); spine.add(chain);
         var pend = sphere(0.009, M.gold); pend.position.set(0, 0.385, 0.088); spine.add(pend);
@@ -528,12 +537,12 @@
 
     /* arms */
     function arm(s){
-      var sh = new THREE.Group(); sh.position.set((woman ? 0.215*(aunty ? 1.32 : 1) : 0.25)*s, 0.40, 0); spine.add(sh);
+      var sh = new THREE.Group(); sh.position.set((woman ? 0.215*(aunty ? 1.32 : 1) : 0.25)*s, woman && v2 ? 0.385 : 0.40, 0); spine.add(sh);
       if(aunty) sh.scale.set(1.3, 1, 1.3);
       var el = new THREE.Group();
       if(riya){
         if(v2){                                        /* shoulder, tapered upper arm, elbow, tapered forearm, slim wrist */
-          sh.add(sphere(0.047, M.skin));
+          var capR = sphere(0.045, M.skin); capR.scale.set(1, 0.85, 0.95); sh.add(capR);
           var uaR = mesh(new THREE.CylinderGeometry(0.046, 0.036, 0.23, 18), M.skin); uaR.position.y = -0.115; sh.add(uaR);
           el.position.y = -0.23; sh.add(el); el.add(sphere(0.036, M.skin));
           var faR = mesh(new THREE.CylinderGeometry(0.036, 0.027, 0.2, 18), M.skin); faR.position.y = -0.1; el.add(faR);
@@ -546,7 +555,7 @@
         var HD = ChintuDesign.hand(el, s, -0.21, 0.25, M.skin);
       } else if(woman){
         if(v2){                                        /* a puffed blouse sleeve with a hem, elbow, tapered forearm */
-          sh.add(sphere(0.054, M.blouse));
+          var capW = sphere(0.05, M.blouse); capW.scale.set(1, 0.8, 0.95); capW.position.y = -0.008; sh.add(capW);
           var slW = mesh(new THREE.CylinderGeometry(0.052, 0.047, 0.15, 18), M.blouse); slW.position.y = -0.075; sh.add(slW);
           var hmW = mesh(new THREE.TorusGeometry(0.047, 0.006, 6, 20), M.gold); hmW.rotation.x = Math.PI/2; hmW.position.y = -0.15; sh.add(hmW);
           var uaW = mesh(new THREE.CylinderGeometry(0.04, 0.037, 0.09, 16), M.skin); uaW.position.y = -0.19; sh.add(uaW);
