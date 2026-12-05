@@ -688,11 +688,15 @@ def _talk_style(key: str) -> str:
     return ["hips_point", "hips_point", "hips", "explain", "point", "hips"][_h(key) % 6]
 
 
+FLAT_ALIAS = {"scratch_head": "think", "forehead_slap": "facepalm", "jump_joy": "cheer", "drag": "grab_hand"}
+
+
 def pose_for(action: str, emotion: str, t: float, speaking: bool, key: str = "") -> dict:
     """Arms, body offsets and prop for a flat human. Arm specs are for the right arm (side +1)."""
     s = math.sin
     p = dict(L=("fk", 12, -6), R=("fk", 12, -6), dx=0.0, dy=3 * s(t * 2.3), head_dx=0.0, head_dy=0.0,
              walk=0.0, prop=None, eyes_dir=0.0)
+    action = FLAT_ALIAS.get(action, action)          # 3D-only reactions: the nearest flat pose
     if action == "talk":
         cycle = TALK_CYCLE.get(emotion)
         if speaking and cycle:                      # a new gesture every ~1.2 s while talking (lively, not frozen)
@@ -3827,7 +3831,7 @@ class FlatComposer:
             spr, (ax, ay) = r
             im.paste(spr, (round(home["x"] * k - ax), round(home["g"] * k - ay)), spr)
 
-    def _sprite_3d(self, a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn=None):
+    def _sprite_3d(self, a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn=None, vq=0.0):
         """A 3D character's picture for this frame, or None (then a flat stand-in is drawn)."""
         from . import three_d
         msg = three_d.status()
@@ -3847,10 +3851,10 @@ class FlatComposer:
             pl = sp.get("pillion")
             bike = dict(color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
                         moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None)
-        ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, round(blink, 1), tq, str(bike),
+        ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, vq, round(blink, 1), tq, str(bike),
               round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():
-            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below, furn, bike=bike)
+            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below, furn, bike=bike, vowel=vq)
             return _trim(r[0], *r[1]) if r else r
         return self.sprites.get(ck, make)
 
@@ -3977,6 +3981,7 @@ class FlatComposer:
             blink = blink_amount(t, phase)
             # quantize so repeated drawings come from the cache
             mq = round(mouth * 6) / 6
+            vq = round(line.clip.shape_at(t - line.start) * 2) / 2 if speaking and not still and mq > 0 else 0.0
             fq = 15 if speaking or action in SMOOTH_ACTIONS or sp["kind"] == "stick" else 6
             tq = round(t_act * fq) / fq
             if sp["kind"] == "3d":                  # real 3D model, rendered by the hidden browser
@@ -3993,7 +3998,7 @@ class FlatComposer:
                         furn["bare"] = True               # straight on the log: no block under the hips
                 if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
                     action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along
-                spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn)
+                spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn, vq)
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)

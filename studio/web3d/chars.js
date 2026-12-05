@@ -109,12 +109,13 @@
 
   var NECK = 0.07, NECK_W = 0.03;   /* women: a shorter neck */
                                    /* a visible neck: the head sits this much above the shoulders */
+  var V2 = {hoodie:1};                             /* characters with the improved body, face and motion */
   function build(kind){
-    var M = MATS[kind](); M.lip.side = THREE.DoubleSide;
+    var M = MATS[kind](), v2 = !!V2[kind]; M.lip.side = THREE.DoubleSide;
     if(kind === 'rahul' || kind === 'police') kind = 'hoodie';
     if(kind === 'neha') kind = 'woman';             /* same body and face rig as Aman, his own colours */
     if(kind !== 'oldman') hairTexture(M);
-    var rig = {kind:kind, J:{}, eyes:[], brows:[], headBias:0, spineBias:0, browBias:0, SK:null};
+    var rig = {kind:kind, v2:v2, J:{}, eyes:[], brows:[], headBias:0, spineBias:0, browBias:0, SK:null};
     var J = rig.J;
     var root = new THREE.Group(); root.position.y = 0.80; root.rotation.order = 'YXZ'; scene.add(root); rig.root = root;
     var riya = kind === 'riya', aunty = kind === 'aunty', woman = kind === 'woman' || riya || aunty, chintu = kind === 'chintu';
@@ -135,7 +136,18 @@
       var crewO = mesh(new THREE.TorusGeometry(0.088, 0.016, 8, 28), M.hoodieDark); crewO.rotation.x = Math.PI/2 - 0.18; crewO.position.set(0, 0.47, 0.01); spine.add(crewO);
       rig.headBias = -0.07; rig.spineBias = 0.12;
     } else if(kind === 'hoodie' || chintu){
-      if(!chintu){ var chest2 = capsule(0.17, 0.30, M.hoodie); chest2.position.y = 0.42; chest2.scale.set(1.2, 1, 0.85); spine.add(chest2); }
+      if(!chintu && !v2){ var chest2 = capsule(0.17, 0.30, M.hoodie); chest2.position.y = 0.42; chest2.scale.set(1.2, 1, 0.85); spine.add(chest2); }
+      if(v2){                                          /* a shaped torso: broad chest and shoulders, narrower waist, ribbed hem */
+        var tp2 = [[0.001,-0.08],[0.168,-0.075],[0.172,0.0],[0.162,0.1],[0.163,0.2],[0.178,0.31],[0.18,0.39],[0.165,0.45],[0.12,0.5],[0.07,0.525],[0.001,0.53]]
+          .map(function(q){ return new THREE.Vector2(q[0], q[1]); });
+        var tor2 = mesh(new THREE.LatheGeometry(new THREE.SplineCurve(tp2).getPoints(40), 40), M.hoodie);
+        tor2.scale.set(1.2, 1, 0.88); spine.add(tor2); rig.chest = tor2;
+        var hemV = mesh(new THREE.TorusGeometry(0.152, 0.016, 8, 40), M.hoodieDark); hemV.rotation.x = Math.PI/2; hemV.scale.set(1.36, 0.98, 1); hemV.position.y = -0.06; spine.add(hemV);
+        [-1,1].forEach(function(s){                    /* hoodie drawstrings with metal tips */
+          var st = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.15, 6), M.white); st.position.set(0.035*s, 0.4, 0.148); st.rotation.x = -0.12; spine.add(st);
+          var tip = mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.022, 8), mat(0xC9CED6, 0.3)); tip.position.set(0.035*s, 0.318, 0.158); spine.add(tip);
+        });
+      }
       if(chintu){                                      /* from his design: a lathe-shaped crew-neck T-shirt, jeans, belt and buckle (design units x 0.28) */
         var bd = new THREE.Group(); bd.scale.setScalar(0.28); spine.add(bd);
         var tprof = new THREE.SplineCurve([[0,-.12],[.49,-.1],[.5,.25],[.53,.65],[.61,1.08],[.66,1.38],[.62,1.62],[.48,1.8],[.28,1.9],[0,1.93]]
@@ -150,7 +162,7 @@
       } else {
         if(!M.police){
         var pocket2 = mesh(new THREE.BoxGeometry(0.2, 0.085, 0.03), M.hoodieDark); pocket2.position.set(0, 0.13, 0.135); spine.add(pocket2);
-        [-1,1].forEach(function(s){ var d = sphere(0.012, M.white); d.position.set(0.03*s, 0.37, 0.148); spine.add(d); });
+        if(!v2) [-1,1].forEach(function(s){ var d = sphere(0.012, M.white); d.position.set(0.03*s, 0.37, 0.148); spine.add(d); });
         } else {
           var neckP = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 18), M.skinDark); neckP.visible = false; neckP.position.y = 0.6; spine.add(neckP);
           var collar = mesh(new THREE.TorusGeometry(0.088, 0.02, 8, 24), M.hoodieDark); collar.rotation.x = Math.PI/2 - 0.2; collar.position.y = 0.475; spine.add(collar);
@@ -233,6 +245,36 @@
       var fr = mesh(new THREE.SphereGeometry(1, 32, 20), M.hair);
       fr.scale.set(0.11, 0.045, 0.05); fr.position.set(0.02, 0.135, 0.085); fr.rotation.z = -0.2; head.add(fr);
       var backH = sphere(0.15, M.hair); backH.position.set(0, -0.01, -0.045); backH.scale.set(1.06, 1.1, 1.05); head.add(backH);
+      if(v2){                                          /* hair in tapered locks: crown to ends, a swept fringe, a soft shine */
+        fr.visible = false;
+        var hM = M.hair.clone(); hM.map = null; hM.bumpMap = null; hM.roughness = 0.42; hM.metalness = 0.04; hM.color.multiplyScalar(0.62);
+        var hs = 11; function hr(){ hs = (hs*16807) % 2147483647; return hs/2147483647; }
+        var cx0 = 0, cy0 = 0.055, cz0 = -0.035, ax = RX*1.12*1.05, ay = RY*0.95*1.06, az = RZ*1.05*1.05;
+        function lock(ph, th1, sweep, rad){            /* one tapered lock from the crown down over the head */
+          var pts = [];
+          for(var u = 0; u <= 8; u++){
+            var th = 0.04 + (th1 - 0.04)*u/8, f = ph + sweep*u/8, lift = 1 + 0.035*Math.sin(Math.PI*u/8);
+            pts.push(new THREE.Vector3(cx0 + ax*lift*Math.sin(th)*Math.sin(f), cy0 + ay*lift*Math.cos(th), cz0 + az*lift*Math.sin(th)*Math.cos(f)));
+          }
+          var path = new THREE.CatmullRomCurve3(pts), tub = 24, rs = 7, g = new THREE.TubeGeometry(path, tub, rad, rs, false);
+          var pa = g.attributes.position;
+          for(var a = 0; a <= tub; a++){
+            var c = path.getPointAt(a/tub), tp = a/tub < 0.15 ? 0.5 + a/tub*3.3 : 1 - 0.85*Math.pow((a/tub - 0.15)/0.85, 1.6);
+            for(var b = 0; b <= rs; b++){
+              var v = a*(rs + 1) + b;
+              pa.setXYZ(v, c.x + (pa.getX(v) - c.x)*tp, c.y + (pa.getY(v) - c.y)*tp*0.7, c.z + (pa.getZ(v) - c.z)*tp);
+            }
+          }
+          g.computeVertexNormals();
+          var lm = mesh(g, hM); head.add(lm);
+        }
+        for(var q = 0; q < 34; q++){
+          var ph = -Math.PI + (q + 0.5)*2*Math.PI/34 + (hr() - 0.5)*0.12, fwd = Math.cos(ph);
+          var th1 = fwd > 0.55 ? 1.12 + hr()*0.08 : fwd > -0.2 ? 1.5 + hr()*0.1 : 2.2 + hr()*0.1;
+          lock(ph, th1, fwd > 0.55 ? -0.35 : 0.05*(hr() - 0.5), 0.017 + hr()*0.006);
+        }
+        for(var q2 = 0; q2 < 5; q2++) lock(0.15 + q2*0.12, 1.2, -0.55, 0.02);   /* the fringe, swept to one side */
+      }
     } else if(chintu){
     } else {
       var capW = mesh(new THREE.SphereGeometry(1, 40, 28), M.hair);
@@ -306,6 +348,14 @@
       }
       [w, ir, pu, gl].forEach(function(x){ x.castShadow = false; });
       eye.add(w, ir, pu, gl); head.add(eye); rig.eyes.push(eye);
+      if(v2){                                          /* a real upper eyelid that blinks and droops with the mood */
+        var lg = new THREE.Group(); lg.scale.set(0.028*1.2*1.1, 0.028*0.75*1.14, 0.028*0.4*1.4); eye.add(lg);
+        var lidM = M.skin.clone(); lidM.color.multiplyScalar(0.93);
+        var lid = mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI*2, 0, Math.PI/2), lidM); lid.castShadow = false; lg.add(lid);
+        var lashV = mesh(new THREE.TorusGeometry(1.0, 0.07, 6, 28, Math.PI), M.hair); lashV.castShadow = false; lashV.rotation.y = Math.PI; lashV.rotation.x = Math.PI/2; lid.add(lashV);
+        (rig.lids = rig.lids || []).push(lid);
+        (rig.irises = rig.irises || []).push([ir, pu, gl].map(function(m){ return {m:m, x:m.position.x, y:m.position.y}; }));
+      }
 
       var by = woman ? 0.072 : 0.064, brow;
       if(kind === 'oldman') brow = mesh(new THREE.BoxGeometry(0.062, 0.017, 0.015), M.hair);
@@ -360,6 +410,14 @@
     arc.rotation.z = Math.PI; arcWrap.add(arc); head.add(arcWrap); rig.arcWrap = arcWrap;
     var open = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 14), M.mouth);
     open.position.set(0, mouthY - 0.012, mouthZ - 0.004); head.add(open); rig.open = open;
+    if(v2){                                            /* cheeks that lift with a smile, a tongue inside an open mouth */
+      rig.cheeks = [-1,1].map(function(s){
+        var ck = sphere(0.03, M.skin); ck.scale.set(1.15, 0.7, 0.5); ck.castShadow = false;
+        var cy = -0.042, cx = 0.072*s; ck.position.set(cx, cy, faceZ(cx, cy) - 0.026); head.add(ck);
+        return {m:ck, y:cy, z:ck.position.z};
+      });
+      var tng = sphere(0.016, mat(0xC4505A, 0.45)); tng.scale.set(1.3, 0.45, 0.35); tng.castShadow = false; tng.visible = false; head.add(tng); rig.tongue = tng;
+    }
     if(woman || kind === 'hoodie' || kind === 'oldman'){   /* shaped lips that smile, frown and part while speaking */
       var lipMat = riya ? M.lips : woman ? mat(aunty ? 0xA8404E : 0xC24B60, 0.45) : kind === 'oldman' ? mat(0xA8655A, 0.5) : mat(0xB4705F, 0.45);
       lipMat.side = THREE.DoubleSide;
@@ -387,14 +445,14 @@
         el.position.y = -0.23; sh.add(el);
         el.add(capsule(0.038, 0.2, M.skin));
         if(s > 0){ var br = mesh(new THREE.TorusGeometry(0.041, 0.006, 8, 20), M.gold); br.rotation.x = Math.PI/2; br.position.y = -0.185; el.add(br); }
-        var handR = sphere(0.046, M.skin); handR.scale.set(0.8, 1.1, 0.65); handR.position.y = -0.255; el.add(handR);
+        var HD = ChintuDesign.hand(el, s, -0.21, 0.25, M.skin);
       } else if(woman){
         sh.add(capsule(0.048, 0.23, M.blouse));
         el.position.y = -0.23; sh.add(el);
         el.add(capsule(0.04, 0.2, M.skin));
         var cuffW = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 18), M.gold); cuffW.position.y = -0.005; el.add(cuffW);
         var bangle = mesh(new THREE.TorusGeometry(0.043, 0.007, 8, 20), M.gold); bangle.rotation.x = Math.PI/2; bangle.position.y = -0.185; el.add(bangle);
-        var handW = sphere(0.048, M.skin); handW.scale.set(0.8, 1.1, 0.65); handW.position.y = -0.255; el.add(handW);
+        var HD = ChintuDesign.hand(el, s, -0.21, aunty ? 0.27 : 0.255, M.skin);
       } else if(chintu){                               /* short sleeves, bare forearms */
         var sleeve = mesh(new THREE.CylinderGeometry(0.058, 0.061, 0.13, 18), M.hoodie); sleeve.position.y = -0.05; sh.add(sleeve);
         var shTop = sphere(0.06, M.hoodie); shTop.position.y = 0.004; sh.add(shTop);
@@ -404,14 +462,24 @@
         el.add(capsule(0.044, 0.21, M.skin));
         var HD = ChintuDesign.hand(el, s, -0.215, 0.28, M.skin);
         if(s > 0){ var watch = mesh(new THREE.TorusGeometry(0.046, 0.01, 8, 20), M.hoodieDark); watch.rotation.x = Math.PI/2; watch.position.y = -0.2; el.add(watch); }
+      } else if(v2){                                   /* deltoid, tapered upper arm, elbow, tapered forearm, ribbed cuff */
+        var dl = sphere(0.063, M.hoodie); dl.scale.set(1, 0.9, 1); dl.position.y = -0.02; sh.add(dl);
+        var ua = mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.24, 20), M.hoodie); ua.position.y = -0.12; sh.add(ua);
+        el.position.y = -0.24; sh.add(el);
+        el.add(sphere(0.053, M.hoodie));
+        var fa = mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.2, 20), M.hoodie); fa.position.y = -0.1; el.add(fa);
+        [-0.03, -0.06].forEach(function(y){ var wr = mesh(new THREE.TorusGeometry(0.052, 0.004, 6, 20), M.hoodieDark); wr.rotation.x = Math.PI/2; wr.position.y = y; el.add(wr); });
+        var cuffV = mesh(new THREE.CylinderGeometry(0.047, 0.044, 0.04, 18), M.hoodieDark); cuffV.position.y = -0.205; el.add(cuffV);
+        var wrist = mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.04, 14), M.skin); wrist.position.y = -0.225; el.add(wrist);
+        var HD = ChintuDesign.hand(el, s, -0.235, 0.3, M.skin);
       } else {
         sh.add(capsule(0.058, 0.24, M.hoodie));
         el.position.y = -0.24; sh.add(el);
         el.add(capsule(0.052, 0.21, M.hoodie));
         var cuff = mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.04, 18), M.hoodieDark); cuff.position.y = -0.21; el.add(cuff);
-        var hand = sphere(0.058, M.skin); hand.scale.set(0.85, 1.1, 0.7); hand.position.y = -0.275; el.add(hand);
+        var HD = ChintuDesign.hand(el, s, -0.225, 0.3, M.skin);
       }
-      return {sh:sh, el:el, hand:chintu ? HD : null};
+      return {sh:sh, el:el, hand:HD};
     }
     if(woman) M.hoodie.vertexColors = true;
     J.armL = arm(1); J.armR = arm(-1);
@@ -550,16 +618,20 @@
     var c = msh.userData.cols, r = msh.userData.rows, p = msh.geometry.attributes.position.array, k = 0;
     for(var j = 0; j < r; j++) for(var i = 0; i < c; i++){
       var u = -1 + 2*i/(c - 1), v = j/(r - 1), x = u*W, y = L.y0 + top(u)*(1 - v) + bot(u)*v;
-      p[k++] = x; p[k++] = y; p[k++] = L.faceZ(x, y) + dz + bulge(u)*Math.sin(Math.PI*v);
+      p[k++] = x; p[k++] = y; p[k++] = L.faceZ(x, y) + dz + (L.pz || 0)*(1 - u*u) + bulge(u)*Math.sin(Math.PI*v);
     }
     msh.geometry.attributes.position.needsUpdate = true;
     msh.geometry.computeVertexNormals();
   }
-  function shapeLips(L, curve, open){
+  function shapeLips(L, curve, open, vow){
     var o = Math.min(1, Math.max(0, open)), sm = Math.max(-1, Math.min(1, curve));
-    var W = 0.031*(1 + 0.12*Math.max(0, sm) - 0.28*o);           /* a smile widens the mouth, an open "O" narrows it */
-    var lift = function(u){ return sm*0.0075*u*u + (sm < 0 ? sm*0.002*(1 - u*u) : 0); };
-    var gap = function(u){ return 0.017*o*Math.pow(1 - u*u, 0.8); };       /* half the opening */
+    /* the vowel being said: wide and flatter for e/i, narrow, round and pushed forward for o/u, plain open for a */
+    var wide = o > 0.04 ? Math.max(0, vow || 0) : 0, rnd = o > 0.04 ? Math.max(0, -(vow || 0)) : 0;
+    var W = 0.031*(1 + 0.12*Math.max(0, sm) - 0.28*o)*(1 + 0.24*wide - 0.34*rnd);  /* a smile widens the mouth, an open "O" narrows it */
+    L.pz = 0.0055*rnd;
+    var lift = function(u){ return sm*0.0075*u*u + (sm < 0 ? sm*0.002*(1 - u*u) : 0) + 0.003*wide*u*u; };
+    var gp = 0.8 - 0.45*rnd;
+    var gap = function(u){ return 0.017*o*(1 - 0.42*wide + 0.12*rnd)*Math.pow(1 - u*u, gp); };       /* half the opening */
     var bow = function(u){ var a = Math.abs(u); return 0.0026*Math.exp(-Math.pow((a - 0.28)/0.16, 2)) - 0.0012*Math.exp(-Math.pow(a/0.09, 2)); };
     var upT = function(u){ return lift(u) + gap(u)*0.55 + 0.0082*Math.pow(1 - u*u, 0.55) + bow(u); };
     var upB = function(u){ return lift(u) + gap(u)*0.55 - 0.0006*(1 - u*u); };
@@ -658,6 +730,9 @@
   var KEYS = ['shLx','shLz','elLx','elLz','shRx','shRz','elRx','elRz','hipLx','kneeLx','hipRx','kneeRx',
               'headX','headY','headZ','bodyY','spineX','spineY','shRy','rootX','rootY','mouthOpen','curve','browTilt','browY','eyeOpen'];
 
+  var REACT = {scratch_head:1, forehead_slap:1, jump_joy:1, drag:1, slip_fall:1, faint:1, fall_face:1, get_up:1, freeze:1, shiver:1,
+               dizzy:1, hit_head:1, double_take:1};
+  var IDLE_LAYER = {idle:1, talk:1, explain:1, arms_crossed:1, hands_on_hips:1, think:1, phone_call:1, use_phone:1, smoke:1, drink_tea:1, point:1, shrug:1};
   var POSE_KIND = null;                          /* the character being posed (some act a little differently) */
   function pose(t, action, mood, mouth, seated){
     var sitUp = action === 'wake_jolt' || action === 'bed_call', bedCall = action === 'bed_call';
@@ -732,6 +807,55 @@
     } else if(action === 'think'){
       tg.shRx = -0.85; tg.shRz = 0.3; tg.elRx = -2.2; tg.headX = 0.06; tg.headZ = 0.08; tg.headY = 0.15;
       tg.shLx = -0.4; tg.elLx = -1.4; tg.elLz = -0.6;
+    } else if(REACT[action]){                        /* reactions and slapstick */
+      var ez = function(x){ x = Math.min(1, Math.max(0, x)); return x*x*(3 - 2*x); };
+      tg.headY = 0;
+      if(action === 'scratch_head'){                 /* puzzled: scratching the side of the head */
+        tg.shRx = -2.2; tg.shRz = -0.75; tg.elRx = -2.05 + 0.18*s(t*16); tg.elRz = 0.2;
+        tg.headZ = 0.14; tg.browTilt = 0.22; tg.curve = -0.15;
+      } else if(action === 'forehead_slap'){         /* "oh no!": the palm smacks the forehead, the head knocks back */
+        var fq = (t*1.1) % 1, hit = fq > 0.22 ? 1 : fq/0.22;
+        tg.shRx = -1.4 - 0.95*hit; tg.shRz = 0.1 + 0.25*hit; tg.elRx = -1.3 - 1.25*hit;
+        tg.headX = fq > 0.22 && fq < 0.45 ? -0.2 : -0.05; tg.eyeOpen = 0.15; tg.curve = -0.5;
+      } else if(action === 'jump_joy'){              /* jumping for joy, fists in the air, knees tucked */
+        var jp = Math.abs(s(t*4.6)); tg.bodyY = jp*0.24;
+        tg.shLz = 2.55 + 0.15*s(t*9.2); tg.shRz = -2.55 - 0.15*s(t*9.2); tg.elLz = 0.3; tg.elRz = -0.3;
+        tg.hipLx = tg.hipRx = -0.7*jp; tg.kneeLx = tg.kneeRx = 1.2*jp; tg.curve = 1; tg.eyeOpen = 0.35; tg.mouthOpen = 0.55; tg.headX = -0.12;
+      } else if(action === 'drag'){                  /* dragging someone by the arm: leaning back, stepping backwards */
+        var dp = t*3.2;
+        tg.spineX = -0.22; tg.shLx = tg.shRx = -1.35; tg.shLz = -0.1; tg.shRz = 0.1; tg.elLx = tg.elRx = -0.25;
+        tg.hipLx = 0.12 + s(dp)*0.22; tg.hipRx = 0.12 - s(dp)*0.22; tg.kneeLx = 0.12 + Math.max(0, s(dp))*0.25; tg.kneeRx = 0.12 + Math.max(0, -s(dp))*0.25;
+        tg.bodyY = -0.03; tg.headX = 0.05; tg.curve = -0.4; tg.browTilt = 0.3; tg.eyeOpen = 0.6;
+      } else if(action === 'slip_fall' || action === 'faint'){   /* flat on the back (feet up first when slipping) */
+        var d0 = action === 'faint' ? 0.35 : 0, sf = ez((t - d0)/(action === 'faint' ? 0.55 : 0.35));
+        tg.rootX = -Math.PI/2*sf; tg.bodyY = -0.62*sf;
+        tg.hipLx = -1.4*Math.sin(Math.PI*Math.min(1, sf*1.2))*(action === 'faint' ? 0 : 1) - (sf >= 1 ? 0.25 : 0); tg.hipRx = tg.hipLx*0.8;
+        tg.shLz = 0.3 + 1.2*Math.sin(Math.PI*sf); tg.shRz = -tg.shLz;
+        tg.eyeOpen = sf >= 1 ? (action === 'faint' ? 0.02 : 0.3) : 1.3; tg.mouthOpen = sf >= 1 ? 0.15 : 0.6; tg.curve = -0.4;
+        if(sf >= 1 && action === 'slip_fall'){ tg.headX = 0.1*s(t*3); tg.hipLx = -0.3; tg.hipRx = -0.1; tg.kneeLx = 0.4; }
+      } else if(action === 'fall_face'){             /* tripped: flat on the face, arms out in front */
+        var ff = ez(t/0.4);
+        tg.rootX = Math.PI/2*ff; tg.bodyY = -0.64*ff; tg.shLx = tg.shRx = -2.9*ff; tg.shLz = 0.35; tg.shRz = -0.35;
+        tg.hipLx = 0.15*ff; tg.kneeLx = 0.5*ff; tg.headX = -0.4*ff; tg.eyeOpen = 0.2; tg.mouthOpen = 0.3; tg.curve = -0.6;
+      } else if(action === 'get_up'){                /* from flat on the back up to standing, dusting off */
+        var gu = ez(t/1.1);
+        tg.rootX = -Math.PI/2*(1 - gu); tg.bodyY = -0.62*(1 - gu); tg.hipLx = tg.hipRx = -1.2*Math.sin(Math.PI*gu); tg.kneeLx = tg.kneeRx = 1.3*Math.sin(Math.PI*gu);
+        tg.shLz = 0.4; tg.shRz = -0.4; tg.eyeOpen = 0.7; tg.curve = -0.3;
+        if(gu >= 1){ tg.shRx = -0.6; tg.elRx = -1.0 + 0.3*s(t*12); }
+      } else if(action === 'freeze' || action === 'shiver'){   /* stiff with shock / hugging themselves, trembling */
+        tg.rootZ = 0.012*s(t*55); tg.eyeOpen = 1.3; tg.browTilt = -0.4; tg.browY = 0.014;
+        if(action === 'freeze'){ tg.shLz = 0.06; tg.shRz = -0.06; tg.mouthOpen = 0.45; tg.curve = -0.2; }
+        else { tg.shLx = tg.shRx = -1.0; tg.shLz = -0.55; tg.shRz = 0.55; tg.elLx = tg.elRx = -1.6; tg.elLz = 0.5; tg.elRz = -0.5; tg.curve = -0.6; tg.headX = 0.1; }
+      } else if(action === 'dizzy' || action === 'hit_head'){  /* wobbling, the head circling (hands on the head when bonked) */
+        tg.rootZ = 0.1*s(t*3); tg.spineZ = -0.06*s(t*3); tg.headZ = 0.15*s(t*3 + 1); tg.headX = 0.08*Math.cos(t*3 + 1);
+        tg.eyeOpen = 0.45; tg.curve = -0.2; tg.mouthOpen = 0.2;
+        if(action === 'hit_head'){ tg.shLx = tg.shRx = -2.5; tg.shLz = 0.55; tg.shRz = -0.55; tg.elLx = tg.elRx = -1.7; tg.eyeOpen = 0.12; }
+        else { tg.shLz = 0.7; tg.shRz = -0.7; }
+      } else if(action === 'double_take'){           /* glances away, then snaps back, shocked */
+        var back = t > 0.55;
+        tg.headY = back ? 0 : 0.85; tg.eyeOpen = back ? 1.35 : 1; tg.mouthOpen = back ? 0.5 : 0; tg.browY = back ? 0.02 : 0;
+        tg.bodyY = back && t < 0.7 ? 0.03 : 0; tg.shLz = back ? 0.45 : 0.1; tg.shRz = back ? -0.45 : -0.1;
+      }
     } else if(action === 'facepalm'){
       tg.shRx = -1.3; tg.shRz = 0.35; tg.elRx = -2.3; tg.headX = 0.18; tg.headY = 0;
     } else if(action === 'explain'){
@@ -820,6 +944,23 @@
       tg.hipLx = -1.5; tg.hipRx = -1.5; tg.kneeLx = 1.5; tg.kneeRx = 1.5;
       if(action === 'idle'){ tg.shLx = tg.shRx = -0.55; tg.elLx = tg.elRx = -0.5; tg.shLz = 0.12; tg.shRz = -0.12; }
     }
+    if(V2[POSE_KIND] && !seated && !sitting && action !== 'sleep' && action !== 'sit_sleep' && !sitUp){
+      tg.breath = s(t*1.7);                          /* breathing, and the shoulders rising a touch with it */
+      tg.shLz += 0.012*tg.breath; tg.shRz -= 0.012*tg.breath;
+      if(action === 'walk' || action === 'walk_smoke'){   /* hips sway, shoulders counter-turn, the body bobs twice a stride */
+        var pv = t*5;
+        tg.rootZ = 0.035*s(pv); tg.spineZ = -0.02*s(pv); tg.spineY = -0.13*s(pv); tg.headY = 0.11*s(pv);
+        tg.bodyY = 0.02*Math.abs(Math.cos(pv)); tg.spineX = 0.06;
+        tg.kneeLx = Math.max(0, Math.cos(pv))*0.95 + 0.08; tg.kneeRx = Math.max(0, -Math.cos(pv))*0.95 + 0.08;
+        tg.shLx = s(pv)*0.5; tg.elLx = -0.25 - 0.35*Math.max(0, -s(pv));
+        if(action === 'walk'){ tg.shRx = -s(pv)*0.5; tg.elRx = -0.25 - 0.35*Math.max(0, s(pv)); }
+      } else if(IDLE_LAYER[action]){                 /* standing: weight shifting from leg to leg, the head tilting slowly */
+        var wv = s(t*0.45);
+        tg.rootZ = 0.018*wv; tg.spineZ = -0.024*wv;
+        tg.kneeLx = (tg.kneeLx || 0) + 0.07*Math.max(0, wv); tg.kneeRx = (tg.kneeRx || 0) + 0.07*Math.max(0, -wv);
+        tg.headZ += 0.035*s(t*0.37 + 1); tg.headX += 0.02*s(t*0.29 + 2);
+      }
+    }
     var bigLaugh = action === 'idle' && mood === 'laughing';
     if(mouth != null && !bigLaugh && (action !== 'sleep' || sitUp) && action !== 'sit_sleep') tg.mouthOpen = Math.max(mood === 'surprised' ? 0.3 : 0, mouth);
     return tg;
@@ -832,10 +973,26 @@
     J.legL.hip.rotation.x = cur.hipLx; J.legL.knee.rotation.x = cur.kneeLx;
     J.legR.hip.rotation.x = cur.hipRx; J.legR.knee.rotation.x = cur.kneeRx;
     J.head.rotation.set(cur.headX + rig.headBias, cur.headY, cur.headZ);
-    J.spine.rotation.set(cur.spineX + rig.spineBias, cur.spineY, 0);
-    rig.root.rotation.set(cur.rootX, cur.rootY + rotY, 0);
+    J.spine.rotation.set(cur.spineX + rig.spineBias, cur.spineY, cur.spineZ || 0);
+    rig.root.rotation.set(cur.rootX, cur.rootY + rotY, cur.rootZ || 0);
     rig.root.position.y = 0.80 + cur.bodyY;
     if(rig.SK) skirt(rig.SK, cur);
+    if(rig.v2){
+      var eo = cur.eyeOpen*blinkMul;
+      rig.eyes.forEach(function(e){ e.scale.y = Math.max(1, Math.min(1.25, cur.eyeOpen)); });
+      rig.lids.forEach(function(l){ l.rotation.x = eo >= 1 ? -0.85 - 0.5*(eo - 1) : -0.85 + (1 - Math.max(0, eo))*(Math.PI/2 + 0.85); });
+      var tt = rig.t || 0, gx = Math.sin(tt*0.61 + 0.7) > 0.8 ? 0.0055 : (Math.sin(tt*0.47 + 2.1) > 0.85 ? -0.0055 : 0);
+      rig.irises.forEach(function(arr){ arr.forEach(function(q){ q.m.position.x = q.x + gx; }); });
+      var smile = Math.max(0, cur.curve);
+      var cs = Math.max(0, (cur.curve - 0.5)*2);
+      rig.cheeks.forEach(function(c){ c.m.visible = cs > 0; c.m.position.y = c.y + 0.008*cs; c.m.position.z = c.z + 0.0075*cs; });
+      var mo = cur.mouthOpen, L2 = rig.lipR;
+      rig.tongue.visible = mo > 0.3 && !!L2;
+      if(L2 && mo > 0.3){ var ty = L2.y0 - 0.017*mo*1.15; rig.tongue.position.set(0, ty, L2.faceZ(0, ty) + 0.0019); }
+      J.root = rig.root;
+      rig.root.rotation.z = cur.rootZ || 0; J.spine.rotation.z = cur.spineZ || 0;
+      if(rig.chest){ var br = cur.breath || 0; rig.chest.scale.set(1.2*(1 + 0.012*br), 1 + 0.006*br, 0.88*(1 + 0.02*br)); }
+    } else
     rig.eyes.forEach(function(e){ e.scale.y = Math.max(0.05, cur.eyeOpen*blinkMul); });
     rig.brows.forEach(function(b){
       b.rotation.z = (cur.browTilt + rig.browBias)*b.userData.side;
@@ -847,17 +1004,23 @@
     var o = cur.mouthOpen;
     rig.open.visible = o > 0.04;
     rig.open.scale.set(0.9 + o*0.25, Math.max(0.05, o*0.85), 0.3);
-    if(rig.lipR){ rig.open.visible = false; rig.arcWrap.visible = false; shapeLips(rig.lipR, cur.curve, o); }
+    if(rig.lipR){ rig.open.visible = false; rig.arcWrap.visible = false; shapeLips(rig.lipR, cur.curve, o, rig.v2 ? rig.vowel : 0); }
     if(rig.dz){
       rig.open.visible = false; rig.arcWrap.visible = false;
       var hx = ChintuDesign.face(rig.dz, rig.mood, cur, blinkMul, rig.t || 0);
       J.head.rotation.x += hx.hp*0.5; J.head.rotation.z += hx.hr*0.5;
+    }
+    if(J.armR.hand){                                  /* jointed fingers for everyone */
       var act = rig.action || 'idle', hp = 'relax';
       if(PROP_FOR[act]) hp = 'grip';
       else if(act === 'wave' || act === 'cheer' || act === 'shrug' || act === 'talk' || act === 'explain') hp = 'open';
       else if(act === 'point') hp = 'point';
       else if(act === 'thumbs_up') hp = 'thumb';
       else if(act === 'clap' || act === 'facepalm' || act === 'namaste') hp = 'flat';
+      else if(act === 'forehead_slap' || act === 'hit_head') hp = 'flat';
+      else if(act === 'drag') hp = 'grip';
+      else if(act === 'jump_joy' || act === 'shiver') hp = 'fist';
+      else if(act === 'scratch_head') hp = 'cup';
       else if(rig.mood === 'angry') hp = 'fist';
       ChintuDesign.handPose(J.armR.hand, hp, rig.t || 0);
       ChintuDesign.handPose(J.armL.hand, PROP_FOR[act] || act === 'point' || act === 'thumbs_up' ? (rig.mood === 'angry' ? 'fist' : 'relax') : hp, rig.t || 0);
@@ -1221,7 +1384,7 @@
       glb.pivot.position.x = sx; glb.pivot.position.z = sz;
     } else {
       var rig = CH[o.kind];
-      rig.mood = o.mood; rig.t = o.t; rig.action = o.action;
+      rig.mood = o.mood; rig.t = o.t; rig.action = o.action; rig.vowel = o.vowel || 0;
       apply(rig, cur, 1 - 0.88*(o.blink || 0), o.rotY || 0);
       rig.root.position.x = sx; rig.root.position.z = sz;
       effects(rig, o.action, MOODS[o.mood] || MOODS.neutral, o.t);

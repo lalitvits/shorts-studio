@@ -493,6 +493,9 @@ def build_schedule_file(tl: dict, env: list, audio_seconds: float) -> tuple[list
                 le = min(b, ls + 0.1)
             e = env[int(ls * ENV_HZ): int(le * ENV_HZ)]
             clip = Clip(Path(""), max(0.1, le - ls), _union(e, sfx.env) if sfx else e, synthetic=False)
+            if tl.get("audio", {}).get("id"):
+                from .config import UPLOADS_DIR
+                clip.shape_src = (str(UPLOADS_DIR / f"{tl['audio']['id']}.wav"), ls)
             ln = dict(ln, _src=(ls, le))
             st.lines.append(_line_extras(LineT(ln["speaker"], ln["text"], ln["emotion"], ln["action"],
                                   t + (ls - a), t + (ls - a) + clip.duration, clip, sfx,

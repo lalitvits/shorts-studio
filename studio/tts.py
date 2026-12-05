@@ -51,6 +51,27 @@ class Clip:
     env: list
     synthetic: bool = False
     warning: str = ""
+    shape: list | None = None           # mouth shape every 20 ms: -1 round (o, u) .. 0 open (a) .. +1 wide (e, i)
+    shape_src: tuple | None = None      # (wav path, seconds into it) when the clip is a part of a longer file
+
+    def shape_at(self, t: float) -> float:
+        if self.shape is None:
+            try:
+                if self.shape_src:
+                    full = file_shape(Path(self.shape_src[0]))
+                    i0 = int(self.shape_src[1] * ENV_HZ)
+                    self.shape = full[i0:i0 + len(self.env) + 2]
+                elif self.wav and str(self.wav) and Path(self.wav).is_file():
+                    self.shape = file_shape(Path(self.wav))
+                else:
+                    self.shape = []
+            except Exception:  # noqa: BLE001  (no numpy, unreadable file: plain open/close mouth)
+                self.shape = []
+        i = int(t * ENV_HZ)
+        if t < 0 or i >= len(self.shape):
+            return 0.0
+        seg = self.shape[max(0, i - 1): i + 2]
+        return sum(seg) / len(seg)
 
     def mouth_at(self, t: float) -> float:
         if t < 0 or not self.env:
@@ -93,6 +114,45 @@ def compute_env(samples: array.array) -> list:
         return [0.0] * len(vals)
     ref = loud[int(len(loud) * 0.9)] or 1.0
     return [min(1.0, v / ref) for v in vals]
+
+
+_SHAPES: dict = {}
+
+
+def file_shape(wav: Path) -> list:
+    key = str(wav)
+    if key not in _SHAPES:
+        _SHAPES[key] = compute_shape(read_samples(wav))
+    return _SHAPES[key]
+
+
+def compute_shape(samples) -> list:
+    """How the mouth is shaped every 20 ms, from where the voice's energy sits: energy high up (e, i, s) -> wide
+    (+1), low down (o, u) -> round (-1), in between (a) -> 0. Measured against the speaker's own middle."""
+    import numpy as np
+    x = np.asarray(samples, dtype=np.float32)
+    step = RATE // ENV_HZ
+    n = len(x) // step
+    if n == 0:
+        return []
+    fr = x[:n * step].reshape(n, step) * np.hanning(step)
+    mag = np.abs(np.fft.rfft(fr, axis=1))
+    f = np.fft.rfftfreq(step, 1 / RATE)
+    lo = mag[:, (f >= 250) & (f < 900)].sum(1)
+    mid = mag[:, (f >= 900) & (f < 1800)].sum(1)
+    hi = mag[:, (f >= 1800) & (f < 4500)].sum(1)
+    tot = lo + mid + hi + 1e-6
+    v = (hi - 0.6 * lo - 0.4 * mid) / tot           # rises for e/i, falls for o/u
+    rms = np.sqrt((fr ** 2).mean(1))
+    voiced = rms > max(40.0, np.percentile(rms, 60) * 0.3)
+    if voiced.sum() < 5:
+        return [0.0] * n
+    med = np.median(v[voiced]); sp = np.percentile(np.abs(v[voiced] - med), 75) or 1e-3
+    out = np.clip((v - med) / (sp * 1.6), -1, 1)
+    out[~voiced] = 0.0
+    k = np.array([0.25, 0.5, 0.25])                  # a little smoothing so the lips do not jitter
+    out = np.convolve(out, k, mode="same")
+    return [round(float(a), 3) for a in out]
 
 
 def _write_silence(path: Path, seconds: float):
