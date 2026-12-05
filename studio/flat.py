@@ -106,6 +106,7 @@ def char_spec(c: dict) -> dict:
         sp["top_color"] = OUTFIT_COLORS[o]
         if sp.get("kind") == "3d":
             sp["fallback"]["top_color"] = OUTFIT_COLORS[o]
+            sp["model"] = sp["model"].split("@")[0] + "@%02x%02x%02x" % OUTFIT_COLORS[o]   # the 3D model in that colour
     if c.get("vehicle") in ("bike", "scooter"):       # rides a motorbike / scooter in every scene (any look)
         sp["vehicle"] = c["vehicle"]
         vc = str(c.get("vehicle_color") or "")
