@@ -300,14 +300,15 @@
     arc.rotation.z = Math.PI; arcWrap.add(arc); head.add(arcWrap); rig.arcWrap = arcWrap;
     var open = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 14), M.mouth);
     open.position.set(0, mouthY - 0.012, mouthZ - 0.004); head.add(open); rig.open = open;
-    if(riya || kind === 'hoodie' || kind === 'oldman'){   /* shaped lips that smile, frown and part while speaking */
-      var lipMat = riya ? M.lips : kind === 'oldman' ? mat(0xA8655A, 0.5) : mat(0xB4705F, 0.45); lipMat.side = THREE.DoubleSide;
+    if(woman || kind === 'hoodie' || kind === 'oldman'){   /* shaped lips that smile, frown and part while speaking */
+      var lipMat = riya ? M.lips : woman ? mat(aunty ? 0xA8404E : 0xC24B60, 0.45) : kind === 'oldman' ? mat(0xA8655A, 0.5) : mat(0xB4705F, 0.45);
+      lipMat.side = THREE.DoubleSide;
       rig.lipR = {faceZ: faceZ, y0: mouthY - 0.008, up: lipGrid(28, 5, lipMat), lo: lipGrid(28, 5, lipMat),
-                  in_: lipGrid(28, 2, M.mouth), teeth: lipGrid(20, 2, M.white), thin: riya ? 1 : kind === 'oldman' ? 0.6 : 0.72};
+                  in_: lipGrid(28, 2, M.mouth), teeth: lipGrid(20, 2, M.white), thin: woman ? (riya ? 1 : 0.9) : kind === 'oldman' ? 0.6 : 0.72};
       ['up', 'lo', 'in_', 'teeth'].forEach(function(k){ head.add(rig.lipR[k]); });
     }
     if(woman){
-      var lips = mesh(new THREE.SphereGeometry(0.02, 20, 14), M.lips); lips.castShadow = false; lips.visible = !riya;
+      var lips = mesh(new THREE.SphereGeometry(0.02, 20, 14), M.lips); lips.castShadow = false; lips.visible = false;
       lips.scale.set(1.45, 0.55, 0.3); lips.position.set(0, mouthY - 0.012, mouthZ - 0.003); head.add(lips);
       var blushM = new THREE.MeshStandardMaterial({color:col(0xF07F96), roughness:0.9, transparent:true, opacity:0.38});
       [-1,1].forEach(function(s){
@@ -639,9 +640,11 @@
       tg.eyeOpen = 0.05; tg.mouthOpen = 0.1 + 0.08*(s(t*1.4) + 1);
     } else if(action === 'talk'){
       /* talking with the hands: beats on alternate hands, nods, a little sway */
-      var bL = Math.max(0, s(t*2.3)), bR = Math.max(0, s(t*1.7 + 1.9));
-      tg.shLx = -0.38 - 0.18*bL; tg.shLz = 0.22 + 0.1*bL; tg.elLx = -1.15 - 0.3*bL + 0.08*s(t*5.3);
-      tg.shRx = -0.12 - 0.3*bR; tg.shRz = -0.14 - 0.12*bR; tg.elRx = -0.35 - 0.75*bR;
+      /* both forearms up, hands opening out to the sides on the beats, alternating, a nod on each */
+      var amp = POSE_KIND === 'woman' || POSE_KIND === 'riya' || POSE_KIND === 'aunty' ? 0.8 : 1;
+      var bL = Math.max(0, s(t*2.1)), bR = Math.max(0, s(t*1.6 + 1.7));
+      tg.shLx = -0.4 - 0.25*bL*amp; tg.shLz = 0.28 + 0.22*bL*amp; tg.elLx = -1.05 - 0.3*bL*amp + 0.06*s(t*5.3); tg.elLz = -0.25;
+      tg.shRx = -0.45 - 0.3*bR*amp; tg.shRz = -0.32 - 0.25*bR*amp; tg.elRx = -1.15 - 0.35*bR*amp + 0.08*s(t*6.1); tg.elRz = 0.3;
       tg.headX = m.headX + 0.05*s(t*4.1) + 0.02*s(t*1.3); tg.headY = s(t*1.1)*0.11; tg.headZ = (m.headZ || 0) + 0.04*s(t*1.6);
       tg.spineY = 0.06*s(t*1.1); tg.spineX = 0.02*s(t*2.3);
       if(POSE_KIND === 'oldman'){                /* an elder explaining: one hand up and wagging, the other resting, slow nods */
@@ -779,7 +782,7 @@
       J.head.rotation.x += hx.hp*0.5; J.head.rotation.z += hx.hr*0.5;
       var act = rig.action || 'idle', hp = 'relax';
       if(PROP_FOR[act]) hp = 'grip';
-      else if(act === 'wave' || act === 'cheer' || act === 'shrug') hp = 'open';
+      else if(act === 'wave' || act === 'cheer' || act === 'shrug' || act === 'talk' || act === 'explain') hp = 'open';
       else if(act === 'point') hp = 'point';
       else if(act === 'thumbs_up') hp = 'thumb';
       else if(act === 'clap' || act === 'facepalm' || act === 'namaste') hp = 'flat';
