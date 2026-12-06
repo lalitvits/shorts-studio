@@ -560,6 +560,42 @@ def draw_dining_chair(im, x, ground, u, width=1.0):
     rr(-hw + 20, SEAT_TOP - 40, hw - 20, SEAT_TOP + 10, 18, pad)     # seat pad
 
 
+def _doorway(im, w, h, u):
+    """Looking at a door from the hallway: the wall round the doorway, its wooden frame, and the door swinging
+    open away from us (u: 0 shut .. 1 open), so whoever stands behind it is revealed."""
+    d = ImageDraw.Draw(im)
+    o = (30, 22, 18)
+    L, R, T, B = round(w * 0.17), round(w * 0.83), round(h * 0.1), round(h * 0.93)
+    wall = (186, 168, 150)
+    d.rectangle([0, 0, w, T], fill=wall); d.rectangle([0, 0, L, h], fill=wall); d.rectangle([R, 0, w, h], fill=wall)
+    d.rectangle([0, B, w, h], fill=(120, 92, 66))                            # the floor at the threshold
+    fw = max(3, round(w * 0.035))
+    d.rectangle([L - fw, T - fw, R + fw, B], outline=(120, 78, 44), width=fw)   # the wooden door frame
+    # (a switch board beside the door)
+    sx = round(w * 0.06); d.rounded_rectangle([sx, round(h * 0.45), sx + round(w * 0.06), round(h * 0.5)], radius=3,
+                                              fill=(236, 232, 224), outline=o, width=1)
+    a = u * math.radians(82)
+    c, sn = math.cos(a), math.sin(a)
+    if c < 0.03:
+        return
+    W = R - L
+    far = L + W * c                                                          # the free edge, swinging away
+    dy = (B - T) * 0.07 * sn                                                 # (it shrinks as it moves away)
+    leaf = [(L, T), (far, T + dy), (far, B - dy), (L, B)]
+    shade = 1 - 0.35 * sn
+    d.polygon(leaf, fill=tuple(round(v * shade) for v in (150, 98, 58)), outline=o)
+    for (y1, y2) in ((0.08, 0.45), (0.55, 0.92)):                            # two raised panels
+        pts = []
+        for fx, fy in ((0.14, y1), (0.86, y1), (0.86, y2), (0.14, y2)):
+            x = L + (far - L) * fx
+            top, bot = T + dy * fx, B - dy * fx
+            pts.append((x, top + (bot - top) * fy))
+        d.polygon(pts, outline=tuple(round(v * shade) for v in (110, 70, 40)), width=max(1, fw // 3))
+    kx = L + (far - L) * 0.86; ky = T + (B - T) * 0.52
+    r = max(2, round(w * 0.012))
+    d.ellipse([kx - r, ky - r, kx + r, ky + r], fill=(214, 176, 72), outline=o)   # the knob
+
+
 def draw_ledge(im, x, ground, u, width=1.0):
     """A rooftop: the concrete parapet ledge to sit on (a lighter cap slab, plaster seams, a few cracks)."""
     pen, rr = _sofa_pen(im, x, ground, u)
@@ -4208,6 +4244,10 @@ class FlatComposer:
             im = im.convert("RGBA") if im.mode != "RGBA" else im
             _fridge_frame(im, self.w, self.h, t, self._fridge_door(sc, t))
             im = im.convert("RGB")
+        if bid != "flat_bathroom":               # a door swinging open on "door_open": seen through the doorway
+            dl = next((l for l in sc.lines if getattr(l, "sound_id", "") == "door_open" and l.start <= t < l.end), None)
+            if dl is not None:
+                _doorway(im, self.w, self.h, min(1.0, max(0.0, (t - dl.start - 0.15) / 0.85)))
         im = self._light(sc, t, im, glows)
         if kst is not None:
             im = kitchen.glow(im, kst, t, x0, y0, z, k)

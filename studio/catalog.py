@@ -29,7 +29,7 @@ ACTION_LABELS = {
     "run_out": "Run away (leaves running)",
     "handcuffed": "Handcuffed, head hanging, a black eye (3D)",     "smoke": "Smoke a cigarette (3D)", "hands_on_hips": "Hands on the hips (stern, watching)",
     "sit": "Sit on sofa", "sit_phone": "Sit and use phone", "sit_tea": "Sit and drink tea",
-    "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "sit_worried": "Sit with head in hands (tense, worried)", "sit_hug": "Sit with an arm around the friend beside (on their right)", "folded_hands": "Folded hands (pleading, namaste)", "squat": "Squat on the ground", "sit_floor": "Sit on the floor against a wall (relaxed, legs out)",
+    "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "sit_worried": "Sit with head in hands (tense, worried)", "sit_hug": "Sit with an arm around the friend beside (on their right)", "folded_hands": "Folded hands (pleading, namaste)", "hands_up": "Hands up (surrender, caught)", "squat": "Squat on the ground", "sit_floor": "Sit on the floor against a wall (relaxed, legs out)",
     "warm_hands": "Squat and warm hands at a fire", "squat_call": "Squat and talk on the phone", "bed_call": "Lie propped up in bed talking on the phone (3D room)", "wag_finger": "Wag a finger (scolding)",
     "wipe_sweat": "Wipe sweat off the forehead (nervous)",
     "scratch_head": "Scratch the head (puzzled)", "forehead_slap": "Slap the forehead (oh no!)",
@@ -263,6 +263,9 @@ _3D = {
         skin=(201, 141, 102), top="tshirt", top_color=(38, 42, 49), bottom="pants", bottom_color=(30, 44, 72),
         hair="short", hair_color=(28, 18, 12), mustache=False)),
     "3d_aunty": ("3D: Aunty (45, heavy build, pink sari, green blouse, bun, bindi)", True, "aunty", dict(
+        skin=(222, 170, 128), top="kurta", top_color=(46, 139, 87), accent=(224, 69, 123), bottom="dress",
+        bottom_color=(224, 69, 123), hair="long", hair_color=(36, 22, 18), mustache=False, bindi=True)),
+    "3d_aunty_cctv": ("3D: CCTV Aunty (the aunty with a CCTV camera on her head, for the nosy-neighbour gag)", True, "aunty_cctv", dict(
         skin=(222, 170, 128), top="kurta", top_color=(46, 139, 87), accent=(224, 69, 123), bottom="dress",
         bottom_color=(224, 69, 123), hair="long", hair_color=(36, 22, 18), mustache=False, bindi=True)),
     "3d_dadi": ("3D: Dadi (70s, cream sari, grey bun, glasses)", True, "dadi", dict(

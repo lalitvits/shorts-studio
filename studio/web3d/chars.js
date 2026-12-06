@@ -147,6 +147,7 @@
   function build(kind){
     var outfit = null;                               /* "hoodie@3c78d8": the same character in another outfit colour */
     if(kind.indexOf('@') > 0){ outfit = parseInt(kind.split('@')[1], 16); kind = kind.split('@')[0]; }
+    var cctvOn = kind === 'aunty_cctv'; if(cctvOn) kind = 'aunty';   /* the CCTV-aunty gag: a camera on her head */
     var M = MATS[kind](), v2 = !!V2[kind], body2 = !!BODY2[kind], hair2 = !!HAIR2[kind], kind0 = kind; M.lip.side = THREE.DoubleSide;
     if(outfit != null){
       var oc = new THREE.Color(outfit).convertSRGBToLinear(), od = oc.clone().multiplyScalar(0.8);
@@ -385,6 +386,7 @@
         fall.visible = false;
         var bun = sphere(0.085, M.hair); bun.scale.set(1.1, 0.9, 0.9); bun.position.set(0, 0.11, -0.17); head.add(bun);
         var bindi = sphere(0.014, mat(0xC0141E, 0.4)); bindi.scale.z = 0.35; bindi.position.set(0, 0.075, faceZ(0, 0.075) + 0.002); head.add(bindi);
+        if(cctvOn){
         /* a CCTV camera mounted on top of her head, scanning the street */
         var camM = mat(0xEDEFF2, 0.35), camD = mat(0x2A2D33, 0.4);
         var base = mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.02, 20), camD); base.position.y = 0.19; head.add(base);
@@ -397,6 +399,7 @@
         var glass = mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.006, 20), mat(0x101418, 0.05)); glass.rotation.x = Math.PI/2; glass.position.z = 0.149; tilt.add(glass);
         var led = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), new THREE.MeshBasicMaterial({color:col(0xff2020)}));
         led.position.set(0.026, -0.022, 0.141); tilt.add(led); rig.cctvLed = led;
+        }
       }
       var frW = mesh(new THREE.SphereGeometry(1, 32, 20), M.hair);
       frW.scale.set(0.115, 0.045, 0.05); frW.position.set(-0.02, 0.132, 0.082); frW.rotation.z = 0.22; head.add(frW);
@@ -867,7 +870,7 @@
               'headX','headY','headZ','bodyY','spineX','spineY','shRy','rootX','rootY','mouthOpen','curve','browTilt','browY','eyeOpen'];
 
   var REACT = {folded_hands:1, namaste:1, scratch_head:1, forehead_slap:1, jump_joy:1, drag:1, slip_fall:1, faint:1, fall_face:1, get_up:1, freeze:1, shiver:1,
-               dizzy:1, hit_head:1, double_take:1};
+               dizzy:1, hit_head:1, double_take:1, hands_up:1};
   var IDLE_LAYER = {idle:1, talk:1, explain:1, arms_crossed:1, hands_on_hips:1, think:1, phone_call:1, use_phone:1, smoke:1, drink_tea:1, point:1, shrug:1};
   var POSE_KIND = null;                          /* the character being posed (some act a little differently) */
   /* Talking hands: speech comes in gesture phrases (an open palm offered, both hands out, a hand to the chest,
@@ -996,6 +999,9 @@
         tg.shLx = tg.shRx = -0.55; tg.shLz = -0.12; tg.shRz = 0.12; tg.elLx = tg.elRx = -1.65; tg.elLz = -0.95; tg.elRz = 0.95;
         tg.headX = (m.headX || 0) + 0.06 + 0.04*s(t*2.4); tg.spineX = 0.05;
         tg.shLx += 0.05*s(t*2.4); tg.shRx += 0.05*s(t*2.4);    /* a small pleading shake of the joined hands */
+      } else if(action === 'hands_up'){             /* surrender: both hands up beside the head, palms out, trembling */
+        tg.shLz = 1.3; tg.shRz = -1.3; tg.shLx = tg.shRx = -0.2; tg.elLz = 1.95; tg.elRz = -1.95;
+        tg.shLz += 0.03*s(t*23); tg.shRz -= 0.03*s(t*21); tg.headX = (m.headX || 0) - 0.05; tg.spineX = -0.04;
       } else if(action === 'scratch_head'){                 /* puzzled: scratching the side of the head */
         tg.shRx = -2.2; tg.shRz = -0.75; tg.elRx = -2.05 + 0.18*s(t*16); tg.elRz = 0.2;
         tg.headZ = 0.14; tg.browTilt = 0.22; tg.curve = -0.15;
@@ -1204,7 +1210,7 @@
       else if(act === 'point') hp = 'point';
       else if(act === 'thumbs_up') hp = 'thumb';
       else if(act === 'clap' || act === 'facepalm' || act === 'namaste' || act === 'folded_hands') hp = 'flat';
-      else if(act === 'forehead_slap' || act === 'hit_head') hp = 'flat';
+      else if(act === 'forehead_slap' || act === 'hit_head' || act === 'hands_up') hp = 'flat';
       else if(act === 'drag') hp = 'grip';
       else if(act === 'jump_joy' || act === 'shiver') hp = 'fist';
       else if(act === 'scratch_head') hp = 'cup';
