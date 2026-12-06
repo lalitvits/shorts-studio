@@ -850,6 +850,49 @@
                dizzy:1, hit_head:1, double_take:1};
   var IDLE_LAYER = {idle:1, talk:1, explain:1, arms_crossed:1, hands_on_hips:1, think:1, phone_call:1, use_phone:1, smoke:1, drink_tea:1, point:1, shrug:1};
   var POSE_KIND = null;                          /* the character being posed (some act a little differently) */
+  /* Talking hands: speech comes in gesture phrases (an open palm offered, both hands out, a hand to the chest,
+     small beats, a rest), each held for a moment and flowing into the next, never a constant flap.
+     g = [shx, shz(out), elx, elz] per arm (right, left); the left arm is mirrored. */
+  var GEST = {
+    rest:  {R:[-0.2,0.1,-0.6,0], L:[-0.2,0.1,-0.6,0]},
+    openR: {R:[-0.55,0.36,-1.35,-0.5], L:[-0.22,0.12,-0.7,0]},
+    openL: {R:[-0.22,0.12,-0.7,0], L:[-0.55,0.36,-1.35,-0.5]},
+    both:  {R:[-0.55,0.4,-1.25,-0.55], L:[-0.53,0.38,-1.28,-0.52]},
+    chest: {R:[-0.42,-0.05,-1.9,0.9], L:[-0.22,0.12,-0.75,0]},
+    beatR: {R:[-0.58,0.3,-1.5,-0.3], L:[-0.25,0.14,-0.85,0]},
+    palmsUp: {R:[-0.45,0.36,-1.4,-0.7], L:[-0.45,0.36,-1.4,-0.7]}
+  };
+  var GEST_SEQ = ['openR','beatR','both','chest','openL','beatR','palmsUp','openR','rest','both','beatR','openL'];
+  function hash1(n){ var x = Math.sin(n*127.1 + 311.7)*43758.5453; return x - Math.floor(x); }
+  function smooth(a, b, x){ x = Math.min(1, Math.max(0, (x - a)/(b - a))); return x*x*(3 - 2*x); }
+  var GEST_FORCE = null;                         /* (tests: hold one gesture) */
+  function gestureAt(t, i){                      /* the gesture of phrase i */
+    if(GEST_FORCE) return GEST[GEST_FORCE];
+    var g = GEST[GEST_SEQ[Math.floor(hash1(i)*GEST_SEQ.length)]];
+    return g;
+  }
+  function talkHands(tg, t, mouth, seated, amp){
+    var PH = 1.25;                                 /* phrases of ~1.0-1.6 s */
+    var i = Math.floor(t/PH), u = t/PH - i;
+    var a = gestureAt(t, i), b = gestureAt(t, i + 1), w = smooth(0.62, 1.0, u);
+    var beat = Math.min(1, (mouth || 0)*1.6);
+    var side = ['R','L'];
+    for(var q = 0; q < 2; q++){
+      var S = side[q], A = a[S], B = b[S], v = [];
+      for(var j = 0; j < 4; j++) v.push(A[j] + (B[j] - A[j])*w);
+      var active = v[2] < -1.1 ? 1 : 0;            /* a raised forearm moves with the stresses of the speech */
+      v[2] -= active*(0.2*beat + 0.06*Math.sin(t*3.1 + q*1.7));
+      v[0] -= active*0.04*beat;
+      if(seated && v[2] > -1.0){ v[0] = -0.55; v[2] = -0.5; v[1] = 0.12; }   /* resting hand: on the thigh */
+      v[0] *= amp; v[2] = -0.3 + (v[2] + 0.3)*amp;
+      if(S === 'R'){ tg.shRx = v[0]; tg.shRz = -v[1]; tg.elRx = v[2]; tg.elRz = v[3]; }
+      else { tg.shLx = v[0]; tg.shLz = v[1]; tg.elLx = v[2]; tg.elLz = -v[3]; }
+    }
+    var lift = (a.R[2] + a.L[2] + b.R[2] + b.L[2]) < -3.4 ? 1 : 0;
+    tg.spineX = 0.03*lift + 0.015*Math.sin(t*1.9);    /* leans in a touch while gesturing */
+    tg.spineY = 0.05*Math.sin(t*0.8) + 0.04*(gestureAt(t, i) === GEST.openR ? 1 : gestureAt(t, i) === GEST.openL ? -1 : 0)*(1 - w);
+  }
+
   function pose(t, action, mood, mouth, seated){
     var sitUp = action === 'wake_jolt' || action === 'bed_call', bedCall = action === 'bed_call';
     if(action === 'lie_sleep' || action === 'wake_jolt' || action === 'sleep_stand' || bedCall) action = 'sleep';
@@ -901,15 +944,14 @@
       tg.shLx = 0; tg.shRx = 0; tg.shLz = 0.25; tg.shRz = -0.25;
       tg.headX = 0; tg.headY = 0; tg.browTilt = 0; tg.browY = 0; tg.curve = 0.12;
       tg.eyeOpen = 0.05; tg.mouthOpen = 0.1 + 0.08*(s(t*1.4) + 1);
+    } else if(action.indexOf('gest_') === 0){
+      GEST_FORCE = action.slice(5); talkHands(tg, t, 0, seated, 1); GEST_FORCE = null;
     } else if(action === 'talk'){
-      /* talking with the hands: beats on alternate hands, nods, a little sway */
-      /* both forearms up, hands opening out to the sides on the beats, alternating, a nod on each */
-      var amp = POSE_KIND === 'woman' || POSE_KIND === 'riya' || POSE_KIND === 'aunty' ? 0.8 : 1;
-      var bL = Math.max(0, s(t*2.1)), bR = Math.max(0, s(t*1.6 + 1.7));
-      tg.shLx = -0.4 - 0.25*bL*amp; tg.shLz = 0.28 + 0.22*bL*amp; tg.elLx = -1.05 - 0.3*bL*amp + 0.06*s(t*5.3); tg.elLz = -0.25;
-      tg.shRx = -0.45 - 0.3*bR*amp; tg.shRz = -0.32 - 0.25*bR*amp; tg.elRx = -1.15 - 0.35*bR*amp + 0.08*s(t*6.1); tg.elRz = 0.3;
-      tg.headX = m.headX + 0.05*s(t*4.1) + 0.02*s(t*1.3); tg.headY = s(t*1.1)*0.11; tg.headZ = (m.headZ || 0) + 0.04*s(t*1.6);
-      tg.spineY = 0.06*s(t*1.1); tg.spineX = 0.02*s(t*2.3);
+      /* talking with the hands: gesture phrases that flow into each other, beats on the stresses, nods */
+      var amp = POSE_KIND === 'woman' || POSE_KIND === 'riya' || POSE_KIND === 'aunty' ? 0.85 : 1;
+      talkHands(tg, t, mouth, seated, amp);
+      tg.headX = m.headX + 0.035*Math.min(1, (mouth || 0)*1.6) + 0.02*s(t*1.3); tg.headY = s(t*0.7)*0.09 + 0.03*s(t*1.9);
+      tg.headZ = (m.headZ || 0) + 0.035*s(t*1.1);
       if(POSE_KIND === 'oldman'){                /* an elder explaining: one hand up and wagging, the other resting, slow nods */
         var bo = Math.max(0, s(t*1.9));
         tg.shRx = -0.55 - 0.25*bo; tg.shRz = -0.5 - 0.25*bo; tg.elRx = -1.2 - 0.3*bo + 0.12*s(t*6.5); tg.elRz = 0.35;
@@ -983,8 +1025,9 @@
     } else if(action === 'facepalm'){
       tg.shRx = -1.3; tg.shRz = 0.35; tg.elRx = -2.3; tg.headX = 0.18; tg.headY = 0;
     } else if(action === 'explain'){
-      var e = 0.2*s(t*4.5);
-      tg.shLx = tg.shRx = -0.7; tg.shLz = 0.35; tg.shRz = -0.35; tg.elLx = -0.9 + e; tg.elRx = -0.9 - e;
+      /* explaining: more of both hands out and palms up, a slower rhythm */
+      talkHands(tg, t*0.85 + 3.7, mouth, seated, 1.05);
+      tg.headX = m.headX + 0.04*Math.min(1, (mouth || 0)*1.6); tg.headY = s(t*0.6)*0.1; tg.headZ = (m.headZ || 0) + 0.04*s(t*0.9);
     } else if(action === 'clap'){
       var c = 0.15*Math.abs(s(t*9));
       tg.shLx = tg.shRx = -1.15; tg.shLz = -0.3 + c; tg.shRz = 0.3 - c; tg.elLx = tg.elRx = -0.5;
