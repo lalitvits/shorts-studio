@@ -1111,7 +1111,13 @@
         tg.shLx = s(pw)*0.4; tg.elLx = -0.35; tg.bodyY = Math.abs(s(pw))*0.016; }
     } else if(action === 'phone_call'){
       tg.shRx = -0.55; tg.shRz = 0.2; tg.elRx = -2.55; tg.headZ = -0.08;
-    } else if(action === 'use_phone' || action === 'read_book'){
+    } else if(action === 'use_phone'){
+      /* the phone held up in front of the chest in both hands, head bowed to the screen, the thumb scrolling now and then */
+      var sc = Math.pow(0.5 + 0.5*s(t*2.3), 6);
+      tg.shRx = -0.85; tg.shRz = 0.22; tg.elRx = -1.82 - 0.06*sc; tg.elRz = 0.62;
+      tg.shLx = -0.82; tg.shLz = -0.2; tg.elLx = -1.76; tg.elLz = -0.62;
+      tg.headX = 0.34 + 0.02*s(t*0.6); tg.headY = 0.04*s(t*0.5); tg.spineX = 0.05;
+    } else if(action === 'read_book'){
       tg.shLx = tg.shRx = -0.45; tg.elLx = tg.elRx = -1.35; tg.headX = 0.25; tg.headY = 0;
     } else if(action === 'drink_tea' || action === 'eat'){
       tg.shRx = -0.45; tg.elRx = -1.4 - 0.9*Math.pow(0.5 + 0.5*s(t*1.3), 6);
@@ -1228,7 +1234,24 @@
     var want = PROP_FOR[action];
     if(!want && rig.held && HELD3D[rig.held] && !CALLS[action]) want = HELD3D[rig.held];   /* something carried from a line on */
     for(var k in rig.props) rig.props[k].visible = (k === want);
-    rig.props.phone.rotation.x = (action === 'use_phone' || action === 'sit_phone') ? Math.PI/2 : 0;   // look at the screen
+    var php = rig.props.phone;
+    php.position.set(0, (rig.handY || -0.275) - 0.03, 0.06); php.rotation.set(action === 'sit_phone' ? Math.PI/2 : 0, 0, 0);
+    if(action === 'use_phone'){
+      /* cradled in both palms in front of the chest, the screen turned up to his eyes (and a little to us) */
+      rig.root.updateMatrixWorld(true);
+      var hy = (rig.handY || -0.275) + 0.01, V = THREE.Vector3;
+      var hR = rig.J.armR.el.localToWorld(new V(0, hy, 0.03)), hL = rig.J.armL.el.localToWorld(new V(0, hy, 0.03));
+      var rq = rig.root.getWorldQuaternion(new THREE.Quaternion());
+      var fwd = new V(0, 0, 1).applyQuaternion(rq), up = new V(0, 1, 0);
+      var mid = hR.clone().add(hL).multiplyScalar(0.5).addScaledVector(fwd, 0.025).addScaledVector(up, 0.045);
+      var toHead = rig.J.head.getWorldPosition(new V()).sub(mid).normalize();
+      var n = toHead.multiplyScalar(0.6).addScaledVector(fwd, 0.75).normalize();
+      var yAx = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(), xAx = new V().crossVectors(yAx, n);
+      var wq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, n));
+      var pq = rig.J.armR.el.getWorldQuaternion(new THREE.Quaternion());
+      php.quaternion.copy(pq.invert().multiply(wq));
+      php.position.copy(rig.J.armR.el.worldToLocal(mid));
+    }
     if(rig.fx.blackEye) rig.fx.blackEye.visible = action === 'handcuffed';
     if(rig.cctv){ rig.cctv.rotation.y = 0.55*Math.sin(t*0.9); rig.cctvLed.visible = Math.floor(t*2) % 2 === 0; }
     if(rig.props.cig && rig.props.cig.visible){             /* smoke curling up from the tip */
