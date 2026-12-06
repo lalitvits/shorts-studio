@@ -118,7 +118,7 @@ def status() -> str | None:
 
 def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None, blink: float, rot_y: float,
            ppu: float, below_px: float | None, furn: dict | None = None, furn_only: bool = False,
-           bike: dict | None = None, vowel: float = 0.0):
+           bike: dict | None = None, vowel: float = 0.0, held: str | None = None):
     """(RGBA picture, (feet x, feet y) in it) or None when 3D rendering is not available."""
     w = _worker()
     if w.error:
@@ -128,7 +128,7 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
         w.call([model, b64, GLB_HEIGHT.get(model, 1.68)], "a => R3.loadGLB(a[0], a[1], a[2])", 120)
         w.loaded.add(model)
     r = w.call(dict(kind=model, action=action, mood=MOODS.get(emotion, "neutral"), t=t, mouth=mouth, blink=blink,
-                    rotY=rot_y, ppu=ppu, below=below_px, furn=furn, furnOnly=furn_only, bike=bike, vowel=vowel))
+                    rotY=rot_y, ppu=ppu, below=below_px, furn=furn, furnOnly=furn_only, bike=bike, vowel=vowel, held=held))
     im = Image.open(io.BytesIO(base64.b64decode(r["png"].split(",", 1)[1]))).convert("RGBA")
     if VIBRANCE != 1.0:                     # a little extra colour so they pop against the cartoon backgrounds
         a = im.getchannel("A")

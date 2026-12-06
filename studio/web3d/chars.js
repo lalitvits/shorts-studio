@@ -667,10 +667,30 @@
         new THREE.MeshStandardMaterial({color:col(0xb4b9c2), roughness:1, transparent:true, opacity:0.85, depthWrite:false}));
       puff.userData.i = si; P.cig.add(puff); P.cig.userData.smoke.push(puff);
     }
+    P.gbag = new THREE.Group();                       /* a black garbage bag hanging from the fist, its neck twisted */
+    var gbM = mat(0x16171b, 0.25);
+    var gb = mesh(new THREE.SphereGeometry(0.15, 22, 16), gbM); gb.scale.set(1, 1.25, 0.85); gb.position.y = -0.24; P.gbag.add(gb);
+    [[0.07,-0.2,0.05,0.07],[-0.08,-0.3,0.04,0.08],[0.02,-0.36,-0.06,0.09]].forEach(function(q){
+      var lump = mesh(new THREE.SphereGeometry(q[3], 14, 10), gbM); lump.position.set(q[0], q[1], q[2]); P.gbag.add(lump); });
+    var gneck = mesh(new THREE.CylinderGeometry(0.012, 0.045, 0.09, 12), gbM); gneck.position.y = -0.06; P.gbag.add(gneck);
+    var gtie = mesh(new THREE.TorusGeometry(0.018, 0.006, 6, 12), mat(0xd0b030, 0.5)); gtie.rotation.x = Math.PI/2; gtie.position.y = -0.03; P.gbag.add(gtie);
+    P.torch = new THREE.Group();                      /* a torch pointing ahead, switched on: lens glow and a soft beam */
+    var tb = mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.17, 14), mat(0x2b2f36, 0.4)); tb.rotation.x = Math.PI/2; P.torch.add(tb);
+    var th_ = mesh(new THREE.CylinderGeometry(0.034, 0.024, 0.045, 16), mat(0x3a3f48, 0.3)); th_.rotation.x = Math.PI/2; th_.position.z = 0.1; P.torch.add(th_);
+    var tl = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), new THREE.MeshBasicMaterial({color:col(0xfff6c8)})); tl.position.z = 0.124; P.torch.add(tl);
+    var beam = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.4, 24, 1, true),
+      new THREE.MeshBasicMaterial({color:col(0xfff3b0), transparent:true, opacity:0.16, depthWrite:false, side:THREE.DoubleSide}));
+    beam.rotation.x = -Math.PI/2; beam.position.z = 0.82; P.torch.add(beam);
+    P.tiffin = new THREE.Group();                     /* a stacked steel tiffin carried by its handle */
+    var stM = mat(0xc9ced6, 0.22); stM.metalness = 0.85;
+    for(var ti = 0; ti < 3; ti++){ var tier = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 24), stM); tier.position.y = -0.17 - ti*0.075; P.tiffin.add(tier); }
+    var tlid = mesh(new THREE.SphereGeometry(0.075, 20, 10, 0, Math.PI*2, 0, Math.PI/2), stM); tlid.scale.y = 0.35; tlid.position.y = -0.135; P.tiffin.add(tlid);
+    var thd = mesh(new THREE.TorusGeometry(0.06, 0.008, 8, 20, Math.PI), stM); thd.position.y = -0.12; P.tiffin.add(thd);
     for(var pk in P){
       P[pk].position.set(0, handY - 0.03, 0.06); P[pk].visible = false; J.armR.el.add(P[pk]);
     }
     P.book.position.set(-0.06, handY - 0.02, 0.09); P.book.rotation.x = -Math.PI/2;
+    P.torch.rotation.x = Math.PI/2; P.torch.position.set(0, handY - 0.02, 0.02);   /* along the forearm, out of the fist */
     rig.props = P;
     /* during a phone call the phone sits against the cheek (parented to the head, placed from the hand each frame),
        a bit bigger and in a bright case so it reads clearly at small sizes */
@@ -1179,7 +1199,7 @@
     }
     if(J.armR.hand){                                  /* jointed fingers for everyone */
       var act = rig.action || 'idle', hp = 'relax';
-      if(PROP_FOR[act]) hp = 'grip';
+      if(PROP_FOR[act] || (rig.held && HELD3D[rig.held] && !PROP_FOR[act])) hp = 'grip';
       else if(act === 'wave' || act === 'cheer' || act === 'shrug' || act === 'talk' || act === 'explain') hp = 'open';
       else if(act === 'point') hp = 'point';
       else if(act === 'thumbs_up') hp = 'thumb';
@@ -1197,8 +1217,10 @@
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
+  var HELD3D = {garbage_bag:'gbag', bag:'gbag', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
+    if(!want && rig.held && HELD3D[rig.held] && !CALLS[action]) want = HELD3D[rig.held];   /* something carried from a line on */
     for(var k in rig.props) rig.props[k].visible = (k === want);
     rig.props.phone.rotation.x = (action === 'use_phone' || action === 'sit_phone') ? Math.PI/2 : 0;   // look at the screen
     if(rig.fx.blackEye) rig.fx.blackEye.visible = action === 'handcuffed';
@@ -1540,6 +1562,9 @@
     POSE_KIND = o.kind.split('@')[0];
     var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && (o.furn.type === 'sofa' || o.furn.type === 'seat')));
     POSE_KIND = null;
+    if(o.held === 'torch' && /^(idle|talk|walk|tiptoe|look_around|explain|shiver)$/.test(o.action)){
+      cur.shRx = -1.25 + 0.04*Math.sin(o.t*1.3); cur.shRz = -0.1; cur.elRx = -0.25; cur.elRz = 0;   /* the torch held out ahead */
+    }
     if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
     if(o.bike && o.bike.look) cur.headY += o.bike.look*(o.mouth ? 1 : 0.75);   /* side-on: the face turned toward us */
     var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
@@ -1552,7 +1577,7 @@
       glb.pivot.position.x = sx; glb.pivot.position.z = sz;
     } else {
       var rig = CH[o.kind];
-      rig.mood = o.mood; rig.t = o.t; rig.action = o.action; rig.vowel = o.vowel || 0;
+      rig.mood = o.mood; rig.t = o.t; rig.action = o.action; rig.vowel = o.vowel || 0; rig.held = o.held || null;
       apply(rig, cur, 1 - 0.88*(o.blink || 0), o.rotY || 0);
       rig.root.position.x = sx; rig.root.position.z = sz;
       effects(rig, o.action, MOODS[o.mood] || MOODS.neutral, o.t);

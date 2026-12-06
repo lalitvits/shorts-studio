@@ -3902,10 +3902,12 @@ class FlatComposer:
                         moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None,
                         pmouth=pmouth, pmood=pmood,
                         look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
-        ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, vq, round(blink, 1), tq, str(bike),
+        held = self._held(self._sc, a["cid"], self._t) if getattr(self, "_sc", None) is not None else None
+        ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, vq, round(blink, 1), tq, str(bike), held,
               round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():
-            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below, furn, bike=bike, vowel=vq)
+            r = three_d.sprite(sp["model"], action, emotion, tq, mouth, blink, rot, ppu, below, furn, bike=bike, vowel=vq,
+                               held=held)
             return _trim(r[0], *r[1]) if r else r
         return self.sprites.get(ck, make)
 
@@ -3921,7 +3923,7 @@ class FlatComposer:
         bid = sc.bg
         flat_bg = bid in FLAT_BACKGROUNDS
         base, x0, y0, z = self._bg_image(bid, lay["bg"])
-        self._bid = bid
+        self._bid, self._sc, self._t = bid, sc, t
         if bid == road_side.BID:                 # riding along: the road slides past
             moving = any(self.specs.get(c, {}).get("vehicle") for c in sc.cast) or \
                 any(getattr(l, "action", "") in ("ride", "ride_cycle") for l in sc.lines)
