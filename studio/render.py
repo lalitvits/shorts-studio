@@ -142,7 +142,7 @@ def normalize(tl: dict) -> dict:
                 hold = stick.move_hold(ln.get("action"))          # an action with no words: a silent moment
             actor = ln.get("actor") if ln.get("actor") in ids and ln.get("actor") not in narrators else ""
             lines.append(dict(speaker=ln.get("speaker") if ln.get("speaker") in ids else ids[0], text=text, sound=sound,
-                              hold=hold, actor=actor,
+                              hold=hold, actor=actor, pillion=bool(ln.get("pillion")),
                               actor_action=ln.get("actor_action") if ln.get("actor_action") in ACTIONS else "idle",
                               actor_emotion=ln.get("actor_emotion") if ln.get("actor_emotion") in EMOTIONS else "neutral",
                               kadhai=ln.get("kadhai") if ln.get("kadhai") in kitchen.KADHAI_STATES else "",
@@ -220,6 +220,7 @@ class LineT:
     actor: str = ""         # a narrator line: the character the camera shows acting meanwhile
     actor_action: str = "idle"
     actor_emotion: str = "neutral"
+    pillion: bool = False   # the words are said by the one riding pillion behind the speaker
     kadhai: str = ""        # the kadhai on the stove changes: fry, fire, cover, gas_off
     broll: str = ""         # cut away to an explainer animation / your picture while this line plays
     overlay: str = ""       # big bold text over the picture, from this line to the end of the scene
@@ -260,6 +261,7 @@ def _line_extras(lt, ln: dict):
     lt.lights, lt.popup, lt.sticker = ln.get("lights", ""), ln.get("popup", ""), ln.get("sticker", "")
     lt.actor, lt.actor_action = ln.get("actor", ""), ln.get("actor_action", "idle")
     lt.actor_emotion = ln.get("actor_emotion", "neutral")
+    lt.pillion = bool(ln.get("pillion"))
     lt.kadhai, lt.broll, lt.overlay = ln.get("kadhai", ""), ln.get("broll", ""), ln.get("overlay", "")
     lt.prop = ln.get("prop", "")
     lt.effect = ln.get("effect", "")

@@ -1569,7 +1569,7 @@
         var pkey = o.bike.pillion + '#p';
         if(!CH[pkey]) CH[pkey] = build(o.bike.pillion);
         var P = CH[pkey]; P.root.visible = true;
-        var pc = pose(o.t + 1.3, 'idle', o.bike.pmood || 'happy', null);
+        var pc = pose(o.t + 1.3, 'idle', o.bike.pmood || 'happy', o.bike.pmouth ? o.bike.pmouth : null);
         ridePose(pc, 'idle', o.t, !!o.bike.moving, true);
         P.mood = o.bike.pmood || 'happy'; P.t = o.t; P.action = 'idle';
         apply(P, pc, 1 - 0.88*(o.blink || 0), ry);

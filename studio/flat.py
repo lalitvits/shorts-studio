@@ -3864,7 +3864,7 @@ class FlatComposer:
             spr, (ax, ay) = r
             im.paste(spr, (round(home["x"] * k - ax), round(home["g"] * k - ay)), spr)
 
-    def _sprite_3d(self, a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn=None, vq=0.0):
+    def _sprite_3d(self, a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn=None, vq=0.0, pil=False):
         """A 3D character's picture for this frame, or None (then a flat stand-in is drawn)."""
         from . import three_d
         msg = three_d.status()
@@ -3874,16 +3874,24 @@ class FlatComposer:
             return None
         back = a["view"] == "back"
         rot = math.pi + 0.25 if back else (1.3 * a["travel"] if a.get("travel") else 0.42 * a["face"])
+        if not back and not a.get("travel") and sp.get("pillion") and sp.get("vehicle"):
+            rot = 0.8 * a["face"]                  # two on the bike: turned more side-on, so the one behind shows
         if back:
             action, tq, mq, blink = ("idle" if action in ("idle", "talk") else action), 0.0, 0.0, 0.0
         mouth = mq if speaking and not still else 0.0
+        pmouth, pmood = 0.0, "happy"
+        if pil and sp.get("pillion"):           # the pillion rider is the one talking: their lips move instead
+            pmouth, pmood, mouth, vq, emotion = mouth, three_d.MOODS.get(emotion, "happy"), 0.0, 0.0, "happy"
+            if action == "talk":
+                action = "ride"
         ppu = a["scale"] * k * three_d.UNIT * sp.get("height", 1.0)
         below = (FH - a["g"]) * k if a["g"] > FH * 0.9 else None
         bike = None                         # on a motorbike: the 3D bike under them (and whoever rides pillion)
         if sp.get("vehicle") in ("bike", "scooter"):
             pl = sp.get("pillion")
             bike = dict(color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
-                        moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None)
+                        moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None,
+                        pmouth=pmouth, pmood=pmood)
         ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, vq, round(blink, 1), tq, str(bike),
               round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():
@@ -4032,7 +4040,8 @@ class FlatComposer:
                         furn["bare"] = True               # straight on the log: no block under the hips
                 if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
                     action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along
-                spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn, vq)
+                spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn, vq,
+                                       pil=bool(speaking and line is not None and getattr(line, "pillion", False)))
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)
