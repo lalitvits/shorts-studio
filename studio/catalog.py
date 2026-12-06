@@ -370,6 +370,7 @@ FLAT_BACKGROUNDS = {
     "flat_fridge": "Flat cartoon: inside a fridge (shelves, bottles, eggs, a bowl of chana in front)",
     "flat_home_party": "Flat cartoon: home living room with a coffee table and a Bluetooth speaker playing in front",
     "flat_rooftop_chill": "Flat cartoon: rooftop at night with snacks, a bottle and a jug on the floor in front",
+    "flat_road_side": "Flat cartoon: side-on road that scrolls past (picket fence, trees, footpath) - riding along on a bike",
     "flat_road": "Flat cartoon: straight road to the horizon (drifting clouds, swaying trees, traffic, lamps, kerbs)",
     "flat_court": "Flat cartoon: courtroom (judge at the bench, scales of justice); a witness box rail in front of the people",
     "flat_court_dock": "Flat cartoon: courtroom (judge at the bench, scales of justice), no rail in front",

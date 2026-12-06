@@ -24,7 +24,7 @@ from .catalog import BUILD_VALUES, FLAT_BACKGROUNDS, HEIGHT_VALUES, LOOKS, OUTFI
 from .places import PLACES, animate as animate_place, draw_static as draw_place
 from .realms import REALMS, animate as animate_realm, draw_static as draw_realm
 from .rig import KEEP_EMOTION, PERSISTENT, SIT_ACTIONS, blink_amount
-from . import bag, cinema, kitchen, stick
+from . import bag, cinema, kitchen, road_side, stick
 from .three_d import INDOOR as INDOOR_3D, ROOMS as ROOMS_3D
 
 OUT = (36, 31, 32)          # outline colour
@@ -3055,6 +3055,11 @@ def _panorama(bid: str, k: float, _stamp: float):
     park = bid == "flat_park"
     W, H = round(PW * ps), round(FH * ps)
     im = Image.new("RGB", (W, H))
+    if bid == road_side.BID:               # the side-on road: its repeating scenery (it scrolls in frame())
+        far, near = road_side.layers(ps, GROUND["flat"], FH)
+        for x in range(0, W, far.width):
+            im.paste(far, (x, 0)); im.paste(near, (x, 0), near)
+        return im, ps, PW, GROUND["flat"]
     if bid in REALMS:                      # Swarg / Nark: drawn in realms.py
         draw_realm(bid, im, ps, PW)
         return im, ps, PW, GROUND["flat"]
@@ -3874,7 +3879,11 @@ class FlatComposer:
             return None
         back = a["view"] == "back"
         rot = math.pi + 0.25 if back else (1.3 * a["travel"] if a.get("travel") else 0.42 * a["face"])
-        if not back and not a.get("travel") and sp.get("pillion") and sp.get("vehicle"):
+        if not back and sp.get("vehicle") and getattr(self, "_bid", "") == road_side.BID:
+            rot = 1.45                             # riding along the side-on road: seen from the side
+            if action in ("idle", "talk", "explain", "ride_cycle"):
+                action = "ride"                    # hands stay on the bars, wheels turning
+        elif not back and not a.get("travel") and sp.get("pillion") and sp.get("vehicle"):
             rot = 0.8 * a["face"]                  # two on the bike: turned more side-on, so the one behind shows
         if back:
             action, tq, mq, blink = ("idle" if action in ("idle", "talk") else action), 0.0, 0.0, 0.0
@@ -3911,6 +3920,10 @@ class FlatComposer:
         bid = sc.bg
         flat_bg = bid in FLAT_BACKGROUNDS
         base, x0, y0, z = self._bg_image(bid, lay["bg"])
+        self._bid = bid
+        if bid == road_side.BID:                 # riding along: the road slides past
+            moving = any(getattr(l, "action", "") == "ride" for l in sc.lines)
+            base = road_side.view(self.k * 1.3, GROUND["flat"], FW, FH, t, z, self.w, self.h, moving)
         im = base.copy()
         k = self.k
         blur = lay["bg"][2]
