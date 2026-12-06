@@ -3900,7 +3900,8 @@ class FlatComposer:
             pl = sp.get("pillion")
             bike = dict(color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
                         moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None,
-                        pmouth=pmouth, pmood=pmood)
+                        pmouth=pmouth, pmood=pmood,
+                        look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
         ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, vq, round(blink, 1), tq, str(bike),
               round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():

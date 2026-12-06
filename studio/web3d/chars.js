@@ -1541,6 +1541,7 @@
     var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && (o.furn.type === 'sofa' || o.furn.type === 'seat')));
     POSE_KIND = null;
     if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
+    if(o.bike && o.bike.look) cur.headY += o.bike.look*(o.mouth ? 1 : 0.75);   /* side-on: the face turned toward us */
     var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
     if(inBed) cur.bodyY += FURN_BED_LIFT - 0.3*(cur.sitUp || 0);
     var shift = 0;                                     /* sitting up: the hips slide toward the pillow */
@@ -1571,6 +1572,7 @@
         var P = CH[pkey]; P.root.visible = true;
         var pc = pose(o.t + 1.3, 'idle', o.bike.pmood || 'happy', o.bike.pmouth ? o.bike.pmouth : null);
         ridePose(pc, 'idle', o.t, !!o.bike.moving, true);
+        if(o.bike.look) pc.headY += o.bike.look*(o.bike.pmouth ? 1 : 0.75);
         P.mood = o.bike.pmood || 'happy'; P.t = o.t; P.action = 'idle';
         apply(P, pc, 1 - 0.88*(o.blink || 0), ry);
         effects(P, 'idle', MOODS[o.bike.pmood || 'happy'] || MOODS.neutral, o.t);
