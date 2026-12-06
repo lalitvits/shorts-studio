@@ -888,6 +888,10 @@
       if(action === 'sit_phone' || action === 'sit_read'){ tg.elLx = tg.elRx = -1.2; tg.headX = 0.25; }
       if(action === 'sit_call'){ tg.shRx = -1.95; tg.shRz = -0.36; tg.elRx = -2.04; tg.elRz = 0.44; tg.headZ = -0.12; }
       if(action === 'sit_tea' || action === 'sit_eat'){ tg.elRx = -1.4 - 0.9*Math.pow(0.5 + 0.5*s(t*1.3), 6); }
+      if(action === 'sit_hug'){                      /* an arm around the friend sitting on their right (screen left) */
+        tg.shRz = -1.35; tg.shRx = -0.35; tg.elRz = -0.25; tg.elRx = -0.9; tg.spineZ = -0.08; tg.headZ = -0.1;
+        tg.shRz += 0.04*s(t*1.1);
+      }
       if(action === 'sit_worried'){                  /* elbows on the knees, head in the hands, rocking a little */
         tg.spineX = 0.32; tg.headX = 0.3 + 0.04*s(t*2.2); tg.shLx = tg.shRx = -1.15; tg.elLx = tg.elRx = -2.0;
         tg.shLz = -0.15; tg.shRz = 0.15; tg.headY = 0.05*s(t*0.9);

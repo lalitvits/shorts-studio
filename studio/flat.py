@@ -201,6 +201,7 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
 
 
 LOG_BGS = {"flat_moon_field"}            # outdoors at night: sit on a log (no daylight grading)
+LEDGE_BGS = {"flat_rooftop"}             # a rooftop terrace: sit on the parapet ledge
 DINING_BGS = {"flat_restaurant"}         # a seated character here gets a wooden dining chair
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
@@ -557,6 +558,19 @@ def draw_dining_chair(im, x, ground, u, width=1.0):
         rr(sx * hw - 18, -730, sx * hw + 18, SEAT_TOP - 20, 8, wood)
     rr(-hw, SEAT_TOP - 20, hw, SEAT_TOP + 50, 14, wood)              # seat frame
     rr(-hw + 20, SEAT_TOP - 40, hw - 20, SEAT_TOP + 10, 18, pad)     # seat pad
+
+
+def draw_ledge(im, x, ground, u, width=1.0):
+    """A rooftop: the concrete parapet ledge to sit on (a lighter cap slab, plaster seams, a few cracks)."""
+    pen, rr = _sofa_pen(im, x, ground, u)
+    hw = SOFA_HW * width * 1.7
+    wall, wall_d, cap = (150, 142, 160), (118, 110, 130), (196, 190, 204)
+    rr(-hw, SEAT_TOP + 10, hw, 0, 6, wall)                           # the wall
+    for xx in (-hw * 0.5, 0, hw * 0.5):                                # plaster seams
+        pen.line([(xx, SEAT_TOP + 40), (xx, -10)], wall_d, 6)
+    pen.line([(-hw * 0.72, SEAT_TOP + 90), (-hw * 0.64, SEAT_TOP + 170), (-hw * 0.68, SEAT_TOP + 230)], wall_d, 5)
+    pen.line([(hw * 0.3, SEAT_TOP + 60), (hw * 0.36, SEAT_TOP + 140)], wall_d, 5)
+    rr(-hw - 30, SEAT_TOP - 30, hw + 30, SEAT_TOP + 20, 8, cap)       # the cap slab they sit on
 
 
 def draw_log(im, x, ground, u, width=1.0):
@@ -3435,6 +3449,8 @@ class FlatComposer:
                     sc_ = 1.0 if n <= 2 else max(0.72, 0.9 - 0.06 * (n - 3))
                     xs = [540] if n == 1 else [FW * 0.29, FW * 0.71] if n == 2 else \
                         [FW * (0.16 + 0.68 * i / (n - 1)) for i in range(n)]
+            if n == 2 and self._hugs(sc):                      # an arm around the other: sitting side by side
+                xs = [FW / 2 - 125, FW / 2 + 125]
             if stove:                                          # everyone to the left of the stove
                 xs = [400] if n == 1 else [FW * (0.13 + 0.47 * i / (n - 1)) for i in range(n)]
             elif self._bag_scene(sc):                          # everyone to the left of the bag
@@ -3604,6 +3620,10 @@ class FlatComposer:
         if lay.get("type") == "single" and len(lay["actors"]) == 1:   # alone on screen: big and centred
             a = dict(a, scale=0.72, x=FW * 0.66, g=a["g"] - 160)
         return a
+
+    def _hugs(self, sc) -> bool:
+        """Someone in this scene sits with an arm around the one beside them."""
+        return any(m[2] == "sit_hug" for c in sc.cast for m in self._acts(sc, c))
 
     def _sits(self, sc, cid) -> bool:
         """Sits on a sofa in this scene: has a sit_* line (own or meanwhile)."""
@@ -3942,7 +3962,8 @@ class FlatComposer:
                 continue
             if sp_["kind"] in ("human", "stick", "3d") and not a.get("back") and self._sits(sc, a["cid"]):
                 u = a["scale"] * k * sp_.get("height", 1.0)
-                seat = draw_office_chair if bid in OFFICE_BGS else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
+                seat = draw_office_chair if bid in OFFICE_BGS else draw_ledge if bid in LEDGE_BGS \
+                    else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
                     else draw_dining_chair if bid in DINING_BGS else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
                      width=max(1.0, sp_.get("build", 1.0) ** 0.8))
@@ -4005,9 +4026,9 @@ class FlatComposer:
                     elif action in self.LIE_ACTIONS:
                         furn = dict(type="bed", face=a["face"], call=action == "bed_call")
                 elif not walk and not a.get("back") and mv is None and action not in self.LIE_ACTIONS \
-                        and self._seated(sc, cid, t) and (action not in SIT_ACTIONS or bid in cinema.OUTDOOR | LOG_BGS):
+                        and self._seated(sc, cid, t) and (action not in SIT_ACTIONS or bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS):
                     furn = dict(type="seat")              # stays on the flat seat while talking, laughing, ...
-                    if bid in cinema.OUTDOOR | LOG_BGS:
+                    if bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS:
                         furn["bare"] = True               # straight on the log: no block under the hips
                 if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
                     action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along

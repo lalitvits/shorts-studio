@@ -36,7 +36,7 @@ BASE = dict(hips_dx=0.0, hips_dy=0.0, torso=0.0, head=0.0,
             look_x=0.0, look_y=0.0, ua_fs_l=1.0, ua_fs_r=1.0, sit=0, prop=None, bite=0, eyes_closed=0.0,
             mouth_force=0.0, z=0, hand_l="relaxed", hand_r="relaxed", fx=())
 
-SIT_ACTIONS = {"sit", "sit_phone", "sit_tea", "sit_read", "sit_eat", "sit_sleep", "sit_call", "sit_worried"}
+SIT_ACTIONS = {"sit", "sit_phone", "sit_tea", "sit_read", "sit_eat", "sit_sleep", "sit_call", "sit_worried", "sit_hug"}
 # Activities the character keeps doing while someone else is talking.
 PERSISTENT = SIT_ACTIONS | {"use_phone", "phone_call", "drink_tea", "read_book", "eat", "arms_crossed"}
 # Actions that make sense while sitting; anything else falls back to talking.

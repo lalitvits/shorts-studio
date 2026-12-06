@@ -29,7 +29,7 @@ ACTION_LABELS = {
     "run_out": "Run away (leaves running)",
     "handcuffed": "Handcuffed, head hanging, a black eye (3D)",     "smoke": "Smoke a cigarette (3D)", "hands_on_hips": "Hands on the hips (stern, watching)",
     "sit": "Sit on sofa", "sit_phone": "Sit and use phone", "sit_tea": "Sit and drink tea",
-    "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "sit_worried": "Sit with head in hands (tense, worried)", "folded_hands": "Folded hands (pleading, namaste)", "squat": "Squat on the ground", "sit_floor": "Sit on the floor against a wall (relaxed, legs out)",
+    "sit_read": "Sit and read", "sit_eat": "Sit and eat a snack", "sit_sleep": "Sit and sleep", "sit_call": "Sit and talk on the phone", "sit_worried": "Sit with head in hands (tense, worried)", "sit_hug": "Sit with an arm around the friend beside (on their right)", "folded_hands": "Folded hands (pleading, namaste)", "squat": "Squat on the ground", "sit_floor": "Sit on the floor against a wall (relaxed, legs out)",
     "warm_hands": "Squat and warm hands at a fire", "squat_call": "Squat and talk on the phone", "bed_call": "Lie propped up in bed talking on the phone (3D room)", "wag_finger": "Wag a finger (scolding)",
     "wipe_sweat": "Wipe sweat off the forehead (nervous)",
     "scratch_head": "Scratch the head (puzzled)", "forehead_slap": "Slap the forehead (oh no!)",
