@@ -1114,9 +1114,9 @@
     } else if(action === 'use_phone'){
       /* the phone held up in front of the chest in both hands, head bowed to the screen, the thumb scrolling now and then */
       var sc = Math.pow(0.5 + 0.5*s(t*2.3), 6);
-      tg.shRx = -0.85; tg.shRz = 0.22; tg.elRx = -1.82 - 0.06*sc; tg.elRz = 0.62;
-      tg.shLx = -0.82; tg.shLz = -0.2; tg.elLx = -1.76; tg.elLz = -0.62;
-      tg.headX = 0.34 + 0.02*s(t*0.6); tg.headY = 0.04*s(t*0.5); tg.spineX = 0.05;
+      tg.shRx = -1.3; tg.shRz = 0.22; tg.elRx = -1.4 - 0.06*sc; tg.elRz = 0.62;
+      tg.shLx = -1.27; tg.shLz = -0.2; tg.elLx = -1.35; tg.elLz = -0.62;
+      tg.headX = 0.22 + 0.02*s(t*0.6); tg.headY = 0.04*s(t*0.5); tg.spineX = 0.03;
     } else if(action === 'read_book'){
       tg.shLx = tg.shRx = -0.45; tg.elLx = tg.elRx = -1.35; tg.headX = 0.25; tg.headY = 0;
     } else if(action === 'drink_tea' || action === 'eat'){
@@ -1244,8 +1244,8 @@
       var rq = rig.root.getWorldQuaternion(new THREE.Quaternion());
       var fwd = new V(0, 0, 1).applyQuaternion(rq), up = new V(0, 1, 0);
       var mid = hR.clone().add(hL).multiplyScalar(0.5).addScaledVector(fwd, 0.025).addScaledVector(up, 0.045);
-      var toHead = rig.J.head.getWorldPosition(new V()).sub(mid).normalize();
-      var n = toHead.multiplyScalar(0.6).addScaledVector(fwd, 0.75).normalize();
+      var eyes = rig.J.head.getWorldPosition(new V()).addScaledVector(fwd, 0.1);   /* his eyes, a little in front of the head's pivot */
+      var n = eyes.sub(mid).normalize();                                             /* the screen faces straight at them */
       var yAx = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(), xAx = new V().crossVectors(yAx, n);
       var wq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, n));
       var pq = rig.J.armR.el.getWorldQuaternion(new THREE.Quaternion());
