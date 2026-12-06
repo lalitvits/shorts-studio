@@ -3923,7 +3923,8 @@ class FlatComposer:
         base, x0, y0, z = self._bg_image(bid, lay["bg"])
         self._bid = bid
         if bid == road_side.BID:                 # riding along: the road slides past
-            moving = any(getattr(l, "action", "") == "ride" for l in sc.lines)
+            moving = any(self.specs.get(c, {}).get("vehicle") for c in sc.cast) or \
+                any(getattr(l, "action", "") in ("ride", "ride_cycle") for l in sc.lines)
             base = road_side.view(self.k * 1.3, GROUND["flat"], FW, FH, t, z, self.w, self.h, moving)
         im = base.copy()
         k = self.k

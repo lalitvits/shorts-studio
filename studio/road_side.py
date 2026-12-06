@@ -6,16 +6,39 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 BID = "flat_road_side"
 TW = 1600                    # one repeat of the scenery (world units)
-FAR_SPEED, NEAR_SPEED = 160, 900   # units a second the scenery slides by while riding
+FAR_SPEED, NEAR_SPEED = 320, 1000  # units a second the scenery slides by while riding
+FPS = 15                     # (the blur matches how far it moves in one frame)
 OUT = (40, 34, 40, 255)
 
 
+def _hblur(im: Image.Image, n: int) -> Image.Image:
+    """Horizontal motion blur over n pixels, wrapping round (the tile repeats)."""
+    if n < 2:
+        return im
+    a = np.asarray(im.convert("RGBA"), dtype=np.float32)
+    a[..., :3] *= a[..., 3:4] / 255.0                   # premultiplied, so the clear sky does not darken edges
+    c = np.cumsum(np.concatenate([a[:, -n:], a], axis=1), axis=1)
+    out = (c[:, n:] - c[:, :-n]) / n
+    rgb = np.where(out[..., 3:4] > 0, out[..., :3] * 255.0 / np.maximum(out[..., 3:4], 1e-3), 0)
+    res = np.concatenate([np.clip(rgb, 0, 255), out[..., 3:4]], axis=2).astype(np.uint8)
+    return Image.fromarray(res, "RGBA").convert(im.mode)
+
+
 @lru_cache(maxsize=4)
-def layers(ps: float, G: int, FH: int):
+def layers(ps: float, G: int, FH: int, blurred: bool = False):
+    if blurred:                                         # riding: smeared by the speed, as a camera sees it
+        far, near = layers(ps, G, FH)
+        return (_hblur(far, round(FAR_SPEED / FPS * ps * 0.8)),
+                _hblur(near, round(NEAR_SPEED / FPS * ps * 0.8)))
+    return _layers(ps, G, FH)
+
+
+def _layers(ps: float, G: int, FH: int):
     """(far RGB, near RGBA) tiles, TW units wide, FH tall, at ps px per unit."""
     W, H = round(TW * ps), round(FH * ps)
 
@@ -77,7 +100,7 @@ def layers(ps: float, G: int, FH: int):
 
 def view(ps: float, G: int, FW: int, FH: int, t: float, z: float, out_w: int, out_h: int, moving: bool = True):
     """The picture for time t at zoom z (centred like the other backgrounds), out_w x out_h pixels."""
-    far, near = layers(ps, G, FH)
+    far, near = layers(ps, G, FH, moving)
     vw, vh = FW / z, FH / z
     y0 = G - G / z
     pic = Image.new("RGB", (round(vw * ps), round(vh * ps)))
