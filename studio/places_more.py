@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face")
 
 
 def _mix(c, k):
@@ -1418,6 +1418,35 @@ def _tubewell_night(im, d, P, L, PW, ps, rnd):
         d.ellipse(P(x - r, y - r * 0.6, x + r, y + r * 0.6), fill=rnd.choice(((22, 48, 30), (30, 62, 36), (18, 38, 26))))
 
 
+def _sea_face(im, d, P, L, PW, ps, rnd):
+    """The sea front at dusk: a violet-to-rose sky, the calm sea to the horizon with a far city skyline and its
+    first lights, soft light on the water, and the promenade in front (they sit on the sea wall's ledge)."""
+    _sky(d, im.width, ps, [(0, (70, 64, 140)), (600, (120, 104, 186)), (1000, (196, 150, 196))])
+    g = ImageDraw.Draw(im, "RGBA")
+    for _ in range(6):                                                                       # long soft clouds
+        x, y = rnd.uniform(0, PW), rnd.uniform(200, 760)
+        g.ellipse(P(x - 360, y - 26, x + 360, y + 26), fill=(214, 180, 220, 70))
+    x = 0                                                                                    # far city on the left
+    while x < 1250:
+        w, h = rnd.uniform(40, 110), rnd.uniform(20, 120)
+        d.rectangle(P(x, 1000 - h, x + w, 1000), fill=(84, 78, 128))
+        for _ in range(int(w * h / 900)):
+            lx, ly = rnd.uniform(x + 4, x + w - 6), rnd.uniform(1000 - h + 4, 996)
+            d.rectangle(P(lx, ly, lx + 5, ly + 5), fill=(255, 226, 150))
+        x += w + rnd.uniform(0, 30)
+    _ground(d, im, ps, 1000, (110, 104, 170), (70, 70, 130))                                 # the sea
+    for _ in range(320):                                                                     # light on the water
+        y = rnd.uniform(1004, 1330)
+        x = rnd.uniform(0, PW)
+        ln = 20 + (y - 1000) * 0.25
+        d.line(P(x, y, x + ln, y), fill=rnd.choice(((150, 140, 206), (178, 160, 214), (96, 92, 154))), width=L(2))
+    d.line(P(0, 1000, PW, 1000), fill=(150, 130, 190), width=L(2))
+    _ground(d, im, ps, 1330, (150, 138, 150), (118, 108, 122))                               # the promenade
+    for x in range(0, PW, 160):
+        d.line(P(x, 1330, x - 120, 1920), fill=(132, 120, 134), width=L(3))
+    d.line(P(0, 1330, PW, 1330), fill=(92, 84, 100), width=L(4))
+
+
 def _court(im, d, P, L, PW, ps, rnd):
     """An Indian courtroom: tall wood-panelled walls, the scales of justice on the wall, the judge's raised bench
     with the judge in a black robe and white collar bands behind it, a flag, a ceiling fan, a polished floor.
@@ -1472,7 +1501,7 @@ DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
         "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court,
-        "flat_tubewell_night": _tubewell_night}
+        "flat_tubewell_night": _tubewell_night, "flat_sea_face": _sea_face}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):

@@ -378,6 +378,7 @@ FLAT_BACKGROUNDS = {
     "flat_court": "Flat cartoon: courtroom (judge at the bench, scales of justice); a witness box rail in front of the people",
     "flat_court_dock": "Flat cartoon: courtroom (judge at the bench, scales of justice), no rail in front",
     "flat_moon_field": "Flat cartoon: open field on a full-moon night (huge moon, bare tree, dry grass); people sit on logs",
+    "flat_sea_face": "Flat cartoon: the sea front at dusk (violet sky, far city lights); people sit on the sea wall ledge",
     "flat_tubewell_night": "Flat cartoon: crop fields on a moonlit night (electric pole, leafy branch); people sit on a concrete tubewell",
     "flat_rooftop_day": "Flat cartoon: a mohalla rooftop on a sunny day (water tanks, clothes line), a parapet wall in front of the people",
     "flat_restaurant": "Flat cartoon: a cosy restaurant at night (wood walls, window with city lights, pendant lamps, diners behind)",

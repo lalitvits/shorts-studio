@@ -201,7 +201,7 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
 
 
 LOG_BGS = {"flat_moon_field", "flat_tubewell_night"}            # outdoors at night: sit on a log (no daylight grading)
-LEDGE_BGS = {"flat_rooftop"}             # a rooftop terrace: sit on the parapet ledge
+LEDGE_BGS = {"flat_rooftop", "flat_sea_face"}             # a rooftop terrace: sit on the parapet ledge
 TUBEWELL_BGS = {"flat_tubewell_night"}   # fields at night: sit on the tubewell's concrete tank
 DINING_BGS = {"flat_restaurant"}         # a seated character here gets a wooden dining chair
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
