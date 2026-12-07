@@ -1110,7 +1110,9 @@
         tg.kneeLx = Math.max(0, Math.cos(pw))*0.85 + 0.05; tg.kneeRx = Math.max(0, -Math.cos(pw))*0.85 + 0.05;
         tg.shLx = s(pw)*0.4; tg.elLx = -0.35; tg.bodyY = Math.abs(s(pw))*0.016; }
     } else if(action === 'phone_call'){
-      tg.shRx = -0.55; tg.shRz = 0.2; tg.elRx = -2.55; tg.headZ = -0.08;
+      /* phone pressed to the ear (same arm as the seated call), the free hand loose at the side */
+      tg.shRx = -1.95; tg.shRz = -0.36; tg.elRx = -2.04; tg.elRz = 0.44; tg.headZ = -0.12;
+      tg.shLx = -0.15 + 0.05*s(t*0.8); tg.shLz = 0.12; tg.elLx = -0.35;
     } else if(action === 'use_phone'){
       /* the phone held up in front of the chest in both hands, head bowed to the screen, the thumb scrolling now and then */
       var sc = Math.pow(0.5 + 0.5*s(t*2.3), 6);
