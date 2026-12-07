@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night")
 
 
 def _mix(c, k):
@@ -1370,6 +1370,54 @@ def _moon_field(im, d, P, L, PW, ps, rnd):
         d.line(P(x, y, x + rnd.uniform(-8, 8), y - h), fill=col, width=L(2))
 
 
+def _tubewell_night(im, d, P, L, PW, ps, rnd):
+    """Fields outside the village on a full-moon night: a deep blue sky with stars, a small bright moon, a dark
+    tree line far off, green crop rows catching the moonlight, an electric pole, a leafy branch hanging in at the
+    top and a dirt patch in front (the concrete tubewell they sit on is drawn with the people)."""
+    _sky(d, im.width, ps, [(0, (8, 18, 52)), (700, (24, 48, 100)), (1080, (52, 80, 128))])
+    for _ in range(120):                                                                     # stars
+        x, y, r = rnd.uniform(0, PW), rnd.uniform(0, 850), rnd.uniform(1.5, 4)
+        d.ellipse(P(x - r, y - r, x + r, y + r), fill=(226, 232, 255))
+    g = ImageDraw.Draw(im, "RGBA")
+    mx, my = 1540, 560                                                                       # the moon
+    for r, a in ((260, 26), (190, 44), (140, 70)):
+        g.ellipse(P(mx - r, my - r, mx + r, my + r), fill=(210, 226, 255, a))
+    d.ellipse(P(mx - 95, my - 95, mx + 95, my + 95), fill=(250, 248, 230))
+    for cx_, cy_, r in ((-30, -20, 22), (28, 26, 15), (-6, 48, 11)):
+        g.ellipse(P(mx + cx_ - r, my + cy_ - r, mx + cx_ + r, my + cy_ + r), fill=(214, 212, 196, 120))
+    pts = [tuple(P(0, 1110))]                                                                # far tree line
+    for x in range(0, PW + 60, 60):
+        pts.append(tuple(P(x, 1110 - 40 - 50 * abs(math.sin(x / 170.0)) - rnd.uniform(0, 30))))
+    pts.append(tuple(P(PW, 1110)))
+    d.polygon(pts, fill=(16, 30, 34))
+    _ground(d, im, ps, 1100, (34, 70, 44), (52, 96, 52))                                     # the crop field
+    for row in range(16):                                                                    # crop rows, closer = taller
+        y = 1110 + row * row * 1.1 + row * 8
+        hgt = 10 + row * 3.5
+        col = rnd.choice(((60, 112, 60), (74, 128, 66), (48, 96, 54)))
+        for x in range(-20, PW + 20, max(6, 26 - row)):
+            xx = x + rnd.uniform(-6, 6)
+            d.line(P(xx, y, xx + rnd.uniform(-5, 5), y - hgt), fill=col, width=L(2 + row // 6))
+    px_ = 1300                                                                               # electric pole + wires
+    d.rectangle(P(px_ - 14, 560, px_ + 14, 1180), fill=(40, 40, 46))
+    d.rectangle(P(px_ - 90, 600, px_ + 90, 618), fill=(40, 40, 46))
+    d.rectangle(P(px_ - 34, 760, px_ + 34, 860), fill=(56, 58, 64))
+    for wy in (604, 612):
+        d.line(P(0, wy + 60, px_, wy), fill=(30, 30, 36), width=L(2))
+        d.line(P(px_, wy, PW, wy + 90), fill=(30, 30, 36), width=L(2))
+    _ground(d, im, ps, 1500, (96, 76, 52), (70, 54, 38))                                     # dirt in front
+    for _ in range(260):
+        x, y = rnd.uniform(0, PW), rnd.uniform(1500, 1920)
+        d.line(P(x, y, x + rnd.uniform(-6, 6), y - rnd.uniform(10, 24)), fill=rnd.choice(((80, 120, 60), (64, 100, 50))), width=L(2))
+    d.line(P(0, 1500, PW, 1500), fill=(58, 46, 32), width=L(3))
+    d.polygon([tuple(P(640, 0)), tuple(P(760, 0)), tuple(P(860, 1060)), tuple(P(790, 1070))], fill=(30, 24, 22))   # trunk at the edge
+    for _ in range(170):                                                                     # leaves hanging in at the top
+        x = rnd.uniform(500, 1500)
+        y = rnd.uniform(-40, 560 - abs(x - 760) * 0.35)
+        r = rnd.uniform(26, 60)
+        d.ellipse(P(x - r, y - r * 0.6, x + r, y + r * 0.6), fill=rnd.choice(((22, 48, 30), (30, 62, 36), (18, 38, 26))))
+
+
 def _court(im, d, P, L, PW, ps, rnd):
     """An Indian courtroom: tall wood-panelled walls, the scales of justice on the wall, the judge's raised bench
     with the judge in a black robe and white collar bands behind it, a flag, a ceiling fan, a polished floor.
@@ -1423,7 +1471,8 @@ DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
-        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court}
+        "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court,
+        "flat_tubewell_night": _tubewell_night}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):

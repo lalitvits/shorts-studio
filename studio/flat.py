@@ -200,8 +200,9 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
             "ride_out", "ride_cycle", "throw", "punch", "slap", "hold_jug", "turn_off_gas", "cover_kadhai"}
 
 
-LOG_BGS = {"flat_moon_field"}            # outdoors at night: sit on a log (no daylight grading)
+LOG_BGS = {"flat_moon_field", "flat_tubewell_night"}            # outdoors at night: sit on a log (no daylight grading)
 LEDGE_BGS = {"flat_rooftop"}             # a rooftop terrace: sit on the parapet ledge
+TUBEWELL_BGS = {"flat_tubewell_night"}   # fields at night: sit on the tubewell's concrete tank
 DINING_BGS = {"flat_restaurant"}         # a seated character here gets a wooden dining chair
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
@@ -607,6 +608,25 @@ def draw_ledge(im, x, ground, u, width=1.0):
     pen.line([(-hw * 0.72, SEAT_TOP + 90), (-hw * 0.64, SEAT_TOP + 170), (-hw * 0.68, SEAT_TOP + 230)], wall_d, 5)
     pen.line([(hw * 0.3, SEAT_TOP + 60), (hw * 0.36, SEAT_TOP + 140)], wall_d, 5)
     rr(-hw - 30, SEAT_TOP - 30, hw + 30, SEAT_TOP + 20, 8, cap)       # the cap slab they sit on
+
+
+def draw_tubewell(im, x, ground, u, width=1.0):
+    """Fields: a tubewell's concrete tank to sit on (weathered plaster, a step, moss at the foot) with its thick
+    black pipe rising behind and bending over into the tank."""
+    pen, rr = _sofa_pen(im, x, ground, u)
+    hw = SOFA_HW * width * 1.9
+    wall, wall_d, cap, pipe = (132, 130, 124), (100, 98, 94), (164, 160, 150), (34, 36, 40)
+    rr(hw * 0.35, SEAT_TOP - 520, hw * 0.35 + 70, SEAT_TOP - 10, 30, pipe)          # the pipe, up from behind
+    rr(hw * 0.35, SEAT_TOP - 560, hw + 140, SEAT_TOP - 490, 34, pipe)               # bending over
+    rr(hw + 70, SEAT_TOP - 560, hw + 140, SEAT_TOP - 300, 30, pipe)                 # and down into the tank
+    rr(hw * 0.35 - 14, SEAT_TOP - 300, hw * 0.35 + 84, SEAT_TOP - 270, 8, (54, 56, 60))   # a flange
+    rr(-hw, SEAT_TOP + 10, hw, 0, 6, wall)                                          # the tank wall
+    rr(-hw - 60, SEAT_TOP + 200, -hw + 40, 0, 6, wall_d)                            # a step at the side
+    for xx in (-hw * 0.4, hw * 0.25):                                               # seams and cracks
+        pen.line([(xx, SEAT_TOP + 40), (xx + 20, -10)], wall_d, 6)
+    pen.line([(-hw * 0.75, SEAT_TOP + 80), (-hw * 0.66, SEAT_TOP + 160), (-hw * 0.7, SEAT_TOP + 220)], wall_d, 5)
+    rr(-hw, -60, hw, 0, 6, (84, 100, 70))                                           # damp moss at the foot
+    rr(-hw - 26, SEAT_TOP - 30, hw + 26, SEAT_TOP + 20, 8, cap)                     # the edge they sit on
 
 
 def draw_log(im, x, ground, u, width=1.0):
@@ -4024,6 +4044,7 @@ class FlatComposer:
             if sp_["kind"] in ("human", "stick", "3d") and not a.get("back") and self._sits(sc, a["cid"]):
                 u = a["scale"] * k * sp_.get("height", 1.0)
                 seat = draw_office_chair if bid in OFFICE_BGS else draw_ledge if bid in LEDGE_BGS \
+                    else draw_tubewell if bid in TUBEWELL_BGS \
                     else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
                     else draw_dining_chair if bid in DINING_BGS else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
