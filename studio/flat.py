@@ -29,7 +29,21 @@ from .three_d import INDOOR as INDOOR_3D, ROOMS as ROOMS_3D
 
 OUT = (36, 31, 32)          # outline colour
 OL = 5.5                    # outline width (world units)
-FW, FH = 1080, 1920         # frame in world units
+FW, FH = 1080, 1920         # frame in world units (FW grows to 16:9 for a horizontal video, see set_orientation)
+PANO_W = 2600               # width of a flat / 3D-room background panorama (world units)
+PX0 = 0.0                   # where a portrait-width (1080) layout starts inside a wider frame
+
+
+def set_orientation(landscape: bool) -> None:
+    """Portrait 9:16 (the default) or horizontal 16:9. A horizontal frame is the same 1920-tall world seen
+    wider: the backgrounds are drawn wider and the cast is laid out as in portrait, centred in the frame."""
+    global FW, PANO_W, PX0
+    nfw = round(FH * 16 / 9) if landscape else 1080
+    if nfw == FW:
+        return
+    FW, PANO_W = nfw, (nfw + 520 if landscape else 2600)
+    PX0 = (FW - 1080) / 2
+    _panorama.cache_clear()
 STRONG = {"angry", "shocked", "surprised", "crying", "laughing", "scared", "excited"}
 # where the camera looks in a place whose key part must stay in view (picture x): next to the bathroom door
 VIEW_CENTRE = {"flat_bathroom": 1720, "flat_bonfire": 1300, "flat_road": 1300}
@@ -3106,7 +3120,7 @@ def _panorama(bid: str, k: float, _stamp: float):
         im = get_background(bid, round(FW * ps), round(FH * ps)).copy()
         return im, ps, FW, GROUND["picture"]
     ps = k * 1.3
-    PW = 2600
+    PW = PANO_W
     night = bid == "flat_city_night"
     park = bid == "flat_park"
     W, H = round(PW * ps), round(FH * ps)
@@ -3501,21 +3515,21 @@ class FlatComposer:
         if t == "wide":
             n = len(cast)
             sc_ = 0.82 if n <= 2 else max(0.55, 0.82 - 0.09 * (n - 2))
-            xs = [540] if n == 1 else [FW * (0.2 + 0.6 * i / (n - 1)) for i in range(n)]
+            xs = [540] if n == 1 else [1080 * (0.2 + 0.6 * i / (n - 1)) for i in range(n)]
             if self._stick_scene(sc):                           # stickmen: big in the frame (faces readable on a
                 if spec.get("far"):                             # phone); pulled back when someone lies or runs
                     sc_ = 0.68 if n <= 2 else max(0.5, 0.68 - 0.07 * (n - 2))
-                    xs = [540] if n == 1 else [FW * 0.2, FW * 0.86] if n == 2 else xs
+                    xs = [540] if n == 1 else [1080 * 0.2, 1080 * 0.86] if n == 2 else xs
                 else:
                     sc_ = 1.0 if n <= 2 else max(0.72, 0.9 - 0.06 * (n - 3))
-                    xs = [540] if n == 1 else [FW * 0.29, FW * 0.71] if n == 2 else \
-                        [FW * (0.16 + 0.68 * i / (n - 1)) for i in range(n)]
+                    xs = [540] if n == 1 else [1080 * 0.29, 1080 * 0.71] if n == 2 else \
+                        [1080 * (0.16 + 0.68 * i / (n - 1)) for i in range(n)]
             if n == 2 and self._hugs(sc):                      # an arm around the other: sitting side by side
-                xs = [FW / 2 - 125, FW / 2 + 125]
+                xs = [540 - 125, 540 + 125]
             if stove:                                          # everyone to the left of the stove
-                xs = [400] if n == 1 else [FW * (0.13 + 0.47 * i / (n - 1)) for i in range(n)]
+                xs = [400] if n == 1 else [1080 * (0.13 + 0.47 * i / (n - 1)) for i in range(n)]
             elif self._bag_scene(sc):                          # everyone to the left of the bag
-                xs = [380] if n == 1 else [FW * (0.13 + 0.5 * i / (n - 1)) for i in range(n)]
+                xs = [380] if n == 1 else [1080 * (0.13 + 0.5 * i / (n - 1)) for i in range(n)]
             for i, cid in enumerate(cast):
                 fd = 1 if xs[i] < 540 else -1 if n > 1 else 1
                 actors.append(dict(cid=cid, view="front", x=xs[i], g=G, scale=sc_, face=fd))
@@ -3551,6 +3565,8 @@ class FlatComposer:
                 else:
                     actors.append(dict(cid=partner, view="back", x=930, g=G + 1490, scale=2.1, face=1, back=True))
             bg = (base - 380, 1.0, True)
+        for a in actors:                                       # a wider (16:9) frame: the same layout, centred
+            a["x"] += PX0
         return dict(bg=bg, actors=actors, ground=G, type=t)
 
     EASE = 0.18
@@ -3665,8 +3681,8 @@ class FlatComposer:
         """Where someone asleep on the floor lies: feet near the frame edge, head toward the middle."""
         su = a["scale"] * sp.get("height", 1.0)
         if a["x"] < FW / 2:
-            return 0.03 * FW + 450 * su, -1, 0.03 * FW + 1040 * su           # (feet anchor x, face, head x)
-        return 0.97 * FW - 450 * su, 1, 0.97 * FW - 1040 * su
+            return PX0 + 32 + 450 * su, -1, PX0 + 32 + 1040 * su           # (feet anchor x, face, head x)
+        return PX0 + 1048 - 450 * su, 1, PX0 + 1048 - 1040 * su
 
     LIE_ACTIONS = ("lie_sleep", "wake_jolt", "bed_call")
 
@@ -3679,7 +3695,7 @@ class FlatComposer:
         lx, lf, _hx = self._lie_place(a, sp)           # asleep: head toward the middle, room for the alarm
         a = dict(a, x=lx, face=lf)
         if lay.get("type") == "single" and len(lay["actors"]) == 1:   # alone on screen: big and centred
-            a = dict(a, scale=0.72, x=FW * 0.66, g=a["g"] - 160)
+            a = dict(a, scale=0.72, x=PX0 + 1080 * 0.66, g=a["g"] - 160)
         return a
 
     def _hugs(self, sc) -> bool:

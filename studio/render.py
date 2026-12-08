@@ -196,7 +196,8 @@ def normalize(tl: dict) -> dict:
                 hook=" ".join(str(tl.get("hook") or "").split())[:80], effects=bool(tl.get("effects", True)),
                 pace="tight" if tl.get("pace") == "tight" else "normal", hook_stay=bool(tl.get("hook_stay")),
                 overlay_pos="top" if tl.get("overlay_pos") == "top" else "middle",
-                beat_sync=bool(tl.get("beat_sync")), audio_only=bool(tl.get("audio_only")))
+                beat_sync=bool(tl.get("beat_sync")), audio_only=bool(tl.get("audio_only")),
+                landscape=tl.get("orientation") == "landscape")
 
 
 @dataclass
@@ -753,7 +754,7 @@ def _chunks(words: list) -> list:
 def make_ass(sched: list, w: int, h: int, font_family: str, captions: bool = True, hook: str = "",
              hook_end: float = 2.4, language: str = "hi", hook_stay: bool = False, overlay_top: bool = False) -> str:
     """Captions, the hook title and text-card titles, in one ASS subtitle file."""
-    size, outline, margin_v = int(h * 0.05), max(2, int(h * 0.006)), int(h * 0.29)
+    size, outline, margin_v = int(h * 0.05), max(2, int(h * 0.006)), int(h * (0.29 if h > w else 0.07))
     head = (
         "[Script Info]\nScriptType: v4.00+\n"
         f"PlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n"
@@ -1036,6 +1037,10 @@ def render_video(tl: dict, quality: str = "preview", progress=None) -> dict:
         warnings.append("This video is longer than 3 minutes, so YouTube will not treat it as a Short.")
 
     w, h, fps = q["w"], q["h"], q["fps"]
+    from . import flat as _flat
+    _flat.set_orientation(tl.get("landscape", False))         # 16:9: the same world, seen wider
+    if tl.get("landscape"):
+        w, h = h, w
     comp = Composer(tl, sched, w, h, q["ss"])
     stick_ids = {c["id"] for c in tl["characters"] if LOOKS.get(c["look"], {}).get("flat", {}).get("kind") == "stick"}
     on_screen = {c["id"] for c in tl["characters"] if c["look"] not in NARRATOR_LOOKS}

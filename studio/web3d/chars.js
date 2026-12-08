@@ -677,6 +677,26 @@
       var lump = mesh(new THREE.SphereGeometry(q[3], 14, 10), gbM); lump.position.set(q[0], q[1], q[2]); P.gbag.add(lump); });
     var gneck = mesh(new THREE.CylinderGeometry(0.012, 0.045, 0.09, 12), gbM); gneck.position.y = -0.06; P.gbag.add(gneck);
     var gtie = mesh(new THREE.TorusGeometry(0.018, 0.006, 6, 12), mat(0xd0b030, 0.5)); gtie.rotation.x = Math.PI/2; gtie.position.y = -0.03; P.gbag.add(gtie);
+    function jhola(){                                  /* a cloth shopping thaila hanging from the fist, full of sabzi */
+      var g = new THREE.Group(), cloth = mat(0xc9a56a, 0.85), band = mat(0x2f7a4a, 0.8), red = mat(0xd8301e, 0.35);
+      var body = mesh(new THREE.BoxGeometry(0.27, 0.3, 0.1), cloth); body.position.y = -0.27; g.add(body);
+      var bulge = mesh(new THREE.SphereGeometry(0.135, 18, 12), cloth); bulge.scale.set(1, 0.5, 0.55); bulge.position.y = -0.41; g.add(bulge);
+      var stripe = mesh(new THREE.BoxGeometry(0.272, 0.045, 0.102), band); stripe.position.y = -0.3; g.add(stripe);
+      [-1, 1].forEach(function(s){                    /* the two cloth handles up to the hand */
+        var hnd = mesh(new THREE.TorusGeometry(0.075, 0.011, 8, 16, Math.PI), cloth);
+        hnd.position.set(0, -0.12, s*0.035); hnd.scale.set(1, 1.25, 1); g.add(hnd); });
+      [[-0.07, 0.03], [0.03, -0.02], [0.09, 0.02]].forEach(function(q){     /* tomatoes on top */
+        var tm = mesh(new THREE.SphereGeometry(0.036, 14, 10), red); tm.scale.y = 0.85; tm.position.set(q[0], -0.1, q[1]); g.add(tm); });
+      for(var k = 0; k < 7; k++){                     /* a bunch of dhaniya sticking out */
+        var st = mesh(new THREE.ConeGeometry(0.018, 0.11, 6), mat(0x3e9c3a, 0.7));
+        st.position.set(-0.02 + 0.012*k - 0.04, -0.06, -0.02); st.rotation.z = (k - 3)*0.12; g.add(st); }
+      var milk = mesh(new THREE.BoxGeometry(0.07, 0.09, 0.04), mat(0xf4f6fa, 0.4)); milk.position.set(0.05, -0.09, -0.03); milk.rotation.z = 0.2; g.add(milk);
+      return g;
+    }
+    P.jhola = jhola();
+    P.tomato = new THREE.Group();                     /* one tomato held up between the fingers */
+    var tom = mesh(new THREE.SphereGeometry(0.045, 18, 14), mat(0xdc3220, 0.3)); tom.scale.y = 0.84; tom.position.set(0, -0.02, 0.05); P.tomato.add(tom);
+    var cal = mesh(new THREE.ConeGeometry(0.022, 0.012, 5), mat(0x3c8a2e, 0.6)); cal.position.set(0, 0.018, 0.05); P.tomato.add(cal);
     P.torch = new THREE.Group();                      /* a torch pointing ahead, switched on: lens glow and a soft beam */
     var tb = mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.17, 14), mat(0x2b2f36, 0.4)); tb.rotation.x = Math.PI/2; P.torch.add(tb);
     var th_ = mesh(new THREE.CylinderGeometry(0.034, 0.024, 0.045, 16), mat(0x3a3f48, 0.3)); th_.rotation.x = Math.PI/2; th_.position.z = 0.1; P.torch.add(th_);
@@ -695,6 +715,8 @@
     P.book.position.set(-0.06, handY - 0.02, 0.09); P.book.rotation.x = -Math.PI/2;
     P.torch.rotation.x = Math.PI/2; P.torch.position.set(0, handY - 0.02, 0.02);   /* along the forearm, out of the fist */
     rig.props = P;
+    rig.jholaL = jhola();                             /* the second thaila, in the other hand */
+    rig.jholaL.position.set(0, handY - 0.03, 0.06); rig.jholaL.visible = false; J.armL.el.add(rig.jholaL);
     /* during a phone call the phone sits against the cheek (parented to the head, placed from the hand each frame),
        a bit bigger and in a bright case so it reads clearly at small sizes */
     var ep = new THREE.Group();
@@ -1231,11 +1253,19 @@
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
-  var HELD3D = {garbage_bag:'gbag', bag:'gbag', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
+  var HELD3D = {garbage_bag:'gbag', bag:'gbag', thaila:'jhola', jhola:'jhola', sabzi_bag:'jhola', tomato:'tomato', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
     if(!want && rig.held && HELD3D[rig.held] && !CALLS[action]) want = HELD3D[rig.held];   /* something carried from a line on */
     for(var k in rig.props) rig.props[k].visible = (k === want);
+    if(rig.jholaL) rig.jholaL.visible = want === 'jhola';
+    if(want === 'jhola'){                             /* the thailas hang straight down, whatever the arm does */
+      rig.root.updateMatrixWorld(true);
+      var upq = rig.root.getWorldQuaternion(new THREE.Quaternion());
+      [[rig.props.jhola, rig.J.armR.el], [rig.jholaL, rig.J.armL.el]].forEach(function(q){
+        var pq = q[1].getWorldQuaternion(new THREE.Quaternion()).invert();
+        q[0].quaternion.copy(pq.multiply(upq)); });
+    }
     var php = rig.props.phone;
     php.position.set(0, (rig.handY || -0.275) - 0.03, 0.06); php.rotation.set(action === 'sit_phone' ? Math.PI/2 : 0, 0, 0);
     if(action === 'use_phone'){
@@ -1595,6 +1625,11 @@
     POSE_KIND = null;
     if(o.held === 'torch' && /^(idle|talk|walk|tiptoe|look_around|explain|shiver)$/.test(o.action)){
       cur.shRx = -1.25 + 0.04*Math.sin(o.t*1.3); cur.shRz = -0.1; cur.elRx = -0.25; cur.elRz = 0;   /* the torch held out ahead */
+    }
+    if(/^(thaila|jhola|sabzi_bag)$/.test(o.held || '') && /^(idle|talk|walk|tiptoe|look_around|explain|shiver|tired|panting|sigh)$/.test(o.action)){
+      var sw = 0.05*Math.sin(o.t*(o.action === 'walk' ? 5 : 1.4));   /* both arms hanging down, dragged by the heavy thailas */
+      cur.shRx = 0.04 + sw; cur.shRz = 0.16; cur.elRx = -0.12; cur.elRz = 0;
+      cur.shLx = 0.04 - sw; cur.shLz = -0.16; cur.elLx = -0.12; cur.elLz = 0;
     }
     if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
     if(o.bike && o.bike.look) cur.headY += o.bike.look*(o.mouth ? 1 : 0.75);   /* side-on: the face turned toward us */

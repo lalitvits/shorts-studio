@@ -326,7 +326,7 @@ OUTFIT_COLORS = {"": "Outfit: as the look", "red": (214, 60, 52), "blue": (60, 1
 # the rest of the scene ("none" puts it away).
 PROP_LABELS = {"": "Prop: none", "phone": "Mobile phone (in the hand)", "glass": "Glass of water", "bottle": "Water bottle",
                "cup": "Tea cup", "cigarette": "Cigarette (3D, with smoke)", "book": "Book", "newspaper": "Newspaper", "suitcase": "Suitcase (rolling)",
-               "bag": "Bag", "garbage_bag": "Black garbage bag (3D)", "torch": "Torch, switched on (3D)", "tiffin": "Steel tiffin box (3D)", "umbrella": "Umbrella (open)", "laptop": "Laptop", "flowers": "Flowers",
+               "bag": "Bag", "thaila": "Cloth thaila full of sabzi (3D, one in each hand)", "garbage_bag": "Black garbage bag (3D)", "torch": "Torch, switched on (3D)", "tiffin": "Steel tiffin box (3D)", "umbrella": "Umbrella (open)", "laptop": "Laptop", "flowers": "Flowers",
                "cycle": "Cycle (bicycle, standing with it)", "parcel": "Food parcel", "jug": "Water jug",
                "thali": "Steel thali (plate)", "chappal": "Chappal", "lathi": "Lathi (stick)",
                # food

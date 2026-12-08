@@ -214,7 +214,7 @@ def draw_app_icon(d, app: str, ix, iy, s, k):
 
 @lru_cache(maxsize=32)
 def _banner_card(w: int, h: int, app: str = "messages"):
-    k = w / 1080
+    k = min(w, h * 0.5625) / 1080                  # a 16:9 frame: sized by its height
     x0, y0, x1, y1 = [v * k for v in BANNER]
     W, H = int(x1 - x0 + 40 * k), int(y1 - y0 + 40 * k)
     shadow = Image.new("L", (W, H), 0)
@@ -233,7 +233,7 @@ def draw_popup(im: Image.Image, t: float, ln, w: int, h: int):
     a, b = _span(ln)
     if not (a <= t < b):
         return
-    k = w / 1080
+    k = min(w, h * 0.5625) / 1080                  # a 16:9 frame: sized by its height
     y = banner_y(t, a)
     fade = max(0.0, min(1.0, (b - t) / 0.25))
     card = _banner_card(w, h, parse_popup(ln.popup)[0])
@@ -247,7 +247,7 @@ def draw_popup(im: Image.Image, t: float, ln, w: int, h: int):
 def popup_ass_events(sched, w: int, h: int, ass_time) -> list:
     """Banner words, moving with the banner (title line + the notification text)."""
     out = []
-    k = w / 1080
+    k = min(w, h * 0.5625) / 1080                  # a 16:9 frame: sized by its height
     for sc in sched:
         for ln in sc.lines:
             if not getattr(ln, "popup", ""):
@@ -269,7 +269,7 @@ def popup_ass_events(sched, w: int, h: int, ass_time) -> list:
 
 
 def popup_ass_styles(w: int, h: int, family: str) -> str:
-    k = w / 1080
+    k = min(w, h * 0.5625) / 1080                  # a 16:9 frame: sized by its height
     ml, mr = int(196 * k), int(w - 1000 * k)          # wrap the text inside the banner
     return (f"Style: PopTitle,{family},{int(36 * k)},&H00707070,&H00707070,&H00FFFFFF,&H00000000,-1,0,0,0,100,100,0,0,1,"
             f"0,0,7,{ml},{mr},0,1\n"
@@ -397,7 +397,7 @@ def draw_sticker(im: Image.Image, t: float, ln, w: int, h: int):
     kind = getattr(ln, "sticker", "")
     if not kind or not (a <= t < b):
         return
-    k = w / 1080
+    k = min(w, h * 0.5625) / 1080                  # a 16:9 frame: sized by its height
     u = t - a
     pop = min(1.0, u / 0.18)
     scale = (0.3 + 0.9 * pop) if u < 0.18 else 1.0 + 0.08 * math.exp(-(u - 0.18) * 8) * math.sin((u - 0.18) * 30)
