@@ -3,7 +3,7 @@
    Python calls R3.render({...}) through a headless browser (see studio/three_d.py). */
 (function(){
   var renderer, scene, camera, stool, CH = {};
-  var TARGET_Y = 0.9, PHI = 1.42;
+  var TARGET_Y = 0.9, PHI = 1.42, STEP_H = 0.46, stepStool = null;
 
   function init(){
     var canvas = document.getElementById('view');
@@ -30,6 +30,16 @@
     ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
     stool = mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.38, 28), mat(0xB9855A, 0.8));
     stool.position.set(0, 0.19, -0.03); stool.receiveShadow = true; stool.visible = false; scene.add(stool);
+    stepStool = new THREE.Group();                    /* a wooden step stool someone stands on (top at STEP_H) */
+    var wd = mat(0x9a6a40, 0.6), wd2 = mat(0x7a5030, 0.6);
+    var stTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.38), wd); stTop.position.y = STEP_H - 0.025;
+    stTop.castShadow = stTop.receiveShadow = true; stepStool.add(stTop);
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(function(q){
+      var lg = new THREE.Mesh(new THREE.BoxGeometry(0.045, STEP_H - 0.05, 0.045), wd2);
+      lg.position.set(q[0]*0.21, (STEP_H - 0.05)/2, q[1]*0.15); lg.rotation.z = -q[0]*0.05; lg.castShadow = true; stepStool.add(lg); });
+    [-1, 1].forEach(function(s){ var rr = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.035, 0.03), wd2);
+      rr.position.set(0, 0.16, s*0.15); stepStool.add(rr); });
+    stepStool.visible = false; scene.add(stepStool);
   }
 
   /* ---------------------------------------------------------------- helpers */
@@ -694,6 +704,11 @@
       return g;
     }
     P.jhola = jhola();
+    P.dabba = new THREE.Group();                      /* a glass achaar jar with a red lid */
+    var jar = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.17, 20), new THREE.MeshStandardMaterial({color:col('#d9a23a'), roughness:0.25, transparent:true, opacity:0.92}));
+    jar.position.set(0, 0.06, 0.06); P.dabba.add(jar);
+    var lid = mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.04, 20), mat(0xc0281e, 0.4)); lid.position.set(0, 0.165, 0.06); P.dabba.add(lid);
+    var lbl = mesh(new THREE.CylinderGeometry(0.077, 0.077, 0.06, 20, 1, true), mat(0xf4ead0, 0.7)); lbl.position.set(0, 0.05, 0.06); P.dabba.add(lbl);
     P.tomato = new THREE.Group();                     /* one tomato held up between the fingers */
     var tom = mesh(new THREE.SphereGeometry(0.045, 18, 14), mat(0xdc3220, 0.3)); tom.scale.y = 0.84; tom.position.set(0, -0.02, 0.05); P.tomato.add(tom);
     var cal = mesh(new THREE.ConeGeometry(0.022, 0.012, 5), mat(0x3c8a2e, 0.6)); cal.position.set(0, 0.018, 0.05); P.tomato.add(cal);
@@ -715,6 +730,10 @@
     P.book.position.set(-0.06, handY - 0.02, 0.09); P.book.rotation.x = -Math.PI/2;
     P.torch.rotation.x = Math.PI/2; P.torch.position.set(0, handY - 0.02, 0.02);   /* along the forearm, out of the fist */
     rig.props = P;
+    rig.toolL = new THREE.Group();                    /* a screwdriver in the other hand */
+    var tgrip = mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.1, 10), mat(0xe8b020, 0.5)); tgrip.rotation.x = Math.PI/2; tgrip.position.z = 0.02; rig.toolL.add(tgrip);
+    var tsh = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 8), mat(0xc8ccd2, 0.25)); tsh.rotation.x = Math.PI/2; tsh.position.z = 0.14; rig.toolL.add(tsh);
+    rig.toolL.position.set(0, handY - 0.02, 0.0); rig.toolL.visible = false; J.armL.el.add(rig.toolL);
     rig.jholaL = jhola();                             /* the second thaila, in the other hand */
     rig.jholaL.position.set(0, handY - 0.03, 0.06); rig.jholaL.visible = false; J.armL.el.add(rig.jholaL);
     /* during a phone call the phone sits against the cheek (parented to the head, placed from the hand each frame),
@@ -1253,12 +1272,13 @@
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
-  var HELD3D = {garbage_bag:'gbag', bag:'gbag', thaila:'jhola', jhola:'jhola', sabzi_bag:'jhola', tomato:'tomato', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
+  var HELD3D = {garbage_bag:'gbag', bag:'gbag', thaila:'jhola', jhola:'jhola', stool:'dabba', on_stool:'dabba', sabzi_bag:'jhola', tomato:'tomato', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
     if(!want && rig.held && HELD3D[rig.held] && !CALLS[action]) want = HELD3D[rig.held];   /* something carried from a line on */
     for(var k in rig.props) rig.props[k].visible = (k === want);
     if(rig.jholaL) rig.jholaL.visible = want === 'jhola';
+    if(rig.toolL) rig.toolL.visible = want === 'dabba' && /stool/.test(rig.held || '');
     if(want === 'jhola'){                             /* the thailas hang straight down, whatever the arm does */
       rig.root.updateMatrixWorld(true);
       var upq = rig.root.getWorldQuaternion(new THREE.Quaternion());
@@ -1631,6 +1651,14 @@
       cur.shRx = 0.04 + sw; cur.shRz = 0.16; cur.elRx = -0.12; cur.elRz = 0;
       cur.shLx = 0.04 - sw; cur.shLz = -0.16; cur.elLx = -0.12; cur.elLz = 0;
     }
+    var onStool = /^(stool|on_stool)$/.test(o.held || '') && !o.bike && !/^(sit|lie|sleep|bed)/.test(o.action);
+    if(onStool){
+      var wb = Math.sin(o.t*2.6), wb2 = Math.sin(o.t*4.1 + 1);
+      cur.shRx = -2.75 + 0.06*wb2; cur.shRz = -0.18; cur.elRx = -0.08; cur.elRz = 0;     /* the jar up at the shelf */
+      cur.shLx = -0.35; cur.shLz = 1.1 + 0.25*wb; cur.elLx = -0.25; cur.elLz = 0;          /* the screwdriver out for balance */
+      cur.spineZ = (cur.spineZ || 0) + 0.12*wb; cur.headZ = (cur.headZ || 0) - 0.1*wb;
+      if(o.action === 'dizzy' || o.action === 'idle'){ cur.hipLx = -0.9; cur.kneeLx = 1.3; }   /* one foot up */
+    }
     if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
     if(o.bike && o.bike.look) cur.headY += o.bike.look*(o.mouth ? 1 : 0.75);   /* side-on: the face turned toward us */
     var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
@@ -1647,6 +1675,7 @@
       apply(rig, cur, 1 - 0.88*(o.blink || 0), o.rotY || 0);
       rig.root.position.x = sx; rig.root.position.z = sz;
       effects(rig, o.action, MOODS[o.mood] || MOODS.neutral, o.t);
+      if(onStool) rig.root.position.y += STEP_H;
     }
     if(!BIKE) BIKE = buildBike();
     BIKE.group.visible = !!o.bike && !o.furnOnly;
@@ -1672,6 +1701,8 @@
     }
     stool.visible = !o.bike && !o.furnOnly && (!o.furn || (o.furn.type === 'seat' && !o.furn.bare)) &&
       (o.furn || o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep'));
+    stepStool.visible = onStool && !o.furnOnly; stepStool.rotation.y = o.rotY || 0;
+    if(onStool) stool.visible = false;
     var reach = placeFurniture(o, cur, o.rotY || 0);
     var HW = Math.max(HW0, reach || 0, o.bike ? 1.35 : 0);
 
@@ -1680,15 +1711,15 @@
     camera.lookAt(target);
     camera.updateMatrixWorld();
     var feet = new THREE.Vector3(0, 0, 0).applyMatrix4(camera.matrixWorldInverse);
-    var bot = BOT;
-    if(o.below != null) bot = Math.max(-TOP + 0.2, Math.min(BOT, -feet.y + o.below/o.ppu + 0.03));
+    var bot = BOT, TOPX = TOP + (onStool ? STEP_H + 0.1 : 0);
+    if(o.below != null) bot = Math.max(-TOPX + 0.2, Math.min(BOT, -feet.y + o.below/o.ppu + 0.03));
     var W = Math.max(8, Math.min(4096, Math.round(2*HW*o.ppu)));
-    var H = Math.max(8, Math.min(4096, Math.round((TOP + bot)*o.ppu)));
-    camera.left = -HW; camera.right = HW; camera.top = TOP; camera.bottom = -bot;
+    var H = Math.max(8, Math.min(4096, Math.round((TOPX + bot)*o.ppu)));
+    camera.left = -HW; camera.right = HW; camera.top = TOPX; camera.bottom = -bot;
     camera.updateProjectionMatrix();
     renderer.setSize(W, H, false);
     renderer.render(scene, camera);
-    var ax = (feet.x + HW)/(2*HW)*W, ay = (TOP - feet.y)/(TOP + bot)*H;
+    var ax = (feet.x + HW)/(2*HW)*W, ay = (TOPX - feet.y)/(TOPX + bot)*H;
     return {png: renderer.domElement.toDataURL('image/png'), w: W, h: H, ax: ax, ay: ay};
   }
 
