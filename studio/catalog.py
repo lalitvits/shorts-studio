@@ -13,7 +13,7 @@ EMOTIONS = ["neutral", "happy", "sad", "worried", "angry", "surprised", "laughin
 ACTION_LABELS = {
     "talk": "Talk", "idle": "Stand still (mouth does not move)", "wave": "Wave / greet", "point": "Point", "think": "Think",
     "explain": "Explain (open hands)", "thumbs_up": "Thumbs up", "ok_sign": "OK sign", "stop": "Stop (raise hand)",
-    "arms_crossed": "Arms crossed", "shrug": "Shrug", "look_around": "Look around", "walk": "Walk in place",
+    "arms_crossed": "Arms crossed", "shrug": "Shrug", "point_laugh": "Point at the friend and laugh (hand on hip)", "chest_laugh": "Laugh with hands on the chest", "open_sway": "Arms open, swaying (arre yaar)", "look_around": "Look around", "walk": "Walk in place",
     "jump": "Jump", "cheer": "Cheer / celebrate", "clap": "Clap", "dance": "Dance", "facepalm": "Facepalm",
     "use_phone": "Use phone", "phone_call": "Talk on phone (phone at ear)", "drink_tea": "Drink tea", "read_book": "Read a book", "eat": "Eat a snack",
     "punch": "Punch", "slap": "Slap", "walk_in": "Walk in (enters the scene)", "walk_out": "Walk out (leaves the scene)",

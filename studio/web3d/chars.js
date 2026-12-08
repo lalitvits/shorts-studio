@@ -1026,6 +1026,25 @@
         tg.headX = m.headX + 0.07*s(t*3.2); tg.headY = 0.12*s(t*0.9); tg.headZ = (m.headZ || 0) + 0.05*s(t*1.4);
         tg.spineX = 0.06 + 0.02*s(t*1.6); tg.spineY = 0.08*s(t*0.9);
       }
+    } else if(action === 'point_laugh'){
+      /* laughing at a friend on his left: points with the left arm, the right fist on the hip, bouncing */
+      var bz = Math.abs(s(t*7));
+      tg.shLx = -1.2 + 0.05*bz; tg.shLz = 0.6; tg.elLx = -0.12 + 0.08*s(t*6); tg.elLz = 0;
+      tg.shRz = -0.75; tg.shRx = 0.15; tg.elRx = -1.25; tg.elRz = 0.9;
+      tg.bodyY = 0.025*bz; tg.spineX = -0.06 + 0.03*bz; tg.headX = (m.headX || 0) - 0.1 + 0.05*bz; tg.headY = 0.35;
+    } else if(action === 'chest_laugh'){
+      /* hands to the chest, laughing hard: shoulders bouncing, the head thrown back */
+      var bc = Math.abs(s(t*8));
+      tg.shRx = -0.42; tg.shRz = 0.05; tg.elRx = -1.95; tg.elRz = 0.9;
+      tg.shLx = -0.38; tg.shLz = -0.02; tg.elLx = -1.8; tg.elLz = -0.85;
+      tg.bodyY = 0.02*bc; tg.spineX = -0.1 + 0.05*bc; tg.headX = (m.headX || 0) - 0.18 + 0.06*bc; tg.headZ = 0.06*s(t*2);
+    } else if(action === 'open_sway'){
+      /* "arre yaar!": both arms open low, palms up, swinging one up then the other, the body swaying */
+      var ps = s(t*3.2), up = Math.max(0, ps), dn = Math.max(0, -ps);
+      tg.shRx = -0.35 - 0.25*up; tg.shRz = -0.55 - 0.35*up; tg.elRx = -0.8 - 0.5*up; tg.elRz = -0.6;
+      tg.shLx = -0.35 - 0.25*dn; tg.shLz = 0.55 + 0.35*dn; tg.elLx = -0.8 - 0.5*dn; tg.elLz = 0.6;
+      tg.rootY = 0.12*ps; tg.spineZ = 0.08*ps; tg.headZ = -0.08*ps; tg.headX = (m.headX || 0) - 0.1;
+      tg.bodyY = 0.015*Math.abs(s(t*6.4)); tg.hipLx = 0.12*up; tg.kneeLx = 0.25*up; tg.hipRx = 0.12*dn; tg.kneeRx = 0.25*dn;
     } else if(action === 'point'){
       tg.shRx = -1.25; tg.shRz = -0.55; tg.elRx = -0.1 + 0.08*s(t*5); tg.headY = 0;
       tg.shLx = -0.35; tg.shLz = 0.18; tg.elLx = -1.3;
