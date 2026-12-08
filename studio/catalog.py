@@ -326,7 +326,7 @@ OUTFIT_COLORS = {"": "Outfit: as the look", "red": (214, 60, 52), "blue": (60, 1
 # the rest of the scene ("none" puts it away).
 PROP_LABELS = {"": "Prop: none", "phone": "Mobile phone (in the hand)", "glass": "Glass of water", "bottle": "Water bottle",
                "cup": "Tea cup", "cigarette": "Cigarette (3D, with smoke)", "book": "Book", "newspaper": "Newspaper", "suitcase": "Suitcase (rolling)",
-               "bag": "Bag", "thaila": "Cloth thaila full of sabzi (3D, one in each hand)", "stool": "Standing on a step stool, jar up high, screwdriver in hand (3D)", "garbage_bag": "Black garbage bag (3D)", "torch": "Torch, switched on (3D)", "tiffin": "Steel tiffin box (3D)", "umbrella": "Umbrella (open)", "laptop": "Laptop", "flowers": "Flowers",
+               "bag": "Bag", "thaila": "Cloth thaila full of sabzi (3D, one in each hand)", "mic": "Stage microphone at the mouth (3D)", "stool": "Standing on a step stool, jar up high, screwdriver in hand (3D)", "garbage_bag": "Black garbage bag (3D)", "torch": "Torch, switched on (3D)", "tiffin": "Steel tiffin box (3D)", "umbrella": "Umbrella (open)", "laptop": "Laptop", "flowers": "Flowers",
                "cycle": "Cycle (bicycle, standing with it)", "parcel": "Food parcel", "jug": "Water jug",
                "thali": "Steel thali (plate)", "chappal": "Chappal", "lathi": "Lathi (stick)",
                # food
@@ -378,6 +378,9 @@ FLAT_BACKGROUNDS = {
     "flat_court": "Flat cartoon: courtroom (judge at the bench, scales of justice); a witness box rail in front of the people",
     "flat_court_dock": "Flat cartoon: courtroom (judge at the bench, scales of justice), no rail in front",
     "flat_moon_field": "Flat cartoon: open field on a full-moon night (huge moon, bare tree, dry grass); people sit on logs",
+    "flat_comedy_stage": "Flat cartoon: a stand-up comedy stage (dark wall, big lit wooden frame, blue LED strip, footlights)",
+    "flat_mountain_top": "Flat cartoon: a misty Himalayan hilltop with a rocky summit and drifting fog",
+    "flat_mountain_road": "Flat cartoon: a high mountain road (Ladakh-like) with snowy peaks, a rock cliff and a winding road",
     "flat_sea_face": "Flat cartoon: the sea front at dusk (violet sky, far city lights); people sit on the sea wall ledge",
     "flat_tubewell_night": "Flat cartoon: crop fields on a moonlit night (electric pole, leafy branch); people sit on a concrete tubewell",
     "flat_rooftop_day": "Flat cartoon: a mohalla rooftop on a sunny day (water tanks, clothes line), a parapet wall in front of the people",

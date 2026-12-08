@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face", "flat_comedy_stage", "flat_mountain_top", "flat_mountain_road")
 
 
 def _mix(c, k):
@@ -1496,12 +1496,113 @@ def _court(im, d, P, L, PW, ps, rnd):
     d.line(P(0, 1240, PW, 1240), fill=OUT, width=L(5))
 
 
+def _comedy_stage(im, d, P, L, PW, ps, rnd):
+    """A stand-up comedy stage: a dark navy back wall, a big lit wooden picture frame behind the comic, small
+    empty frames on the wall, a glowing blue LED strip along the stage edge, a black stage floor, footlights."""
+    d.rectangle(P(0, 0, PW, 1320), fill=(14, 18, 40))
+    g = ImageDraw.Draw(im, "RGBA")
+    cx = PW / 2
+    for r, a in ((900, 18), (650, 24), (420, 30)):                                           # the spotlight's glow
+        g.ellipse(P(cx - r, 760 - r * 0.8, cx + r, 760 + r * 0.8), fill=(60, 80, 170, a))
+    for x0 in range(int(cx - 1300), int(cx + 1400), 900):                                     # small frames, far
+        if abs(x0 + 150 - cx) < 500:
+            continue
+        d.rectangle(P(x0, 720, x0 + 300, 900), outline=(150, 90, 40), width=L(10))
+        d.rectangle(P(x0 + 14, 734, x0 + 286, 886), fill=(10, 12, 30))
+    fw, fh = 1100, 820                                                                       # the big frame
+    for i, col in enumerate(((120, 60, 22), (196, 110, 44), (236, 160, 80), (170, 90, 34))):
+        o = i * 16
+        d.rectangle(P(cx - fw / 2 + o, 380 + o, cx + fw / 2 - o, 380 + fh - o), outline=col, width=L(16))
+    d.rectangle(P(cx - fw / 2 + 64, 444, cx + fw / 2 - 64, 380 + fh - 64), fill=(8, 10, 28))
+    d.ellipse(P(cx - 240, 140, cx + 240, 300), outline=(40, 60, 150), width=L(10))          # ring light above
+    _ground(d, im, ps, 1320, (20, 20, 30), (6, 6, 10))                                        # the stage floor
+    for x in range(0, PW, 26):                                                               # blue LED strip
+        d.rectangle(P(x, 1300, x + 18, 1316), fill=(60, 140, 255))
+    g.rectangle(P(0, 1286, PW, 1330), fill=(60, 140, 255, 40))
+    d.rectangle(P(0, 1760, PW, 1920), fill=(4, 4, 8))                                         # the stage's front edge
+    for x in range(60, PW, 220):                                                             # footlights
+        g.ellipse(P(x - 30, 1748, x + 30, 1772), fill=(255, 200, 120, 90))
+        d.ellipse(P(x - 9, 1752, x + 9, 1768), fill=(255, 214, 150))
+
+
+def _peaks(d, P, PW, rnd, base, top, col, snow=None, step=(260, 520)):
+    x, pts = -200, [(-200, base)]
+    while x < PW + 400:
+        w = rnd.uniform(*step)
+        pts += [(x + w / 2, rnd.uniform(top, top + 220)), (x + w, base - rnd.uniform(40, 160))]
+        x += w
+    pts += [(PW + 400, base)]
+    d.polygon([tuple(P(*q)) for q in pts], fill=col)
+    if snow:
+        for i in range(1, len(pts) - 1, 2):
+            px_, py_ = pts[i]
+            d.polygon([tuple(P(px_, py_)), tuple(P(px_ - 70, py_ + 90)), tuple(P(px_ - 20, py_ + 70)),
+                       tuple(P(px_ + 10, py_ + 100)), tuple(P(px_ + 60, py_ + 80))], fill=snow)
+
+
+def _mountain_top(im, d, P, L, PW, ps, rnd):
+    """A misty Himalayan hilltop: a pale foggy sky, faint far ridges fading into cloud, a green-brown slope and
+    the rocky summit they sit and stand on, soft fog drifting across."""
+    _sky(d, im.width, ps, [(0, (176, 196, 214)), (700, (206, 216, 224)), (1100, (226, 230, 232))])
+    _peaks(d, P, PW, rnd, 1150, 640, (168, 182, 196), step=(420, 760))
+    _peaks(d, P, PW, rnd, 1200, 820, (136, 154, 160), step=(360, 620))
+    g = ImageDraw.Draw(im, "RGBA")
+    for _ in range(9):                                                                       # fog banks
+        x, y = rnd.uniform(-200, PW), rnd.uniform(700, 1150)
+        g.ellipse(P(x - 420, y - 70, x + 420, y + 70), fill=(236, 238, 240, 120))
+    _ground(d, im, ps, 1220, (110, 120, 74), (84, 78, 60))                                    # the slope
+    d.polygon([tuple(P(-50, 1330)), tuple(P(PW * 0.2, 1200)), tuple(P(PW * 0.5, 1120)), tuple(P(PW * 0.8, 1200)),
+               tuple(P(PW + 50, 1330)), tuple(P(PW + 50, 1920)), tuple(P(-50, 1920))], fill=(122, 112, 92))
+    for _ in range(170):                                                                     # rocks and stones
+        x, y = rnd.uniform(0, PW), rnd.uniform(1250, 1900)
+        r = rnd.uniform(10, 26) * (0.6 + (y - 1250) / 900)
+        sh = rnd.choice(((150, 144, 136), (124, 118, 110), (170, 164, 154), (96, 92, 88)))
+        d.ellipse(P(x - r * 1.4, y - r, x + r * 1.4, y + r * 0.7), fill=sh, outline=(70, 66, 62), width=L(2))
+    for _ in range(90):                                                                      # tufts of grass
+        x, y = rnd.uniform(0, PW), rnd.uniform(1240, 1880)
+        for k in (-1, 0, 1):
+            d.line(P(x, y, x + k * 10, y - 26), fill=(96, 120, 60), width=L(3))
+
+
+def _mountain_road(im, d, P, L, PW, ps, rnd):
+    """A high mountain road (Ladakh-like): a deep blue sky with white clouds, bare brown mountains with snowy
+    peaks, a dark rock cliff on the right, an electric pole, and the black road winding off with white dashes."""
+    _sky(d, im.width, ps, [(0, (52, 110, 196)), (600, (110, 160, 222)), (1000, (176, 206, 236))])
+    g = ImageDraw.Draw(im, "RGBA")
+    for _ in range(7):
+        x, y = rnd.uniform(0, PW), rnd.uniform(120, 560)
+        for k in range(5):
+            g.ellipse(P(x + k * 70 - 160, y - 50 + (k % 2) * 20, x + k * 70 + 20, y + 50), fill=(255, 255, 255, 200))
+    _peaks(d, P, PW, rnd, 1060, 560, (150, 132, 120), snow=(246, 248, 252), step=(380, 640))
+    _peaks(d, P, PW, rnd, 1120, 800, (176, 146, 110), step=(300, 520))
+    _ground(d, im, ps, 1100, (196, 170, 128), (170, 144, 104))                                # the plain
+    d.polygon([tuple(P(PW * 0.78, 1920)), tuple(P(PW * 0.86, 500)), tuple(P(PW + 40, 300)), tuple(P(PW + 40, 1920))],
+              fill=(72, 66, 64))                                                             # the cliff
+    for _ in range(40):
+        x, y = rnd.uniform(PW * 0.84, PW), rnd.uniform(500, 1800)
+        d.line(P(x, y, x + rnd.uniform(-60, 60), y + rnd.uniform(40, 140)), fill=(46, 42, 42), width=L(4))
+    rx = PW * 0.5                                                                            # the road
+    d.polygon([tuple(P(rx - 900, 1920)), tuple(P(rx + 700, 1920)), tuple(P(rx + 60, 1110)), tuple(P(rx - 40, 1110))],
+              fill=(52, 54, 60))
+    for i in range(12):
+        u0, u1 = i / 12, (i + 0.5) / 12
+        y0, y1 = 1110 + (1920 - 1110) * u0 ** 1.6, 1110 + (1920 - 1110) * u1 ** 1.6
+        x0, x1 = rx + 10 - 110 * u0 ** 1.6, rx + 10 - 110 * u1 ** 1.6
+        d.polygon([tuple(P(x0 - 2 - 10 * u0, y0)), tuple(P(x0 + 2 + 10 * u0, y0)), tuple(P(x1 + 2 + 10 * u1, y1)),
+                   tuple(P(x1 - 2 - 10 * u1, y1))], fill=(240, 240, 236))
+    px_ = PW * 0.3                                                                           # electric pole
+    d.rectangle(P(px_ - 7, 560, px_ + 7, 1180), fill=(110, 110, 116))
+    for y in (580, 620):
+        d.line(P(px_ - 60, y, px_ + 60, y), fill=(110, 110, 116), width=L(6))
+
+
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
         "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court,
-        "flat_tubewell_night": _tubewell_night, "flat_sea_face": _sea_face}
+        "flat_tubewell_night": _tubewell_night, "flat_sea_face": _sea_face, "flat_comedy_stage": _comedy_stage,
+        "flat_mountain_top": _mountain_top, "flat_mountain_road": _mountain_road}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):

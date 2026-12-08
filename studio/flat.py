@@ -3734,8 +3734,9 @@ class FlatComposer:
                 elif l.char not in sc.cast and l.action == "look_camera":   # narrator: "everyone looks at us"
                     out.append((l.start, l.end, "look_camera", l.emotion if l.emotion != "neutral" else "relieved",
                                 l, False))
-                elif getattr(l, "actor", "") == cid:
-                    out.append((l.start, l.end, l.actor_action, l.actor_emotion, l, False))
+                elif getattr(l, "actor", "") == cid or (getattr(l, "group", False) and getattr(l, "actor", "")
+                                                         and l.char not in sc.cast):
+                    out.append((l.start, l.end, l.actor_action, l.actor_emotion, l, False))   # (group: all of them)
             self.segs[key] = out
         return self.segs[key]
 
