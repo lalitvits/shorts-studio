@@ -638,14 +638,6 @@ def _bathroom(im, d, P, L, PW, ps, rnd):
     d.chord(P(1020, 860, 1340, 1040), 0, 180, fill=(246, 246, 250), outline=OUT, width=L(6))   # basin
     d.rectangle(P(1020, 900, 1340, 950), fill=(246, 246, 250), outline=OUT, width=L(6))
     d.rectangle(P(1170, 860, 1190, 900), fill=(180, 180, 190), outline=OUT, width=L(3))       # tap
-    # blue bucket and mug on the floor
-    d.polygon([tuple(P(560, 1330)), tuple(P(780, 1330)), tuple(P(750, 1560)), tuple(P(590, 1560))],
-              fill=(40, 110, 210), outline=OUT)
-    d.ellipse(P(560, 1305, 780, 1355), fill=(30, 90, 180), outline=OUT, width=L(5))
-    d.ellipse(P(580, 1315, 760, 1345), fill=(150, 200, 236))
-    d.arc(P(580, 1220, 760, 1360), 200, 340, fill=(30, 80, 160), width=L(8))                 # handle
-    d.rounded_rectangle(P(820, 1470, 920, 1580), radius=L(10), fill=(230, 60, 60), outline=OUT, width=L(5))   # mug
-    d.arc(P(900, 1490, 960, 1550), 270, 90, fill=(230, 60, 60), width=L(12))
     # towel on a hook
     d.ellipse(P(1520, 520, 1550, 550), fill=(170, 170, 180), outline=OUT, width=L(3))
     d.polygon([tuple(P(1470, 545)), tuple(P(1600, 545)), tuple(P(1620, 900)), tuple(P(1450, 900))],
@@ -658,6 +650,14 @@ def _bathroom(im, d, P, L, PW, ps, rnd):
     for y0, y1 in ((360, 760), (840, 1240)):                                                  # panels
         d.rectangle(P(1910, y0, 2210, y1), fill=(146, 90, 50), outline=(110, 66, 34), width=L(6))
     d.rounded_rectangle(P(1890, 760, 1950, 800), radius=L(8), fill=(220, 190, 90), outline=OUT, width=L(4))  # handle
+    # blue bucket and mug on the floor (beside whoever is in the middle of the view)
+    d.polygon([tuple(P(1940, 1330)), tuple(P(2160, 1330)), tuple(P(2130, 1560)), tuple(P(1970, 1560))],
+              fill=(40, 110, 210), outline=OUT)
+    d.ellipse(P(1940, 1305, 2160, 1355), fill=(30, 90, 180), outline=OUT, width=L(5))
+    d.ellipse(P(1960, 1315, 2140, 1345), fill=(150, 200, 236))
+    d.arc(P(1960, 1220, 2140, 1360), 200, 340, fill=(30, 80, 160), width=L(8))                 # handle
+    d.rounded_rectangle(P(2200, 1470, 2300, 1580), radius=L(10), fill=(230, 60, 60), outline=OUT, width=L(5))   # mug
+    d.arc(P(2280, 1490, 2340, 1550), 270, 90, fill=(230, 60, 60), width=L(12))
     d.rectangle(P(1905, 820, 1925, 870), fill=(70, 50, 30))                                   # keyhole
     d.rectangle(P(1860, 1290, 2260, 1300), fill=(255, 236, 170))                              # light under the door
 
