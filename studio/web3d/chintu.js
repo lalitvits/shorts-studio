@@ -96,7 +96,7 @@
     for(i = 0; i < gp.count; i++){
       var X = gp.getX(i), Y = gp.getY(i), Z = gp.getZ(i), zn = Math.max(0, Math.min(1, Z/0.95));
       var top = -0.36 + 0.3*Math.pow(1 - zn, 3), a = Math.max(0, Math.min(1, (top - Y)/0.09))*(Z > -0.35 ? 1 : 0)*(0.85 + 0.15*rnd());
-      c.push(0.14, 0.1, 0.075, a*0.26); gp.setXYZ(i, X*1.004, Y*1.004, Z*1.004);
+      c.push(0.14, 0.1, 0.075, 0);   /* stubble off: it read as a differently coloured lower face */ gp.setXYZ(i, X*1.004, Y*1.004, Z*1.004);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
     add(h, g, new THREE.MeshStandardMaterial({vertexColors:true, transparent:true, roughness:1, depthWrite:false}), null, null, null, true);
@@ -179,9 +179,9 @@
     mesh.geometry = g;
   }
   function buildMouth(mouth, p){
-    var w = p.mw*1.2, cL = p.ms*0.07 + p.mk*0.045, cR = p.ms*0.07 - p.mk*0.045, avg = (cL + cR)/2;
+    var w = p.mw*1.55, cL = p.ms*0.07 + p.mk*0.045, cR = p.ms*0.07 - p.mk*0.045, avg = (cL + cR)/2;
     var uM = -p.ms*0.015 + p.mo*0.03 + 0.008;
-    var lM = uM - 0.02 - p.mo*0.2 - Math.max(0, p.ms)*0.05*Math.min(1, p.mo*3 + 0.3);
+    var lM = uM - 0.022 - p.mo*0.28 - Math.max(0, p.ms)*0.05*Math.min(1, p.mo*3 + 0.3);
     var Cu = (uM - 0.25*avg)/0.75, Cl = (lM - 0.25*avg)/0.75, N = 20, up = [], lo = [], i;
     for(i = 0; i <= N; i++){ var t = i/N, x = bz(-w, -w*0.85, w*0.85, w, t); up.push([x, bz(cR, Cu, Cu, cL, t)]); lo.push([x, bz(cR, Cl, Cl, cL, t)]); }
     setShape(mouth.in_, up.concat(lo.slice(1, -1).reverse()), 0.004);
@@ -217,10 +217,11 @@
     disgust:X({bLy:-.4,bRy:-.1,bLt:-.5,bRt:.2,uL:.45,uR:.3,lL:.55,lR:.4,mw:.14,ms:-.35,mk:-.6,mo:.12,tu:.8,hp:.05,hr:-.1}),
     meh:X({bLy:.6,bRy:.6,bLt:.3,bRt:.3,uL:.3,uR:.3,lL:.1,lR:.1,mw:.14,ms:-.3,mk:.2,mo:.02,hr:.1}),
     worried:X({bLy:.35,bRy:.35,bLt:.9,bRt:.9,uL:.2,uR:.2,lL:.15,lR:.15,pup:.9,mw:.12,ms:-.4,mo:.06,tu:.3,chk:.05,hp:.08}),
+    shy:X({bLy:.3,bRy:.3,bLt:.35,bRt:.35,uL:.3,uR:.3,lL:.4,lR:.4,pup:1.05,mw:.15,ms:.6,mk:.2,mo:0,tu:0,chk:.7,hr:.08}),   /* embarrassed: a closed-lip shy smile */
     think:X({bLy:.7,bRy:-.2,bLt:.1,bRt:-.2,uL:.25,uR:.3,lL:.2,lR:.2,mw:.1,ms:-.1,mk:-.6})
   };
   var MOOD = {happy:'happy', neutral:'neutral', sad:'sad', surprised:'surprised', laughing:'laugh', sleepy:'meh',
-    worried:'worried', scared:'surprised', crying:'sad', embarrassed:'happy', confused:'confused', in_love:'happy',
+    worried:'worried', scared:'surprised', crying:'sad', embarrassed:'shy', confused:'confused', in_love:'happy',
     thinking:'think', disgusted:'disgust', excited:'happy', proud:'smug', bored:'meh', angry:'angry', wink:'wink', smug:'smug'};
 
   function face(D, mood, cur, blinkMul, t){
@@ -230,7 +231,7 @@
     var talk = Math.max(0, cur.mouthOpen - ((MOOD[mood] === 'surprised' || mood === 'laughing') ? 0 : 0));
     if(mood === 'laughing') talk = 0;
     pe.mo = Math.max(T.mo*(talk > 0.05 ? 0.4 : 1), Math.min(1, talk*1.15));
-    if(talk > 0.05){ pe.mw = T.mw*(1 - talk*0.25); pe.tu = Math.max(T.tu, 0.6); }
+    if(talk > 0.05){ pe.mw = T.mw*(1 - talk*0.1); pe.tu = Math.max(T.tu, 0.6); }
     if(mood === 'laughing'){ pe.mo = 0.6 + 0.35*Math.abs(Math.sin(t*11)); }
     buildMouth(D.mouth, pe);
     /* lids: the expression, the mood's sleepiness and the blink */
