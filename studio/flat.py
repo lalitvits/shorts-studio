@@ -773,7 +773,7 @@ def _talk_style(key: str) -> str:
     return ["hips_point", "hips_point", "hips", "explain", "point", "hips"][_h(key) % 6]
 
 
-FLAT_ALIAS = {"scratch_head": "think", "forehead_slap": "facepalm", "jump_joy": "cheer", "drag": "grab_hand", "point_laugh": "point", "chest_laugh": "explain", "open_sway": "shrug"}
+FLAT_ALIAS = {"scratch_head": "think", "forehead_slap": "facepalm", "jump_joy": "cheer", "drag": "grab_hand", "point_laugh": "point", "chest_laugh": "explain", "open_sway": "shrug", "hair_swipe": "think", "croon": "explain"}
 
 
 def pose_for(action: str, emotion: str, t: float, speaking: bool, key: str = "") -> dict:

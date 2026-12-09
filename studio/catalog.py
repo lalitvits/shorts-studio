@@ -13,7 +13,7 @@ EMOTIONS = ["neutral", "happy", "sad", "worried", "angry", "surprised", "laughin
 ACTION_LABELS = {
     "talk": "Talk", "idle": "Stand still (mouth does not move)", "wave": "Wave / greet", "point": "Point", "think": "Think",
     "explain": "Explain (open hands)", "thumbs_up": "Thumbs up", "ok_sign": "OK sign", "stop": "Stop (raise hand)",
-    "arms_crossed": "Arms crossed", "shrug": "Shrug", "point_laugh": "Point at the friend and laugh (hand on hip)", "chest_laugh": "Laugh with hands on the chest", "open_sway": "Arms open, swaying (arre yaar)", "look_around": "Look around", "walk": "Walk in place",
+    "arms_crossed": "Arms crossed", "shrug": "Shrug", "point_laugh": "Point at the friend and laugh (hand on hip)", "chest_laugh": "Laugh with hands on the chest", "open_sway": "Arms open, swaying (arre yaar)", "hair_swipe": "Hand slowly through the hair, head back (lost in the song)", "croon": "Singing with feeling, hand drifting out", "look_around": "Look around", "walk": "Walk in place",
     "jump": "Jump", "cheer": "Cheer / celebrate", "clap": "Clap", "dance": "Dance", "facepalm": "Facepalm",
     "use_phone": "Use phone", "phone_call": "Talk on phone (phone at ear)", "drink_tea": "Drink tea", "read_book": "Read a book", "eat": "Eat a snack",
     "punch": "Punch", "slap": "Slap", "walk_in": "Walk in (enters the scene)", "walk_out": "Walk out (leaves the scene)",
@@ -283,6 +283,9 @@ _3D = {
     "3d_doctor": ("3D: Doctor (white coat, stethoscope, glasses)", False, "doctor", dict(
         skin=(214, 164, 126), top="tshirt", top_color=(250, 250, 250), bottom="pants", bottom_color=(58, 63, 74),
         hair="short", hair_color=(30, 23, 20), mustache=False)),
+    "3d_crooner": ("3D: Retro crooner (black tuxedo, bow tie, big swept hair)", False, "crooner", dict(
+        skin=(201, 143, 102), top="tshirt", top_color=(20, 21, 27), bottom="pants", bottom_color=(20, 21, 27),
+        hair="short", hair_color=(20, 16, 16), mustache=False)),
     "3d_father": ("3D: Strict father (formal shirt, moustache, stern)", False, "father", dict(
         skin=(196, 137, 95), top="tshirt", top_color=(175, 203, 232), bottom="pants", bottom_color=(52, 54, 60),
         hair="short", hair_color=(26, 21, 19), mustache=True)),
@@ -378,6 +381,8 @@ FLAT_BACKGROUNDS = {
     "flat_court": "Flat cartoon: courtroom (judge at the bench, scales of justice); a witness box rail in front of the people",
     "flat_court_dock": "Flat cartoon: courtroom (judge at the bench, scales of justice), no rail in front",
     "flat_moon_field": "Flat cartoon: open field on a full-moon night (huge moon, bare tree, dry grass); people sit on logs",
+    "flat_beach_shack": "Flat cartoon: a sunny beach shack under big orange umbrellas, loungers, the sea behind",
+    "flat_night_hall": "Flat cartoon: a grand old hall at night in deep blue (arches, a spotlight, small tables)",
     "flat_comedy_stage": "Flat cartoon: a stand-up comedy stage (dark wall, big lit wooden frame, blue LED strip, footlights)",
     "flat_mountain_top": "Flat cartoon: a misty Himalayan hilltop with a rocky summit and drifting fog",
     "flat_mountain_road": "Flat cartoon: a high mountain road (Ladakh-like) with snowy peaks, a rock cliff and a winding road",

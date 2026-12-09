@@ -121,6 +121,10 @@
       Dr.skin = mat(0xD6A47E, 0.65); Dr.hair = mat(0x1E1714, 0.5);
       Dr.hoodie = mat(0xFAFAFA, 0.6); Dr.hoodieDark = mat(0xDADDE2, 0.7); Dr.jeans = mat(0x3A3F4A, 0.85);
       Dr.shoe = mat(0x221C18, 0.4); Dr.sole = mat(0x111, 0.6); Dr.glasses = true; Dr.coat = 0x7DA9D8; Dr.stetho = true; Dr.noHood = true; return Dr; },
+    crooner: function(){ var Cr = MATS.hoodie();    /* a retro crooner: black tuxedo, white shirt front, black bow tie, big swept hair */
+      Cr.skin = mat(0xC98F66, 0.65); Cr.skinDark = mat(0xB47A54, 0.7); Cr.hair = mat(0x141010, 0.45);
+      Cr.hoodie = mat(0x14151B, 0.55); Cr.hoodieDark = mat(0x0A0A0E, 0.5); Cr.jeans = mat(0x14151B, 0.6);
+      Cr.shoe = mat(0x0C0C0E, 0.25); Cr.sole = mat(0x050505, 0.6); Cr.coat = 0xF6F6F2; Cr.coatW = 0.12; Cr.bowtie = true; Cr.noHood = true; return Cr; },
     father: function(){ var F = MATS.hoodie();      /* the strict father: a light-blue formal shirt, dark trousers, moustache, stern brows */
       F.skin = mat(0xC4895F, 0.7); F.skinDark = mat(0xAE7550, 0.75); F.hair = mat(0x1A1513, 0.5);
       F.hoodie = mat(0xAFCBE8, 0.75); F.hoodieDark = mat(0x8EAED0, 0.75); F.jeans = mat(0x34363C, 0.85);
@@ -150,10 +154,10 @@
 
   var NECK = 0.07, NECK_W = 0.03;   /* women: a shorter neck */
                                    /* a visible neck: the head sits this much above the shoulders */
-  var V2 = {hoodie:1, rahul:1, police:1, oldman:1, woman:1, riya:1, aunty:1, neha:1, chintu:1, dadi:1, teacher:1, schoolkid:1, shopkeeper:1, doctor:1, father:1};   /* improved face and motion */
-  var BODY2 = {hoodie:1, rahul:1, police:1, oldman:1, schoolkid:1, shopkeeper:1, doctor:1, father:1};   /* shaped torso and arms */
-  var HAIR_LEN = {father:0.9, shopkeeper:0.88, doctor:0.93, schoolkid:1.05}, HAIR_SWEEP = {father:0.6, shopkeeper:-0.7, doctor:0.35, schoolkid:-0.1};
-  var HAIR2 = {hoodie:1, rahul:1, schoolkid:1, shopkeeper:1, doctor:1, father:1};                       /* hair in tapered locks */
+  var V2 = {hoodie:1, rahul:1, police:1, oldman:1, woman:1, riya:1, aunty:1, neha:1, chintu:1, dadi:1, teacher:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};   /* improved face and motion */
+  var BODY2 = {hoodie:1, rahul:1, police:1, oldman:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};   /* shaped torso and arms */
+  var HAIR_LEN = {crooner:1.22, father:0.9, shopkeeper:0.88, doctor:0.93, schoolkid:1.05}, HAIR_SWEEP = {crooner:0.55, father:0.6, shopkeeper:-0.7, doctor:0.35, schoolkid:-0.1};
+  var HAIR2 = {hoodie:1, rahul:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};                       /* hair in tapered locks */
   function build(kind){
     var outfit = null;                               /* "hoodie@3c78d8": the same character in another outfit colour */
     if(kind.indexOf('@') > 0){ outfit = parseInt(kind.split('@')[1], 16); kind = kind.split('@')[0]; }
@@ -164,7 +168,7 @@
       if(!M.sari){ M.hoodie.color.copy(oc); M.hoodieDark.color.copy(od); }           /* the top */
       else { M.sari.color.copy(oc); M.sariHex = outfit; if(M.jeans) M.jeans.color.copy(od); }   /* the sari (the blouse stays) */
     }
-    if(kind === 'rahul' || kind === 'police' || kind === 'schoolkid' || kind === 'shopkeeper' || kind === 'doctor' || kind === 'father') kind = 'hoodie';
+    if(kind === 'rahul' || kind === 'police' || kind === 'schoolkid' || kind === 'shopkeeper' || kind === 'doctor' || kind === 'father' || kind === 'crooner') kind = 'hoodie';
     if(kind === 'neha' || kind === 'dadi' || kind === 'teacher') kind = 'woman';             /* same body and face rig as Aman, his own colours */
     if(kind !== 'oldman') hairTexture(M);
     var rig = {kind:kind, v2:v2, J:{}, eyes:[], brows:[], headBias:0, spineBias:0, browBias:0, SK:null};
@@ -211,12 +215,16 @@
           var kh = mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.14, 32, 1, true), M.hoodie); kh.material = M.hoodie; kh.scale.z = 0.85; kh.position.y = -0.12; spine.add(kh); }
         if(M.belly){ var bel = sphere(0.17, M.hoodie); bel.scale.set(1.12, 1.15, 0.86); bel.position.set(0, 0.15, 0.035); spine.add(bel); }
         if(M.coat){                                    /* an open white coat: the shirt showing down the middle, lapels, pockets */
-          var shirt = mesh(new THREE.BoxGeometry(0.07, 0.36, 0.01), mat(M.coat, 0.7)); shirt.position.set(0, 0.32, 0.158); spine.add(shirt);
+          var shirt = mesh(new THREE.BoxGeometry(M.coatW || 0.07, 0.36, 0.01), mat(M.coat, 0.7)); shirt.position.set(0, 0.32, 0.158); spine.add(shirt);
           [-1,1].forEach(function(s){
             var lap = mesh(new THREE.BoxGeometry(0.035, 0.17, 0.008), M.hoodieDark); lap.position.set(0.05*s, 0.42, 0.157); lap.rotation.z = 0.25*s; spine.add(lap);
             var pk = mesh(new THREE.BoxGeometry(0.07, 0.06, 0.008), M.hoodieDark); pk.position.set(0.1*s, 0.08, 0.142); spine.add(pk);
           });
           var cl2 = mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.14, 32, 1, true), M.hoodie); cl2.scale.z = 0.86; cl2.position.y = -0.12; spine.add(cl2); }
+        if(M.bowtie){                                  /* a black bow tie at the collar */
+          var btM = mat(0x050507, 0.4), bk = sphere(0.016, btM); bk.position.set(0, 0.475, 0.16); spine.add(bk);
+          [-1,1].forEach(function(s){ var w = mesh(new THREE.ConeGeometry(0.03, 0.06, 4), btM);
+            w.rotation.z = s*Math.PI/2; w.scale.z = 0.4; w.position.set(0.032*s, 0.475, 0.158); spine.add(w); }); }
         if(M.stetho){                                  /* a stethoscope round the neck */
           var stM = mat(0x2A2D33, 0.35), ring = mesh(new THREE.TorusGeometry(0.085, 0.007, 8, 32, Math.PI*1.4), stM);
           ring.rotation.x = Math.PI/2 - 0.35; ring.rotation.z = -Math.PI*0.2 + Math.PI; ring.position.set(0, 0.475, 0.02); spine.add(ring);
@@ -1026,6 +1034,20 @@
         tg.headX = m.headX + 0.07*s(t*3.2); tg.headY = 0.12*s(t*0.9); tg.headZ = (m.headZ || 0) + 0.05*s(t*1.4);
         tg.spineX = 0.06 + 0.02*s(t*1.6); tg.spineY = 0.08*s(t*0.9);
       }
+    } else if(action === 'hair_swipe'){
+      /* lost in the song: the right hand slowly running back through the hair, the head tipped back */
+      var hs = 0.5 + 0.5*s(t*1.6);
+      tg.shRx = -2.7 - 0.15*hs; tg.shRz = -0.9; tg.elRx = -1.3 - 0.3*hs; tg.elRz = 1.2;
+      tg.shLx = -0.2; tg.shLz = 0.15; tg.elLx = -0.5;
+      tg.headX = (m.headX || 0) - 0.22 - 0.08*hs; tg.headZ = 0.12 + 0.04*s(t*0.8); tg.headY = -0.15;
+      tg.spineX = -0.06; tg.spineZ = 0.04*s(t*0.8); tg.rootY = 0.1*s(t*0.7);
+    } else if(action === 'croon'){
+      /* singing with feeling: the left hand drifting out and back, the head rolling, swaying slowly */
+      var cr = s(t*1.3);
+      tg.shLx = -0.75 + 0.2*cr; tg.shLz = 0.55 + 0.15*cr; tg.elLx = -0.9 - 0.25*cr; tg.elLz = 0.5;
+      tg.shRx = -0.25; tg.shRz = -0.12; tg.elRx = -0.6;
+      tg.headX = (m.headX || 0) - 0.16 + 0.06*s(t*1.1); tg.headZ = -0.12*cr; tg.headY = 0.12*s(t*0.6);
+      tg.spineZ = 0.06*cr; tg.rootY = -0.12*cr;
     } else if(action === 'point_laugh'){
       /* laughing at a friend on his left: points with the left arm, the right fist on the hip, bouncing */
       var bz = Math.abs(s(t*7));

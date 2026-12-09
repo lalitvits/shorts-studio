@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face", "flat_comedy_stage", "flat_mountain_top", "flat_mountain_road")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face", "flat_comedy_stage", "flat_mountain_top", "flat_mountain_road", "flat_beach_shack", "flat_night_hall")
 
 
 def _mix(c, k):
@@ -1596,13 +1596,60 @@ def _mountain_road(im, d, P, L, PW, ps, rnd):
         d.line(P(px_ - 60, y, px_ + 60, y), fill=(110, 110, 116), width=L(6))
 
 
+def _beach_shack(im, d, P, L, PW, ps, rnd):
+    """A sunny beach shack: a bright blue sky, the sea along the horizon, rows of orange beach umbrellas and
+    white loungers on the sand behind, and a big orange umbrella's canopy right overhead (they sit under it)."""
+    _sky(d, im.width, ps, [(0, (96, 170, 236)), (700, (150, 206, 246)), (1000, (196, 228, 250))])
+    _ground(d, im, ps, 960, (60, 160, 200), (90, 190, 214))                                   # the sea
+    _ground(d, im, ps, 1060, (236, 214, 170), (214, 190, 146))                                # the sand
+    g = ImageDraw.Draw(im, "RGBA")
+    for row, (y, sz) in enumerate(((900, 0.55), (980, 0.8))):                               # umbrellas behind
+        x = rnd.uniform(-100, 100)
+        while x < PW + 200:
+            w = 260 * sz
+            d.rectangle(P(x - 5 * sz, y, x + 5 * sz, y + 230 * sz), fill=(230, 230, 230))
+            d.chord(P(x - w, y - 110 * sz, x + w, y + 70 * sz), 180, 360, fill=rnd.choice(((240, 96, 30), (226, 70, 34), (250, 130, 50))),
+                    outline=(170, 60, 20), width=L(3))
+            d.rounded_rectangle(P(x - 130 * sz, y + 200 * sz, x + 130 * sz, y + 240 * sz), radius=L(8),
+                                fill=rnd.choice(((250, 250, 250), (236, 120, 150))))
+            x += w * 2 + rnd.uniform(20, 80)
+    d.polygon([tuple(P(-60, 0)), tuple(P(PW + 60, 0)), tuple(P(PW + 60, 300)), tuple(P(PW * 0.5, 460)),
+               tuple(P(-60, 300))], fill=(246, 84, 24))                                       # canopy overhead
+    for k in range(9):
+        x0 = PW * k / 8
+        d.line(P(PW * 0.5, 470, x0, 0), fill=(206, 60, 14), width=L(6))
+    g.polygon([tuple(P(-60, 280)), tuple(P(PW * 0.5, 440)), tuple(P(PW + 60, 280)), tuple(P(PW + 60, 320)),
+               tuple(P(PW * 0.5, 480)), tuple(P(-60, 320))], fill=(255, 160, 90, 160))        # the sunlit edge
+
+
+def _night_hall(im, d, P, L, PW, ps, rnd):
+    """A grand old hall at night, all in deep blue: tall arches and pillars fading into shadow, a soft spotlight
+    on the singer, small round tables in the dark and a polished floor."""
+    _sky(d, im.width, ps, [(0, (8, 14, 34)), (900, (20, 38, 78)), (1300, (14, 26, 56))])
+    g = ImageDraw.Draw(im, "RGBA")
+    for x in range(-100, PW + 300, 420):                                                     # arches and pillars
+        d.rectangle(P(x - 40, 300, x + 40, 1320), fill=(26, 44, 88))
+        d.rectangle(P(x + 60, 520, x + 340, 1320), fill=(6, 10, 26))
+        d.pieslice(P(x + 60, 380, x + 340, 660), 180, 360, fill=(6, 10, 26))
+        d.arc(P(x + 50, 370, x + 350, 670), 180, 360, fill=(40, 64, 120), width=L(10))
+    cx = PW / 2
+    for r, a in ((700, 22), (480, 26), (300, 30)):                                           # the spotlight
+        g.ellipse(P(cx - r, 820 - r, cx + r, 820 + r), fill=(90, 130, 220, a))
+    _ground(d, im, ps, 1320, (24, 40, 80), (10, 16, 36))                                      # polished floor
+    for x in range(80, PW, 520):                                                              # tables
+        d.ellipse(P(x - 90, 1400, x + 90, 1440), fill=(30, 48, 92))
+        d.rectangle(P(x - 8, 1420, x + 8, 1560), fill=(20, 32, 66))
+        d.ellipse(P(x - 50, 1550, x + 50, 1572), fill=(20, 32, 66))
+
+
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
         "flat_bathroom": _bathroom, "flat_home": _home, "flat_home_party": _home, "flat_fridge": _fridge,
         "flat_rooftop": _rooftop, "flat_rooftop_chill": _rooftop, "flat_wine_shop": _wine_shop, "flat_road": _road,
         "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court,
         "flat_tubewell_night": _tubewell_night, "flat_sea_face": _sea_face, "flat_comedy_stage": _comedy_stage,
-        "flat_mountain_top": _mountain_top, "flat_mountain_road": _mountain_road}
+        "flat_mountain_top": _mountain_top, "flat_mountain_road": _mountain_road,
+        "flat_beach_shack": _beach_shack, "flat_night_hall": _night_hall}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):
