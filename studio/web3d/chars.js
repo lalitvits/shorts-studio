@@ -158,8 +158,11 @@
   var BODY2 = {hoodie:1, rahul:1, police:1, oldman:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};   /* shaped torso and arms */
   var HAIR_LEN = {crooner:1.22, father:0.9, shopkeeper:0.88, doctor:0.93, schoolkid:1.05}, HAIR_SWEEP = {crooner:0.55, father:0.6, shopkeeper:-0.7, doctor:0.35, schoolkid:-0.1};
   var HAIR2 = {hoodie:1, rahul:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};                       /* hair in tapered locks */
+  var BANDC = [0.47, 0.3, 1.0, 1.1, 0.0, 0.1];   /* Chintu's bandage: centre y, height, top r, bottom r, z, tilt */
+  var BANDAGE_Y = 0.66, BANDAGE_R = [0.8, 0.86, 0.0], BANDAGE_TILT = 0.12;
   function build(kind){
     var outfit = null;                               /* "hoodie@3c78d8": the same character in another outfit colour */
+    var bandage = kind.indexOf('+bandage') > 0; kind = kind.replace('+bandage', '');   /* "chintu+bandage": injured, a cloth bandage round the head */
     if(kind.indexOf('@') > 0){ outfit = parseInt(kind.split('@')[1], 16); kind = kind.split('@')[0]; }
     var cctvOn = kind === 'aunty_cctv'; if(cctvOn) kind = 'aunty';   /* the CCTV-aunty gag: a camera on her head */
     var M = MATS[kind](), v2 = !!V2[kind], body2 = !!BODY2[kind], hair2 = !!HAIR2[kind], kind0 = kind; M.lip.side = THREE.DoubleSide;
@@ -787,6 +790,52 @@
       bl.visible = false; head.add(bl); FX.blush.push(bl);
     });
     rig.fx = FX;
+    if(bandage && rig.dz){                             /* Chintu: wrapped on his own head shape (unit sphere in the head group) */
+      var clothC = new THREE.MeshStandardMaterial({color:col(0xF4F1EA), roughness:0.95, side:THREE.DoubleSide});
+      var bandC = new THREE.Group(); bandC.position.set(0, BANDC[0], BANDC[4]); bandC.rotation.x = BANDC[5]; rig.dz.h.add(bandC); rig.bandage = bandC;
+      var prof = [], hb = BANDC[1]/2, th = 0.045;      /* one solid, rounded ring of cloth (a lathe of a rounded slab) */
+      for(var pi = 0; pi <= 16; pi++){ var u = pi/16, y = -hb + u*2*hb, r = BANDC[3] + (BANDC[2] - BANDC[3])*u;
+        prof.push(new THREE.Vector2(r + th*Math.sqrt(Math.max(0, 1 - Math.pow(2*u - 1, 8))), y)); }
+      for(var pj = 16; pj >= 0; pj--){ var u2 = pj/16; prof.push(new THREE.Vector2(BANDC[3] + (BANDC[2] - BANDC[3])*u2 - 0.01, -hb + u2*2*hb)); }
+      var ring = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), clothC); ring.castShadow = true; bandC.add(ring);
+      var foldM = new THREE.MeshStandardMaterial({color:col(0xD9D4C8), roughness:1});
+      [-0.07, 0.06].forEach(function(y){               /* the edges of the turns: soft creases round the band */
+        var f = new THREE.Mesh(new THREE.TorusGeometry(1, 0.006, 6, 72), foldM); f.rotation.x = Math.PI/2;
+        f.scale.setScalar(BANDC[3] + (BANDC[2] - BANDC[3])*(y/BANDC[1] + 0.5) + th - 0.002); f.position.y = y; bandC.add(f); });
+      var spotC = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshStandardMaterial({color:col(0xB3262A), roughness:0.9, transparent:true, opacity:0.8}));
+      var ra = (BANDC[2] + BANDC[3])/2 + 0.05, an = 0.35; spotC.scale.set(0.12, 0.09, 1);
+      spotC.position.set(Math.sin(an)*ra, 0.01, Math.cos(an)*ra); spotC.rotation.y = an; spotC.rotation.x = -0.15; bandC.add(spotC);
+      var knotC = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), clothC); knotC.position.set(-0.25, 0, -1.12); bandC.add(knotC);
+      [-1, 1].forEach(function(s){
+        var tl = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.38), clothC); tl.position.set(-0.25 + s*0.07, -0.2, -1.15);
+        tl.rotation.set(0.3, Math.PI, s*0.3); bandC.add(tl); });
+      bandage = false;
+    }
+    if(bandage){                                       /* a white cloth bandage wrapped round the forehead, a red spot, a knot at the back */
+      root.updateMatrixWorld(true);
+      var bb = new THREE.Box3(), vv = new THREE.Vector3();
+      head.traverse(function(o){
+        if(!o.isMesh) return; var vis = true, q = o; while(q && q !== head){ if(!q.visible) vis = false; q = q.parent; }
+        if(!vis || !o.geometry.attributes.position) return;
+        var pa = o.geometry.attributes.position;
+        for(var i = 0; i < pa.count; i += 3){ vv.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); head.worldToLocal(vv); bb.expandByPoint(vv); }
+      });
+      var hh = bb.max.y - bb.min.y, cy = bb.min.y + hh*BANDAGE_Y, rx = (bb.max.x - bb.min.x)/2*BANDAGE_R[0], rz = (bb.max.z - bb.min.z)/2*BANDAGE_R[1], czb = (bb.max.z + bb.min.z)/2 + BANDAGE_R[2];
+      var clothM = new THREE.MeshStandardMaterial({color:col(0xF4F1EA), roughness:0.95, side:THREE.DoubleSide});
+      var band = new THREE.Group(); band.position.set(0, cy, czb); band.rotation.x = BANDAGE_TILT; head.add(band); rig.bandage = band;
+      for(var lyr = 0; lyr < 3; lyr++){
+        var cyl = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.03, hh*0.075, 48, 1, true), clothM);
+        cyl.scale.set(rx*(1 + lyr*0.025), 1, rz*(1 + lyr*0.025)); cyl.position.y = (lyr - 1)*hh*0.045; cyl.rotation.y = lyr*0.7;
+        cyl.castShadow = true; band.add(cyl);
+      }
+      var spot = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshStandardMaterial({color:col(0xB3262A), roughness:0.9, transparent:true, opacity:0.85}));
+      var sa = 0.45; spot.scale.set(hh*0.05, hh*0.04, 1); spot.position.set(Math.sin(sa)*rx*1.08, hh*0.01, Math.cos(sa)*rz*1.08); spot.rotation.y = sa; band.add(spot);
+      [-1, 1].forEach(function(s){                     /* the knot's two loose ends at the back */
+        var tail = new THREE.Mesh(new THREE.PlaneGeometry(hh*0.06, hh*0.2), clothM);
+        tail.position.set(s*rx*0.25, -hh*0.08, -rz*1.06); tail.rotation.set(0.25, Math.PI, s*0.35); band.add(tail);
+      });
+      var knot = new THREE.Mesh(new THREE.SphereGeometry(hh*0.045, 12, 10), clothM); knot.position.set(0, 0, -rz*1.07); band.add(knot);
+    }
     return rig;
   }
 
@@ -1684,7 +1733,7 @@
     if(!glb && !CH[o.kind]) CH[o.kind] = build(o.kind);
     for(var k in CH) CH[k].root.visible = (k === o.kind) && !o.furnOnly;
     for(var g in GLB) GLB[g].pivot.visible = (g === o.kind) && !o.furnOnly;
-    POSE_KIND = o.kind.split('@')[0];
+    POSE_KIND = o.kind.split('@')[0].replace('+bandage', '');
     var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && (o.furn.type === 'sofa' || o.furn.type === 'seat')));
     POSE_KIND = null;
     if(o.held === 'torch' && /^(idle|talk|walk|tiptoe|look_around|explain|shiver)$/.test(o.action)){

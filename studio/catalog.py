@@ -323,7 +323,7 @@ OUTFIT_COLORS = {"": "Outfit: as the look", "red": (214, 60, 52), "blue": (60, 1
                  "yellow": (240, 196, 60), "orange": (240, 140, 50), "pink": (226, 110, 150),
                  "purple": (140, 90, 190), "white": (240, 238, 232), "black": (50, 50, 56), "grey": (140, 140, 150),
                  "brown": (150, 100, 66), "khaki": (196, 168, 110), "sky_blue": (130, 190, 236),
-                 "maroon": (130, 40, 56)}
+                 "maroon": (130, 40, 56), "olive": (92, 100, 62)}
 
 # Things a character can hold or have with them (flat cartoon style). A line's "prop" stays with the character for
 # the rest of the scene ("none" puts it away).

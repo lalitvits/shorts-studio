@@ -121,6 +121,8 @@ def char_spec(c: dict) -> dict:
         if sp.get("kind") == "3d":
             sp["fallback"]["top_color"] = OUTFIT_COLORS[o]
             sp["model"] = sp["model"].split("@")[0] + "@%02x%02x%02x" % OUTFIT_COLORS[o]   # the 3D model in that colour
+    if c.get("injured") and sp.get("kind") == "3d":   # injured: a bandage round the head
+        sp["model"] = sp["model"] + "+bandage"
     if c.get("vehicle") in ("bike", "scooter"):       # rides a motorbike / scooter in every scene (any look)
         sp["vehicle"] = c["vehicle"]
         vc = str(c.get("vehicle_color") or "")
@@ -423,6 +425,45 @@ def _dining_table(im, W, H, wide=True):
     E(-80, 100, 60, 150, (210, 214, 220, 255))                                               # a small bowl
     R(40, 190, 230, 250, 6, (30, 30, 34, 255), 3)                                            # the bill folder
     d.rectangle([cx + 60 * k, top + 202 * k, cx + 120 * k, top + 212 * k], fill=(214, 180, 90, 255))
+
+
+def _medicine_table(im, W, H, cx, k, top=None):
+    """A low wooden table across the bottom of the frame in front of an injured friend: tablet strips, a syrup bottle,
+    a pill box and a glass of water. cx: the frame x to centre it on; k: its size (1 = a close shot)."""
+    d = ImageDraw.Draw(im, "RGBA")
+    top = H - 250 * k if top is None else top
+    o = OUT + (255,)
+    lw = max(1, round(5 * k))
+    d.polygon([(cx - 620 * k, top), (cx + 620 * k, top), (cx + 720 * k, top + 70 * k), (cx - 720 * k, top + 70 * k)],
+              fill=(150, 96, 58, 255), outline=o, width=lw)                                      # the table top
+    d.rectangle([cx - 720 * k, top + 70 * k, cx + 720 * k, max(H + 10, top + 80 * k)], fill=(118, 72, 42, 255), outline=o, width=lw)
+    d.line([(cx - 700 * k, top + 110 * k), (cx + 700 * k, top + 110 * k)], fill=(96, 58, 34, 255), width=max(1, round(3 * k)))
+
+    def strip(x, y, w, h, ang, tint):                                                            # a blister strip of tablets
+        s = Image.new("RGBA", (int(w * k) + 8, int(h * k) + 8), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(s)
+        sd.rounded_rectangle([2, 2, w * k + 2, h * k + 2], radius=6 * k, fill=(214, 218, 226, 255), outline=o, width=max(1, round(3 * k)))
+        sd.rectangle([2, 2, w * k + 2, 2 + h * k * 0.22], fill=tint + (255,))
+        for i in range(2):
+            for j in range(4):
+                bx, by = 2 + w * k * (0.2 + 0.6 * i), 2 + h * k * (0.36 + 0.17 * j)
+                sd.ellipse([bx - 11 * k, by - 9 * k, bx + 11 * k, by + 9 * k], fill=(250, 250, 252, 255), outline=(150, 156, 166, 255), width=max(1, round(2 * k)))
+        s = s.rotate(ang, expand=True, resample=Image.BICUBIC)
+        im.paste(s, (int(x - s.width / 2), int(y - s.height / 2)), s)
+    strip(cx - 120 * k, top + 10 * k, 90, 190, 62, (200, 40, 50))
+    strip(cx + 10 * k, top + 20 * k, 90, 190, -70, (40, 110, 200))
+    d.rounded_rectangle([cx - 470 * k, top - 140 * k, cx - 380 * k, top + 20 * k], radius=14 * k,
+                        fill=(120, 58, 24, 235), outline=o, width=lw)                            # syrup bottle
+    d.rectangle([cx - 455 * k, top - 175 * k, cx - 395 * k, top - 138 * k], fill=(246, 246, 246, 255), outline=o, width=lw)
+    d.rectangle([cx - 465 * k, top - 90 * k, cx - 385 * k, top - 20 * k], fill=(246, 238, 220, 255))
+    d.line([(cx - 455 * k, top - 60 * k), (cx - 395 * k, top - 60 * k)], fill=(200, 40, 50, 255), width=max(1, round(5 * k)))
+    d.rectangle([cx - 340 * k, top - 60 * k, cx - 200 * k, top + 25 * k], fill=(250, 250, 250, 255), outline=o, width=lw)   # pill box
+    d.line([(cx - 340 * k, top - 30 * k), (cx - 200 * k, top - 30 * k)], fill=(40, 150, 90, 255), width=max(1, round(8 * k)))
+    d.polygon([(cx + 300 * k, top - 160 * k), (cx + 420 * k, top - 160 * k), (cx + 410 * k, top + 25 * k), (cx + 310 * k, top + 25 * k)],
+              fill=(214, 234, 244, 120), outline=o, width=lw)                                    # a glass of water
+    d.polygon([(cx + 306 * k, top - 90 * k), (cx + 414 * k, top - 90 * k), (cx + 410 * k, top + 22 * k), (cx + 310 * k, top + 22 * k)],
+              fill=(150, 200, 230, 110))
+    d.line([(cx + 325 * k, top - 145 * k), (cx + 330 * k, top + 10 * k)], fill=(255, 255, 255, 170), width=max(1, round(6 * k)))
 
 
 def _party_table(im, W, H, t, wide=True, pulse=None):
@@ -4272,6 +4313,12 @@ class FlatComposer:
             _witness_box(im, self.w, self.h, min(figs) if figs else self.h * 0.78, k)
         if bid == "flat_restaurant" and lay.get("type") in ("wide", "single"):   # the dinner table in front
             _dining_table(im, self.w, self.h, lay.get("type") == "wide")
+        if getattr(sc, "table", "") == "medicine" and lay.get("type") in ("wide", "single", "close"):
+            sitter = next((q for q in lay["actors"] if not q.get("back") and self._sits(sc, q["cid"])), None)
+            if sitter:                           # the medicines on a low table in front of the injured friend
+                fig_h = 900 * sitter["scale"] * k * self.specs[sitter["cid"]].get("height", 1.0)
+                _medicine_table(im, self.w, self.h, sitter["x"] * k + sitter.get("face", 1) * fig_h * 0.12, fig_h / 1500,
+                                top=sitter["g"] * k - fig_h * 0.26)
         if bid == "flat_home_party" and lay.get("type") in ("wide", "close"):   # coffee table + speaker in front
             _party_table(im, self.w, self.h, t, lay.get("type") == "wide", self.beat_pulse(t) if self.beats else None)
         if bid == "flat_home_party":

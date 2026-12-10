@@ -120,7 +120,8 @@ def normalize(tl: dict) -> dict:
                           outfit=c.get("outfit") if c.get("outfit") in OUTFIT_COLORS else "",
                           pillion=c.get("pillion") or None,
                           vehicle=c.get("vehicle") if c.get("vehicle") in ("bike", "scooter") else None,
-                          vehicle_color=c.get("vehicle_color") or None))
+                          vehicle_color=c.get("vehicle_color") or None,
+                          injured=bool(c.get("injured"))))
     if not chars:
         raise RenderError("Add at least one character.")
     ids = [c["id"] for c in chars]
@@ -186,6 +187,7 @@ def normalize(tl: dict) -> dict:
                                audio_from=_num(sc.get("audio_from")), audio_to=_num(sc.get("audio_to")),
                                lighting=sc.get("lighting") if sc.get("lighting") in LIGHTING else "day",
                                music=_scene_music(sc.get("music")), seconds=min(60.0, _num(sc.get("seconds")) or 0.0),
+                               table=sc.get("table") if sc.get("table") in ("medicine",) else "",
                                card=None))
     if not any(sc["cast"] for sc in scenes):
         raise RenderError("Add at least one scene with a character in it.")
@@ -197,6 +199,7 @@ def normalize(tl: dict) -> dict:
                 hook=" ".join(str(tl.get("hook") or "").split())[:80], effects=bool(tl.get("effects", True)),
                 pace="tight" if tl.get("pace") == "tight" else "normal", hook_stay=bool(tl.get("hook_stay")),
                 overlay_pos="top" if tl.get("overlay_pos") == "top" else "middle",
+                caption_pos="low" if tl.get("caption_pos") == "low" else "chest",
                 beat_sync=bool(tl.get("beat_sync")), audio_only=bool(tl.get("audio_only")),
                 landscape=tl.get("orientation") == "landscape")
 
@@ -244,6 +247,7 @@ class SceneT:
     card_sound: str = ""
     lighting: str = "day"          # day, dark (night, lights off) or phone (dark, lit by a phone screen)
     music: str = ""                # the music from this scene on ("" keeps the music, "none" stops it)
+    table: str = ""                # a table in front of whoever sits: "medicine" (tablets, syrup, water)
 
 
 def _card_seconds(sc: dict) -> float:
@@ -377,7 +381,7 @@ def build_schedule(tl: dict, clip_for) -> tuple[list, float]:
             t += secs
             continue
         st = SceneT(sc["background"], list(sc["cast"]), t, t, lighting=sc.get("lighting", "day"),
-                    music=sc.get("music", ""))
+                    music=sc.get("music", ""), table=sc.get("table", ""))
         t0 = t
         tight = tl.get("pace") == "tight"                  # snappy Shorts: shorter pauses around the lines
         t += 0.1 if tight else 0.25
@@ -490,7 +494,7 @@ def build_schedule_file(tl: dict, env: list, audio_seconds: float) -> tuple[list
                 for q, (x, y) in zip(range(k, j), fit_segments(segs, j - k, lo, hi)):
                     times[q] = (x, y)
                 k = j
-        st = SceneT(sc["background"], list(sc["cast"]), t, t, lighting=sc.get("lighting", "day"))
+        st = SceneT(sc["background"], list(sc["cast"]), t, t, lighting=sc.get("lighting", "day"), table=sc.get("table", ""))
         for idx, ln in enumerate(speech):
             sfx = get_sound(ln["sound"], by_id[ln["speaker"]]["voice"]) if ln["sound"] else None
             ls, le = times.get(idx, (ln["start"], ln["end"]))
@@ -755,9 +759,10 @@ def _chunks(words: list) -> list:
 
 
 def make_ass(sched: list, w: int, h: int, font_family: str, captions: bool = True, hook: str = "",
-             hook_end: float = 2.4, language: str = "hi", hook_stay: bool = False, overlay_top: bool = False) -> str:
+             hook_end: float = 2.4, language: str = "hi", hook_stay: bool = False, overlay_top: bool = False,
+             caption_low: bool = False) -> str:
     """Captions, the hook title and text-card titles, in one ASS subtitle file."""
-    size, outline, margin_v = int(h * 0.05), max(2, int(h * 0.006)), int(h * (0.29 if h > w else 0.07))
+    size, outline, margin_v = int(h * 0.05), max(2, int(h * 0.006)), int(h * ((0.15 if caption_low else 0.29) if h > w else 0.07))
     head = (
         "[Script Info]\nScriptType: v4.00+\n"
         f"PlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n"
@@ -1069,7 +1074,8 @@ def render_video(tl: dict, quality: str = "preview", progress=None) -> dict:
         hook_end = total if tl.get("hook_stay") else min(2.4, total)      # the title stays all video, or 2.4 s
         (work / "captions.ass").write_text(make_ass(sched, w, h, family, tl["captions"], tl["hook"], hook_end,
                                                     tl["language"], bool(tl.get("hook_stay")),
-                                                    tl.get("overlay_pos") == "top"), encoding="utf-8")
+                                                    tl.get("overlay_pos") == "top",
+                                                    tl.get("caption_pos") == "low"), encoding="utf-8")
         events = []                               # sound effects: hits, scene whooshes, the hook's pop
         if tl["effects"]:
             thrown = set(round(x, 3) for x in overlays.throw_hits(sched))
