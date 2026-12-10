@@ -496,7 +496,7 @@ def build_schedule_file(tl: dict, env: list, audio_seconds: float) -> tuple[list
                 k = j
         st = SceneT(sc["background"], list(sc["cast"]), t, t, lighting=sc.get("lighting", "day"), table=sc.get("table", ""))
         for idx, ln in enumerate(speech):
-            sfx = get_sound(ln["sound"], by_id[ln["speaker"]]["voice"]) if ln["sound"] else None
+            sfx = get_sound(ln["sound"], by_id[ln["speaker"]]["voice"]) if ln["sound"] and not tl.get("audio_only") else None
             ls, le = times.get(idx, (ln["start"], ln["end"]))
             ls, le = min(max(ls, a), b), min(max(le, a), b)
             if le <= ls:

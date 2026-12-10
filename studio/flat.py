@@ -4332,7 +4332,7 @@ class FlatComposer:
         if bid != "flat_bathroom":               # a door swinging open on "door_open": seen through the doorway
             dl = next((l for l in sc.lines if getattr(l, "sound_id", "") == "door_open" and l.start <= t < l.end), None)
             if dl is not None:
-                _doorway(im, self.w, self.h, min(1.0, max(0.0, (t - dl.start - 0.2) / 1.8)) ** 1.3)   # slow, creaking open
+                _doorway(im, self.w, self.h, min(1.0, max(0.0, (t - dl.start - 0.1) / min(1.8, max(0.6, (dl.end - dl.start) * 0.7)))) ** 1.3)   # creaking open (quicker on a short line)
         im = self._light(sc, t, im, glows)
         if kst is not None:
             im = kitchen.glow(im, kst, t, x0, y0, z, k)
