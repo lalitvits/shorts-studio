@@ -3637,6 +3637,12 @@ class FlatComposer:
             for i, cid in enumerate(cast):
                 fd = 1 if xs[i] < 540 else -1 if n > 1 else 1
                 actors.append(dict(cid=cid, view="front", x=xs[i], g=G, scale=sc_, face=fd))
+            if self._interview(sc):                            # the one answering a step back, the reporter in front
+                rep = next(l.char for l in sc.lines if getattr(l, "prop", "") == "mic")
+                for q in actors:
+                    if q["cid"] != rep:
+                        q.update(g=G - 45, scale=sc_ * 0.93)
+                actors.sort(key=lambda q: q["cid"] == rep)
             bg = (base, 1.0, False)
         elif t == "single":
             fd = side
@@ -4447,7 +4453,8 @@ class FlatComposer:
                     return 1.0, W / 2, H * 0.56
                 hk_ = act_["scale"] * self.specs[subj_].get("height", 1.0)
                 drop_ = SIT_DROP if self._seated(sc, subj_, tt) else 0
-                return 1.55, act_["x"] * k, (act_["g"] - (870 - drop_) * hk_) * k
+                zm_ = 1.95 if sg[2].get("move") == "crash" else 1.55   # a crash zoom: tight on the face
+                return zm_, act_["x"] * k, (act_["g"] - (870 - drop_) * hk_) * k
 
             def box_of(zm, fx2, fy2):
                 cw_, ch_ = W / zm, H / zm

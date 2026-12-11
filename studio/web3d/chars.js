@@ -1746,8 +1746,13 @@
       cur.shRx = 0.04 + sw; cur.shRz = 0.16; cur.elRx = -0.12; cur.elRz = 0;
       cur.shLx = 0.04 - sw; cur.shLz = -0.16; cur.elLx = -0.12; cur.elLz = 0;
     }
-    if(o.held === 'mic' && !/^(sit|lie|sleep|bed|walk|ride)/.test(o.action)){
+    if(o.held === 'mic' && /^(idle|talk|explain|look_around|think|shrug)$/.test(o.action)){
       cur.shRx = -0.95; cur.shRz = 0.32; cur.elRx = -2.05; cur.elRz = 0.45;       /* the mic up at the chin */
+    }
+    if(o.held === 'mic' && o.action === 'facepalm'){
+      /* the mic stays in the right hand, down at the side: the free left hand goes to the face */
+      cur.shLx = -1.6; cur.shLz = -0.95; cur.elLx = -2.1; cur.elLz = 0; cur.headX = 0.22 + 0.05*Math.sin(o.t*7);
+      cur.shRx = -0.35; cur.shRz = 0.12; cur.elRx = -1.1; cur.elRz = 0.2;
     }
     if(o.held === 'mic_out' && !/^(sit|lie|sleep|bed|walk|ride)/.test(o.action)){
       /* an interviewer listening: the arm reached out, the mic held up at the other person's mouth */
