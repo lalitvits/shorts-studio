@@ -143,7 +143,7 @@ def normalize(tl: dict) -> dict:
                 hold = stick.move_hold(ln.get("action"))          # an action with no words: a silent moment
             actor = ln.get("actor") if ln.get("actor") in ids and ln.get("actor") not in narrators else ""
             lines.append(dict(speaker=ln.get("speaker") if ln.get("speaker") in ids else ids[0], text=text, sound=sound,
-                              hold=hold, actor=actor, pillion=bool(ln.get("pillion")),
+                              hold=hold, actor=actor, pillion=bool(ln.get("pillion")), say=str(ln.get("say") or "").strip(),
                               actor_action=ln.get("actor_action") if ln.get("actor_action") in ACTIONS or ln.get("actor_action") == "ride" else "idle",
                               group=bool(ln.get("group")),
                               actor_emotion=ln.get("actor_emotion") if ln.get("actor_emotion") in EMOTIONS else "neutral",
@@ -324,6 +324,11 @@ def make_clip(ln: dict, ch: dict, engine: str, warnings: list | None = None) -> 
     if not ln["text"]:                              # a reaction: only the emotional sound (or a silent beat)
         return sound or silent_clip(ln.get("hold") or 1.0)
     voice = ch["voice"]
+    pitch, vrate = ch.get("voice_pitch", 0), ch.get("voice_rate", 0)
+    pl = ch.get("pillion")
+    if ln.get("pillion") and isinstance(pl, dict) and pl.get("voice"):   # said by the one riding pillion: their voice
+        voice = pl["voice"]
+        pitch, vrate = _clampi(pl.get("voice_pitch"), 0, -60, 80), _clampi(pl.get("voice_rate"), 0, -40, 60)
     if engine == "gemini" and not voice.startswith("gemini:"):        # the Gemini voice that suits this look
         g = GEMINI_FOR_LOOK.get(ch["look"])
         voice = f"gemini:{g}" if g else voice
@@ -333,8 +338,8 @@ def make_clip(ln: dict, ch: dict, engine: str, warnings: list | None = None) -> 
     elif engine == "sarvam" and not voice.startswith("sarvam:"):      # the Sarvam voice that suits this look
         s = SARVAM_FOR_LOOK.get(ch["look"])
         voice = f"sarvam:{s}" if s else voice
-    c = get_clip(ln["text"], voice, engine, emotion=ln["emotion"], voice_pitch=ch.get("voice_pitch", 0),
-                 voice_rate=ch.get("voice_rate", 0), voice_fx=ch.get("voice_fx", ""))
+    c = get_clip(ln.get("say") or ln["text"], voice, engine, emotion=ln["emotion"], voice_pitch=pitch,
+                 voice_rate=vrate, voice_fx=ch.get("voice_fx", ""))   # "say": the words as spoken (captions keep "text")
     if warnings is not None and c.warning and c.warning not in warnings:
         warnings.append(c.warning)
     return join_clips(sound, c) if sound else c     # the sound first, then the words

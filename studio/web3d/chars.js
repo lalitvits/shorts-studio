@@ -1216,7 +1216,7 @@
       tg.shLx = tg.shRx = -1.15; tg.shLz = -0.3 + c; tg.shRz = 0.3 - c; tg.elLx = tg.elRx = -0.5;
     } else if(action === 'shrug'){
       tg.shLz = 0.55; tg.shRz = -0.55; tg.elLx = tg.elRx = -1.5; tg.headZ = 0.12*s(t*3);
-    } else if(action === 'arms_crossed'){
+    } else if(action === 'arms_crossed' || action === 'turn_away'){
       tg.shLx = tg.shRx = -0.55; tg.elLx = tg.elRx = -1.8; tg.elLz = -1.1; tg.elRz = 1.1;
     } else if(action === 'stop'){
       tg.shRx = -1.45; tg.shRz = -0.15; tg.elRx = -1.25;

@@ -4194,6 +4194,8 @@ class FlatComposer:
                         pmouth=pmouth, pmood=pmood,
                         look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
         held = self._held(self._sc, a["cid"], self._t) if getattr(self, "_sc", None) is not None else None
+        if action == "turn_away" and not back:
+            rot = -1.15 * a["face"]                # sulking: turned away from them, arms crossed
         if held == "mic" and not speaking and self._mic_turn(self._sc, a["cid"], self._t):
             held = "mic_out"                    # an interviewer: the mic held out to whoever is answering
             rot = 1.05 * a["face"]                 # turned to them, the arm reaching across
