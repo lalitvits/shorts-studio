@@ -196,6 +196,7 @@ def normalize(tl: dict) -> dict:
                 tts=tl.get("tts") or "auto", audio=audio, look3d=bool(tl.get("look3d", True)),
                 captions=bool(tl.get("captions", True)), language=str(tl.get("language") or "hi"),
                 cinematic=bool(tl.get("cinematic", True)),
+                whip=bool(tl.get("whip", True)), one_take=bool(tl.get("one_take")),
                 hook=" ".join(str(tl.get("hook") or "").split())[:80], effects=bool(tl.get("effects", True)),
                 pace="tight" if tl.get("pace") == "tight" else "normal", hook_stay=bool(tl.get("hook_stay")),
                 overlay_pos="top" if tl.get("overlay_pos") == "top" else "middle",

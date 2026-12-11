@@ -3397,6 +3397,8 @@ class FlatComposer:
         self.kev = kitchen.events(sched)                  # the kadhai: frying, fire, covered (kitchen.py)
         self.bagplan = bag.plan(sched)                    # the mystery bag (bag.py)
         self.cinema = bool(tl.get("cinematic", True))     # warm grade, depth, passers-by (cinema.py)
+        self.whip = bool(tl.get("whip", True))             # a whip-pan blur at cuts between moving shots
+        self.one_take = bool(tl.get("one_take"))           # one fixed frame per scene; the camera glides to each speaker
         self.beats, self.strong = [], []                  # the camera bumps on the beat of your own audio
         if tl.get("beat_sync"):
             try:
@@ -4089,9 +4091,9 @@ class FlatComposer:
         segs = self.segments(sc)
         si = next((i for i, s in enumerate(segs) if s[0] <= t < s[1]), 0 if t < segs[0][0] else len(segs) - 1)
         seg = segs[si]
-        lkey = ("lay", id(sc), si)
+        lkey = ("lay", id(sc), 0 if self.one_take else si)
         if lkey not in self.segs:
-            self.segs[lkey] = self.layout(sc, seg[2])
+            self.segs[lkey] = self.layout(sc, (segs[0] if self.one_take else seg)[2])
         lay = self.segs[lkey]
         bid = sc.bg
         flat_bg = bid in FLAT_BACKGROUNDS
@@ -4419,6 +4421,36 @@ class FlatComposer:
             im = cinema.grade(im, t, bid in cinema.OUTDOOR)   # warm colour, sun glow, rays, dust, vignette, grain
 
         # the camera inside the shot: a move (zoom in or out, snap zoom, tilt, low angle, pan, shake) or a slow drift
+        if self.one_take:                                # one take: glide between framings on each speaker's face
+            W, H = self.w, self.h
+
+            def framing(sg, tt):
+                subj_ = sg[2].get("subj")
+                act_ = next((q for q in lay["actors"] if q["cid"] == subj_ and not q.get("back")), None)
+                if sg[2].get("move") not in ("push_in", "punch_in", "crash") or act_ is None:
+                    return 1.0, W / 2, H * 0.56
+                hk_ = act_["scale"] * self.specs[subj_].get("height", 1.0)
+                drop_ = SIT_DROP if self._seated(sc, subj_, tt) else 0
+                return 1.55, act_["x"] * k, (act_["g"] - (870 - drop_) * hk_) * k
+
+            def box_of(zm, fx2, fy2):
+                cw_, ch_ = W / zm, H / zm
+                f_ = min(1.0, max(0.0, (zm - 1.0) / 0.3)) * 0.9
+                cx_ = W / 2 + (fx2 - W / 2) * f_
+                cy_ = H * 0.56 + (fy2 - H * 0.56) * f_ * 0.8
+                bx = min(max(0.0, cx_ - cw_ / 2), W - cw_)
+                by = min(max(0.0, cy_ - ch_ * (0.5 - 0.12 * f_)), H - ch_)
+                return (bx, by, bx + cw_, by + ch_)
+            zc, fxc, fyc = framing(seg, t)
+            zc += 0.06 * min(1.0, (t - seg[0]) / max(0.5, seg[1] - seg[0]))        # a slow creep in while they talk
+            cur = box_of(zc, fxc, fyc)
+            if si > 0:
+                e_ = min(1.0, (t - seg[0]) / 0.7)
+                e_ = e_ * e_ * (3 - 2 * e_)
+                pz, pfx, pfy = framing(segs[si - 1], seg[0])
+                prev = box_of(pz + 0.06, pfx, pfy)
+                cur = tuple(p_ + (c_ - p_) * e_ for p_, c_ in zip(prev, cur))
+            return im.resize((self.w, self.h), Image.BILINEAR, box=cur)
         a0, b0 = seg[0], seg[1]
         u = min(1.0, max(0.0, (t - a0) / max(0.5, b0 - a0)))
         u = u * u * (3 - 2 * u)
@@ -4504,7 +4536,7 @@ class FlatComposer:
         x0b = min(max(0.0, cx - cw / 2), W - cw)
         y0b = min(max(0.0, cy - ch * (0.5 - 0.12 * f)), H - ch)       # zoomed in: room above the head
         box = (x0b, y0b, x0b + cw, y0b + ch)
-        if si > 0 and dt < WHIP_S and self.cinema and not self._stick_scene(sc) and \
+        if si > 0 and dt < WHIP_S and self.cinema and self.whip and not self._stick_scene(sc) and \
                 segs[si - 1][2].get("move") not in ("static", None):         # whip pan into the new shot
             e = 1 - dt / WHIP_S
             sgn = 1 if si % 2 else -1
