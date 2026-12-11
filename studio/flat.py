@@ -2906,8 +2906,100 @@ HUMAN_BOX = (-560, -1300, 660, 40)        # wide enough for a cycle beside them 
 BRAIN_BOX = (-330, -1130, 330, 40)
 
 
+def draw_sutta(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t, speaking):
+    """A talking cigarette standing on its filter: white paper, a cork-orange filter, a glowing tip with a curl of
+    smoke, thin stick arms and a face with long lashes and red lips."""
+    sway = 0.0
+    if emotion == "laughing":
+        sway = 10 * math.sin(t * 11)
+    elif emotion == "angry":
+        sway = 4 * math.sin(t * 40)
+    elif speaking:
+        sway = 6 * math.sin(t * 5)
+    pen = Pen(im, ox + sway * s * 0.4, oy, s)
+    hw, top, bot = 78, -1000 - (8 * math.sin(t * 2.0)), -6
+    fil = bot - 300                                       # where the filter meets the paper
+    # thin stick arms from the sides (body language per emotion)
+    for side, key in ((-1, "L"), (1, "R")):
+        spec = pose.get(key, ("fk", 20, -10))
+        sx, sy = side * hw, -560
+        a, e = (spec[1], spec[2]) if spec[0] == "fk" else ((40, 70) if speaking else (22, -10))
+        wave = 22 if speaking else 4
+        if emotion == "laughing":
+            a, e, wave = 25, 125 + 10 * math.sin(t * 20), 6
+        elif emotion == "angry":
+            a, e, wave = 95, 100, 12
+        elif emotion in ("shocked", "surprised", "scared"):
+            a, e, wave = 150, 20, 8
+        elif emotion in ("sad", "crying"):
+            a, e, wave = 8, 12, 3
+        elif emotion in ("proud", "bored"):
+            a, e, wave = 35, 140, 0
+        elif emotion in ("embarrassed", "in_love"):
+            a, e, wave = 55, 135, 3
+        a += wave * math.sin(t * (14 if emotion == "angry" else 6) + side)
+        elbow, hand = _fk(sx, sy, min(160, a), e, 150, 130, side)
+        pen.line([(sx, sy), elbow, hand], OUT, 9)
+        for f in (-1, 0, 1):                               # three little stick fingers
+            ang = math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]) + f * 0.5
+            pen.line([hand, (hand[0] + 34 * math.cos(ang), hand[1] + 34 * math.sin(ang))], OUT, 6)
+    # the filter (cork orange, speckled, a gold band) and the white paper
+    pen.poly([(-hw, fil), (hw, fil), (hw, bot), (-hw, bot)], (236, 150, 46), 6)
+    for i, (dx, dy) in enumerate(((-40, 60), (20, 110), (-10, 200), (45, 240), (-50, 160), (30, 40), (-25, 270))):
+        pen.circle(dx, fil + dy, 7, (196, 112, 30), 0)
+    pen.poly([(-hw, fil - 18), (hw, fil - 18), (hw, fil + 6), (-hw, fil + 6)], (226, 190, 90), 4)
+    pen.poly([(-hw, top + 40), (hw, top + 40), (hw, fil - 18), (-hw, fil - 18)], (250, 250, 248), 6)
+    pen.poly([(hw - 34, top + 44), (hw - 6, top + 44), (hw - 6, fil - 22), (hw - 34, fil - 22)], (222, 224, 228), 0)  # shade
+    # the burning tip: grey ash, an orange glow, and a curl of smoke
+    pen.poly([(-hw, top), (hw, top), (hw, top + 40), (-hw, top + 40)], (120, 118, 116), 5)
+    gl = 0.6 + 0.4 * abs(math.sin(t * 3))
+    pen.ellipse(-hw + 10, top - 14, hw - 10, top + 16, (255, int(120 + 60 * gl), 40), 4)
+    for i in range(3):
+        ph = (t * 0.6 + i / 3) % 1.0
+        sy = top - 40 - ph * 300
+        sx = 30 * math.sin(ph * 7 + i * 2)
+        v = int(215 + 30 * ph)
+        pen.circle(sx, sy, 22 + 40 * ph, (v, v, v + 4 if v < 251 else 255), 0)
+    if view == "back":
+        return
+    cfg = _face_cfg(emotion)
+    fy0 = top + 260
+    look = pose.get("eyes_dir", 0.0) or 0.3 * math.sin(t * 0.7)
+    if blink < 0.5 and cfg["eyes"] not in ("closed", "happy", "sleepy"):
+        for ex in (-36, 36):
+            pen.ellipse(ex - 30, fy0 - 36, ex + 30, fy0 + 34, (255, 255, 255))
+    _eye(pen, -36, fy0, cfg["eyes"], blink, look)
+    _eye(pen, 36, fy0, cfg["eyes"], blink, look)
+    if blink < 0.5 and cfg["eyes"] not in ("closed", "happy", "sleepy"):
+        for side in (-1, 1):                               # long lashes
+            for j in range(3):
+                x0 = side * (36 + 18 + j * 6)
+                pen.line([(x0, fy0 - 26 + j * 8), (x0 + side * 22, fy0 - 40 + j * 10)], OUT, 4)
+    _brows(pen, 0, fy0 - 48, cfg["brow"])
+    my = fy0 + 120
+    lip = (226, 48, 70)
+    if emotion == "laughing" or mouth > 0.08 or cfg["mouth"] in ("o", "laugh"):
+        op = max(mouth, 0.5 + 0.3 * abs(math.sin(t * 11)) if emotion == "laughing" else 0.35 if cfg["mouth"] == "o" else 0)
+        h = 14 + 60 * op
+        pen.ellipse(-46, my - h / 2, 46, my + h / 2, lip, 5)
+        pen.ellipse(-32, my - h / 2 + 9, 32, my + h / 2 - 9, (110, 20, 34), 0)
+        if op > 0.3:
+            pen.poly([(-28, my - h / 2 + 9), (28, my - h / 2 + 9), (24, my - h / 2 + 20), (-24, my - h / 2 + 20)],
+                     (255, 255, 255), 0)
+    else:                                                  # closed red lips: smile, frown or flat
+        curve = {"smile": 14, "smile_s": 8, "frown": -14, "cry": -18}.get(cfg["mouth"], 0)
+        up = [(-48, my - curve * 0.6), (-22, my - 16), (0, my - 8), (22, my - 16), (48, my - curve * 0.6)]
+        lo = [(48, my - curve * 0.6), (20, my + 16 - curve * 0.3), (-20, my + 16 - curve * 0.3)]
+        pen.poly(up + lo, lip, 5)
+        pen.line([(-44, my - curve * 0.6), (0, my - curve * 0.2 + 2), (44, my - curve * 0.6)], (150, 20, 40), 4)
+    if cfg["fx"]:
+        _effects(pen, cfg["fx"], 0, fy0 - 20, 120, t)
+
+
 def draw_brain(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t, speaking):
     """'My brain': a floating pink cartoon brain with a face, little devil horns, tiny arms and a soft glow."""
+    if sp.get("shape") == "sutta":
+        return draw_sutta(im, ox, oy, s, sp, view, pose, emotion, mouth, blink, t, speaking)
     bob = 18 * math.sin(t * 2.4) + (6 * math.sin(t * 9) if speaking else 0)
     if sp.get("shape") in ("apple", "pear", "mango"):  # fruits stand on the shelf (feet on the ground), little hops
         oy += 470 * s
@@ -3621,6 +3713,8 @@ class FlatComposer:
                 xs = [540 - 125, 540 + 125]
             if self._interview(sc):                            # the interviewer's mic reaches the other's mouth
                 xs = [540 - 115, 540 + 115]
+            elif n == 2 and any(getattr(l, "prop", "") == "flowers" for l in sc.lines):   # a proposal: face to face, the rose between
+                xs = [540 - 170, 540 + 170]
             hurt = [i for i, cid in enumerate(cast) if self.chars[cid].get("injured")]
             if bid in CHARPAI_BGS and hurt and n >= 3:         # the patient on his own charpai, the guests together on another
                 rest = [i for i in range(n) if i not in hurt]
@@ -4100,6 +4194,8 @@ class FlatComposer:
         if held == "mic" and not speaking and self._mic_turn(self._sc, a["cid"], self._t):
             held = "mic_out"                    # an interviewer: the mic held out to whoever is answering
             rot = 1.05 * a["face"]                 # turned to them, the arm reaching across
+        if held == "flowers" and len(self._sc.cast) >= 2 and action in ("idle", "talk", "explain", "look_around"):
+            rot = 0.85 * a["face"]                 # proposing: turned to them, the rose held out
         ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, vq, round(blink, 1), tq, str(bike), held,
               round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():

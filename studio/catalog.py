@@ -230,6 +230,8 @@ _FLAT = {
         kind="brain", shape="pear", color=(170, 200, 70), glow=(200, 240, 150), horns=False, height=0.82)),
     "flat_mango": ("Flat: Talking mango (orange-yellow, green shoulder)", False, dict(
         kind="brain", shape="mango", color=(250, 176, 40), glow=(255, 220, 120), horns=False, height=0.8)),
+    "flat_sutta": ("Flat: Talking cigarette 'sutta' (white paper, orange filter, glowing tip, red lips, long lashes)", True, dict(
+        kind="brain", shape="sutta", color=(250, 250, 248), glow=(255, 200, 150), horns=False, height=0.95)),
     "flat_dog": ("Flat: Dog (brown)", False, dict(kind="dog", color=(146, 94, 58), light=(196, 150, 104), height=1.0)),
     "flat_cat": ("Flat: Cat (grey)", False, dict(kind="cat", color=(150, 150, 160), light=(220, 220, 226), height=0.9)),
 }

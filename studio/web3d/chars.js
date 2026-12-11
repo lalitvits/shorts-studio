@@ -718,6 +718,22 @@
     P.mic = new THREE.Group();                        /* a handheld stage microphone, the head up at the mouth */
     var mh = mesh(new THREE.CylinderGeometry(0.02, 0.014, 0.2, 14), mat(0x18181c, 0.35)); mh.position.set(0, 0.02, 0.05); P.mic.add(mh);
     var mb = mesh(new THREE.SphereGeometry(0.036, 16, 12), mat(0x9aa0a8, 0.3)); mb.position.set(0, -0.1, 0.05); P.mic.add(mb);
+    P.rose = new THREE.Group();                       /* a single red rose on a long stem, held out (the head beyond the fist) */
+    (function(){
+      var stemM = mat(0x2f7d32, 0.6), petal = mat(0xd0142c, 0.45), petal2 = mat(0xa80c22, 0.5);
+      var st = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 8), stemM); st.position.set(0, -0.08, 0.05); P.rose.add(st);
+      var bud = mesh(new THREE.SphereGeometry(0.042, 16, 12), petal); bud.scale.set(1, 1.15, 1); bud.position.set(0, -0.27, 0.05); P.rose.add(bud);
+      for(var i = 0; i < 5; i++){                      /* the outer petals opening around the bud */
+        var pt = mesh(new THREE.SphereGeometry(0.03, 10, 8), i % 2 ? petal2 : petal);
+        var a = i/5*Math.PI*2; pt.scale.set(1, 1.2, 0.55);
+        pt.position.set(Math.cos(a)*0.036, -0.25, 0.05 + Math.sin(a)*0.036); pt.rotation.y = -a; P.rose.add(pt);
+      }
+      var sep = mesh(new THREE.ConeGeometry(0.03, 0.04, 6), stemM); sep.position.set(0, -0.215, 0.05); P.rose.add(sep);
+      [[-1, -0.1], [1, -0.02]].forEach(function(q){    /* two leaves on the stem */
+        var lf = mesh(new THREE.SphereGeometry(0.03, 10, 6), stemM); lf.scale.set(1.5, 0.35, 0.8);
+        lf.position.set(q[0]*0.03, q[1], 0.05); lf.rotation.z = q[0]*0.5; P.rose.add(lf);
+      });
+    })();
     P.dabba = new THREE.Group();                      /* a glass achaar jar with a red lid */
     var jar = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.17, 20), new THREE.MeshStandardMaterial({color:col('#d9a23a'), roughness:0.25, transparent:true, opacity:0.92}));
     jar.position.set(0, 0.06, 0.06); P.dabba.add(jar);
@@ -1366,7 +1382,7 @@
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
-  var HELD3D = {garbage_bag:'gbag', bag:'gbag', thaila:'jhola', jhola:'jhola', stool:'dabba', on_stool:'dabba', mic:'mic', mic_out:'mic', sabzi_bag:'jhola', tomato:'tomato', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
+  var HELD3D = {garbage_bag:'gbag', bag:'gbag', thaila:'jhola', jhola:'jhola', stool:'dabba', on_stool:'dabba', mic:'mic', mic_out:'mic', flowers:'rose', rose:'rose', sabzi_bag:'jhola', tomato:'tomato', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
     if(!want && rig.held && HELD3D[rig.held] && !CALLS[action]) want = HELD3D[rig.held];   /* something carried from a line on */
@@ -1381,6 +1397,7 @@
         q[0].quaternion.copy(pq.multiply(upq)); });
     }
     if(rig.props.mic){ rig.props.mic.rotation.set(rig.held === 'mic_out' ? MIC_TILT : 0, 0, 0); }
+    if(rig.props.rose){ rig.props.rose.rotation.set(/^(flowers|rose)$/.test(rig.held || '') ? -1.25 : 0, 0, 0); }
     var php = rig.props.phone;
     php.position.set(0, (rig.handY || -0.275) - 0.03, 0.06); php.rotation.set(action === 'sit_phone' ? Math.PI/2 : 0, 0, 0);
     if(action === 'use_phone'){
@@ -1753,6 +1770,11 @@
       /* the mic stays in the right hand, down at the side: the free left hand goes to the face */
       cur.shLx = -1.6; cur.shLz = -0.95; cur.elLx = -2.1; cur.elLz = 0; cur.headX = 0.22 + 0.05*Math.sin(o.t*7);
       cur.shRx = -0.35; cur.shRz = 0.12; cur.elRx = -1.1; cur.elRz = 0.2;
+    }
+    if(/^(flowers|rose)$/.test(o.held || '') && /^(idle|talk|explain|sad|look_around)$/.test(o.action)){
+      /* proposing: the rose held out to them the whole time, a little tremble */
+      var rw = 0.025*Math.sin(o.t*2.1);
+      cur.shRx = -1.2 + rw; cur.shRz = 0.08; cur.elRx = -0.35; cur.elRz = 0;
     }
     if(o.held === 'mic_out' && !/^(sit|lie|sleep|bed|walk|ride)/.test(o.action)){
       /* an interviewer listening: the arm reached out, the mic held up at the other person's mouth */
