@@ -325,10 +325,11 @@
     (function(){                                      /* the neck: a shaped column that moves with the head (wider than a tube,
                                                          flatter front to back, set behind the chin, flaring into the shoulders) */
       var R = woman ? 0.06 : 0.074, base = woman ? 0.44 : chintu ? 0.5 : 0.455, hy = head.position.y, bot = base - hy;
-      var pr = [[R*0.82, -0.02], [R*0.92, -0.08], [R*0.9, -0.13], [R*0.93, bot*0.55], [R*1.0, bot + 0.07], [R*1.2, bot + 0.03], [R*1.55, bot]];
+      var pr = [[R*0.82, -0.02], [R*0.92, -0.08], [R*0.9, -0.13], [R*0.93, bot*0.55], [R*0.98, bot + 0.07], [R*0.95, bot + 0.03], [R*0.85, bot]]   /* no flare: it stays inside the collar */;
       pr.sort(function(a, b){ return a[1] - b[1]; });
       var g = new THREE.LatheGeometry(pr.map(function(q){ return new THREE.Vector2(q[0], q[1]); }), 32);
-      var nm = M.skin.clone(); nm.color.multiplyScalar(0.86); var nk = mesh(g, nm);   /* a touch darker: the shade under the jaw */ nk.scale.z = 0.86; nk.position.z = -0.022; head.add(nk); rig.neck = nk;
+      var nm = M.skin.clone(); nm.color.multiplyScalar(0.86); var nk = mesh(g, nm);   /* a touch darker: the shade under the jaw */ nk.scale.z = 0.86; nk.position.set(0, hy, -0.022); spine.add(nk); rig.neck = nk;   /* on the body at the head's pivot: its base stays in the collar when the head turns */
+      if(kind0 === 'schoolkid'){ nk.scale.multiplyScalar(1.14); nk.scale.z = 0.86*1.14; }
     })();
     var skull = sphere(1, M.skin); skull.scale.set(RX, RY, RZ); head.add(skull);
     function hairLock(hM, c, a, ph, th1, sweep, rad, hang, out){   /* one tapered lock over the head (then hanging down) */
@@ -1360,6 +1361,9 @@
       rig.open.visible = false; rig.arcWrap.visible = false;
       var hx = ChintuDesign.face(rig.dz, rig.mood, cur, blinkMul, rig.t || 0);
       J.head.rotation.x += hx.hp*0.5; J.head.rotation.z += hx.hr*0.5;
+    }
+    if(rig.neck){                                     /* the neck follows part of the head's turn and nod */
+      rig.neck.rotation.set(J.head.rotation.x*0.45, J.head.rotation.y*0.5, J.head.rotation.z*0.45);
     }
     if(J.armR.hand){                                  /* jointed fingers for everyone */
       var act = rig.action || 'idle', hp = 'relax';
