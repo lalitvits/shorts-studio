@@ -3617,6 +3617,15 @@ class FlatComposer:
                         [1080 * (0.16 + 0.68 * i / (n - 1)) for i in range(n)]
             if n == 2 and self._hugs(sc):                      # an arm around the other: sitting side by side
                 xs = [540 - 125, 540 + 125]
+            hurt = [i for i, cid in enumerate(cast) if self.chars[cid].get("injured")]
+            if bid in CHARPAI_BGS and hurt and n >= 3:         # the patient on his own charpai, the guests together on another
+                rest = [i for i in range(n) if i not in hurt]
+                xs = [0.0] * n
+                for j, i in enumerate(hurt):
+                    xs[i] = 1080 * (0.14 + 0.12 * j)
+                for j, i in enumerate(rest):
+                    xs[i] = 1080 * (0.55 + 0.32 * j / max(1, len(rest) - 1))
+                sc_ = min(sc_, 0.52)
             if stove:                                          # everyone to the left of the stove
                 xs = [400] if n == 1 else [1080 * (0.13 + 0.47 * i / (n - 1)) for i in range(n)]
             elif self._bag_scene(sc):                          # everyone to the left of the bag
@@ -4144,8 +4153,21 @@ class FlatComposer:
             self._passersby(im, bid, t, x0, y0, z, k, lay["ground"], blur)
         line = next((l for l in sc.lines if l.start <= t < l.end), None)
         room3d = bid in INDOOR_3D
+        group_seat = bid in CHARPAI_BGS and any(self.chars[q["cid"]].get("injured") for q in lay["actors"])
+        if group_seat:                           # the guests share one long charpai (the patient has his own)
+            gs = [q for q in lay["actors"] if not q.get("back") and self._sits(sc, q["cid"])
+                  and not self.chars[q["cid"]].get("injured") and self.specs[q["cid"]]["kind"] in ("human", "stick", "3d")]
+            if gs:
+                u_ = min(q["scale"] for q in gs) * k
+                xs_ = [q["x"] * k for q in gs]
+                hw_units = (max(xs_) - min(xs_)) / 2 / u_ + SOFA_HW * 0.7
+                draw_charpai(im, (max(xs_) + min(xs_)) / 2, max(q["g"] for q in gs) * k, u_, width=hw_units / (SOFA_HW * 1.35))
+                for q in gs:
+                    q["_chair"] = (u_, 1.0)
         for a in lay["actors"]:                  # a sofa under everyone who sits in this scene
             sp_ = self.specs[a["cid"]]
+            if group_seat and not self.chars[a["cid"]].get("injured"):
+                continue
             if room3d and sp_["kind"] == "3d" and not a.get("back"):
                 self._furniture_3d(im, sc, a, sp_, lay, t, k)        # their 3D sofa or bed, in its place
                 continue
@@ -4156,7 +4178,7 @@ class FlatComposer:
                     else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
                     else draw_dining_chair if bid in DINING_BGS else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
-                     width=max(1.0, sp_.get("build", 1.0) ** 0.8))
+                     width=(0.8 if group_seat else 1.0) * max(1.0, sp_.get("build", 1.0) ** 0.8))
                 a["_chair"] = (u * 1.04 * sp_.get("build", 1.0) ** 0.25, max(1.0, sp_.get("build", 1.0) ** 0.8))
         glows = []                               # faces lit by a phone screen (for the dark lighting)
         figs = []                                # waist heights of the 3D people (for the rooftop parapet)
