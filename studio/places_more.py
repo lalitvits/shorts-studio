@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from .realms import OUT, _sky
 
-MORE = ("flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
+MORE = ("flat_village_aangan", "flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
         "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face", "flat_comedy_stage", "flat_mountain_top", "flat_mountain_road", "flat_beach_shack", "flat_night_hall")
 
@@ -1622,6 +1622,80 @@ def _beach_shack(im, d, P, L, PW, ps, rnd):
                tuple(P(PW * 0.5, 480)), tuple(P(-60, 320))], fill=(255, 160, 90, 160))        # the sunlit edge
 
 
+def _village_aangan(im, d, P, L, PW, ps, rnd):
+    """A village courtyard (aangan): thick mud-plastered walls with wooden beam ends, a weathered double door,
+    lamp niches and a small jaali window, a durrie over a mud platform, a kitchen alcove with hanging pots,
+    clay planters and brass and steel pots along the wall, packed earth underfoot."""
+    _sky(d, im.width, ps, [(0, (214, 222, 226)), (500, (232, 230, 222))])
+    mud, mud_d, mud_l, wood, wood_d = (196, 164, 124), (160, 128, 92), (214, 186, 148), (132, 102, 72), (96, 72, 50)
+    o = (60, 44, 30)
+    d.polygon([tuple(P(-60, 300)), tuple(P(PW * 0.62, 240)), tuple(P(PW * 0.62, 1250)), tuple(P(-60, 1250))], fill=mud)   # the house wall
+    d.rectangle(P(PW * 0.62, 470, PW + 60, 1250), fill=mud_d)                                # the kitchen side, set back
+    d.rectangle(P(PW * 0.62, 430, PW + 60, 480), fill=(150, 116, 82))                       # its roof edge
+    g = ImageDraw.Draw(im, "RGBA")
+    for _ in range(70):                                                                      # plaster patches and cracks
+        x, y = rnd.uniform(0, PW * 0.6), rnd.uniform(320, 1200)
+        r = rnd.uniform(14, 60)
+        g.ellipse(P(x - r, y - r * 0.6, x + r, y + r * 0.6), fill=(150, 116, 80, 40) if rnd.random() < 0.6 else (236, 210, 170, 50))
+    for x0, y0 in ((380, 520), (1250, 760), (300, 980)):
+        d.line([tuple(P(x0, y0)), tuple(P(x0 + 30, y0 + 50)), tuple(P(x0 + 10, y0 + 100)), tuple(P(x0 + 40, y0 + 150))], fill=mud_d, width=L(4))
+    for x in range(120, int(PW * 0.6), 330):                                                # wooden beam ends (vigas)
+        d.rounded_rectangle(P(x - 70, 270 + x * 0.0, x + 40, 300 + x * 0.0), radius=L(10), fill=wood, outline=o, width=L(3))
+    dx = PW * 0.33                                                                           # the double door
+    d.rectangle(P(dx - 190, 560, dx + 190, 1250), fill=wood_d, outline=o, width=L(6))
+    d.rectangle(P(dx - 170, 580, dx - 4, 1250), fill=(150, 120, 88), outline=o, width=L(4))
+    d.rectangle(P(dx + 4, 580, dx + 170, 1250), fill=(140, 110, 80), outline=o, width=L(4))
+    for xx in (dx - 87, dx + 87):
+        for yy in (700, 900, 1100):
+            d.rectangle(P(xx - 55, yy - 70, xx + 55, yy + 70), outline=(110, 84, 58), width=L(4))
+    d.ellipse(P(dx - 26, 880, dx - 10, 896), fill=(70, 70, 76)); d.ellipse(P(dx + 10, 880, dx + 26, 896), fill=(70, 70, 76))
+    d.rectangle(P(dx - 220, 530, dx + 220, 565), fill=wood, outline=o, width=L(4))           # the lintel
+    for nx in (dx - 420, dx + 400):                                                          # lamp niches
+        d.rounded_rectangle(P(nx - 60, 680, nx + 60, 820), radius=L(50), fill=(120, 92, 62), outline=mud_d, width=L(5))
+        d.ellipse(P(nx - 26, 770, nx + 26, 800), fill=(176, 120, 60), outline=o, width=L(3))
+    d.rectangle(P(dx + 230, 380, dx + 360, 480), fill=(90, 70, 50), outline=o, width=L(5))   # a small jaali window
+    for k in range(1, 4):
+        d.line(P(dx + 230 + 32 * k, 380, dx + 230 + 32 * k, 480), fill=(150, 120, 88), width=L(4))
+        d.line(P(dx + 230, 380 + 25 * k, dx + 360, 380 + 25 * k), fill=(150, 120, 88), width=L(4))
+    d.rectangle(P(20, 1050, 420, 1250), fill=mud_l, outline=mud_d, width=L(5))               # a mud platform with a durrie
+    d.rectangle(P(40, 980, 400, 1070), fill=(170, 50, 40), outline=o, width=L(3))
+    for k in range(6):
+        d.line(P(40, 995 + 13 * k, 400, 995 + 13 * k), fill=(230, 170, 70) if k % 2 else (40, 60, 120), width=L(4))
+    d.rounded_rectangle(P(60, 930, 220, 990), radius=L(20), fill=(186, 60, 50), outline=o, width=L(3))     # bolsters
+    d.polygon([tuple(P(60, 400)), tuple(P(190, 400)), tuple(P(200, 760)), tuple(P(50, 760))], fill=(180, 60, 48), outline=o)   # a durrie on the wall
+    for k in range(7):
+        d.line(P(58, 430 + 45 * k, 196, 430 + 45 * k), fill=(240, 190, 80), width=L(6))
+    kx = PW * 0.62                                                                           # the kitchen alcove
+    d.rectangle(P(kx + 120, 560, kx + 700, 1250), fill=(70, 52, 38))
+    d.line(P(kx + 120, 640, kx + 700, 640), fill=wood, width=L(8))
+    for i, col in enumerate(((180, 120, 60), (200, 200, 206), (170, 110, 56), (214, 170, 80))):   # hanging pots
+        px_ = kx + 190 + i * 130
+        d.line(P(px_, 640, px_, 690), fill=(40, 30, 20), width=L(3))
+        d.ellipse(P(px_ - 40, 690, px_ + 40, 770), fill=col, outline=o, width=L(3))
+    d.rectangle(P(kx + 200, 1050, kx + 600, 1180), fill=(120, 92, 62), outline=o, width=L(4))     # a low wooden shelf
+    for i in range(4):
+        d.ellipse(P(kx + 230 + i * 95, 990, kx + 300 + i * 95, 1060), fill=(196, 198, 204) if i % 2 else (190, 140, 70), outline=o, width=L(3))
+    for x in (560, 820, 1460, 1600, 1720):                                                   # clay planters along the wall
+        d.polygon([tuple(P(x - 60, 1150)), tuple(P(x + 60, 1150)), tuple(P(x + 45, 1250)), tuple(P(x - 45, 1250))], fill=(178, 92, 56), outline=o)
+        for k in range(7):
+            a = -1.3 + k * 0.43
+            d.ellipse(P(x + math.sin(a) * 70 - 26, 1060 - math.cos(a) * 60 - 16, x + math.sin(a) * 70 + 26, 1060 - math.cos(a) * 60 + 16),
+                      fill=(70, 130, 60) if k % 2 else (90, 150, 70))
+        d.line(P(x, 1150, x, 1070), fill=(60, 110, 50), width=L(5))
+    for x, col in ((1080, (200, 202, 210)), (1150, (196, 150, 70)), (1880, (200, 202, 210))):     # steel and brass pots
+        d.ellipse(P(x - 55, 1150, x + 55, 1250), fill=col, outline=o, width=L(3))
+        d.rectangle(P(x - 25, 1130, x + 25, 1160), fill=col, outline=o, width=L(3))
+    d.line(P(kx + 40, 420, PW + 60, 520), fill=(60, 50, 40), width=L(3))                     # a washing line
+    for i, col in enumerate(((60, 110, 170), (220, 200, 120), (170, 60, 70))):
+        x = kx + 140 + i * 180
+        y = 420 + (x - kx - 40) * 0.12
+        d.rectangle(P(x, y, x + 120, y + 160), fill=col)
+    _ground(d, im, ps, 1250, (206, 178, 140), (184, 154, 116))                                # packed earth
+    for _ in range(40):
+        x, y = rnd.uniform(0, PW), rnd.uniform(1270, 1900)
+        g.ellipse(P(x - 30, y - 6, x + 30, y + 6), fill=(150, 120, 86, 50))
+
+
 def _night_hall(im, d, P, L, PW, ps, rnd):
     """A grand old hall at night, all in deep blue: tall arches and pillars fading into shadow, a soft spotlight
     on the singer, small round tables in the dark and a polished floor."""
@@ -1649,7 +1723,7 @@ DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_
         "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court,
         "flat_tubewell_night": _tubewell_night, "flat_sea_face": _sea_face, "flat_comedy_stage": _comedy_stage,
         "flat_mountain_top": _mountain_top, "flat_mountain_road": _mountain_road,
-        "flat_beach_shack": _beach_shack, "flat_night_hall": _night_hall}
+        "flat_beach_shack": _beach_shack, "flat_night_hall": _night_hall, "flat_village_aangan": _village_aangan}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):

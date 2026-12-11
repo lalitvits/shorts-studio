@@ -216,6 +216,7 @@ STAND_UP = {"walk", "walk_in", "walk_out", "run_in", "run_out", "jump", "dance",
             "ride_out", "ride_cycle", "throw", "punch", "slap", "hold_jug", "turn_off_gas", "cover_kadhai"}
 
 
+CHARPAI_BGS = {"flat_village_aangan"}                 # a village courtyard: sit on a charpai
 LOG_BGS = {"flat_moon_field", "flat_tubewell_night"}            # outdoors at night: sit on a log (no daylight grading)
 LEDGE_BGS = {"flat_rooftop", "flat_sea_face"}             # a rooftop terrace: sit on the parapet ledge
 TUBEWELL_BGS = {"flat_tubewell_night"}   # fields at night: sit on the tubewell's concrete tank
@@ -466,6 +467,39 @@ def _medicine_table(im, W, H, cx, k, top=None):
     d.line([(cx + 325 * k, top - 145 * k), (cx + 330 * k, top + 10 * k)], fill=(255, 255, 255, 170), width=max(1, round(6 * k)))
 
 
+def _feast_table(im, W, H, cx, k, top):
+    """A low wooden table loaded for guests: a stack of rotis, bowls of dal, paneer, sabzi and raita, a mound of
+    rice, pakoras on a plate and glasses of lassi."""
+    d = ImageDraw.Draw(im, "RGBA")
+    o = OUT + (255,)
+    lw = max(1, round(4 * k))
+    d.polygon([(cx - 520 * k, top), (cx + 520 * k, top), (cx + 600 * k, top + 80 * k), (cx - 600 * k, top + 80 * k)],
+              fill=(176, 130, 86, 255), outline=o, width=lw)
+    d.rectangle([cx - 600 * k, top + 80 * k, cx + 600 * k, top + 130 * k], fill=(140, 100, 62, 255), outline=o, width=lw)
+    for lx in (-560, 520):
+        d.rectangle([cx + lx * k, top + 130 * k, cx + (lx + 40) * k, max(H + 10, top + 140 * k)], fill=(120, 84, 50, 255), outline=o, width=lw)
+
+    def bowl(x, y, r, food, steel=(210, 212, 218)):
+        d.ellipse([cx + (x - r) * k, top + (y - r * 0.45) * k, cx + (x + r) * k, top + (y + r * 0.45) * k], fill=steel + (255,), outline=o, width=lw)
+        d.ellipse([cx + (x - r * 0.8) * k, top + (y - r * 0.32) * k, cx + (x + r * 0.8) * k, top + (y + r * 0.28) * k], fill=food + (255,))
+    for i in range(4):                                               # the stack of rotis
+        d.ellipse([cx - 470 * k, top + (8 - i * 9) * k, cx - 270 * k, top + (58 - i * 9) * k], fill=(222, 182, 120, 255), outline=(150, 110, 60, 255), width=lw)
+    d.ellipse([cx - 120 * k, top + 0 * k, cx + 80 * k, top + 70 * k], fill=(240, 240, 236, 255), outline=o, width=lw)   # rice
+    d.ellipse([cx - 90 * k, top - 20 * k, cx + 50 * k, top + 40 * k], fill=(250, 250, 246, 255))
+    bowl(-200, 70, 62, (226, 170, 40))                               # dal
+    bowl(150, 20, 60, (200, 90, 40))                                 # paneer gravy
+    bowl(300, 70, 55, (120, 150, 50))                                # sabzi
+    bowl(40, 95, 50, (240, 236, 220))                                # raita
+    d.ellipse([cx + 330 * k, top - 30 * k, cx + 500 * k, top + 30 * k], fill=(210, 212, 218, 255), outline=o, width=lw)   # pakoras
+    for i in range(5):
+        px_ = cx + (360 + (i % 3) * 40) * k
+        py_ = top + (-14 + (i // 3) * 22) * k
+        d.ellipse([px_ - 22 * k, py_ - 14 * k, px_ + 22 * k, py_ + 14 * k], fill=(196, 130, 50, 255), outline=(140, 80, 30, 255), width=max(1, lw // 2))
+    for gx in (-540, 470):                                           # glasses of lassi
+        d.polygon([(cx + gx * k, top - 110 * k), (cx + (gx + 70) * k, top - 110 * k), (cx + (gx + 62) * k, top + 20 * k), (cx + (gx + 8) * k, top + 20 * k)],
+                  fill=(246, 240, 226, 235), outline=o)
+
+
 def _party_table(im, W, H, t, wide=True, pulse=None):
     """A low wooden coffee table at the bottom of the frame with a Bluetooth speaker on it that pulses to the beat
     (glowing purple ring, little music notes), a steel glass and a remote."""
@@ -682,6 +716,22 @@ def draw_tubewell(im, x, ground, u, width=1.0):
     pen.line([(-hw * 0.75, SEAT_TOP + 80), (-hw * 0.66, SEAT_TOP + 160), (-hw * 0.7, SEAT_TOP + 220)], wall_d, 5)
     rr(-hw, -60, hw, 0, 6, (84, 100, 70))                                           # damp moss at the foot
     rr(-hw - 26, SEAT_TOP - 30, hw + 26, SEAT_TOP + 20, 8, cap)                     # the edge they sit on
+
+
+def draw_charpai(im, x, ground, u, width=1.0):
+    """A village charpai to sit on: a wooden frame, criss-cross woven jute rope, turned legs."""
+    pen, rr = _sofa_pen(im, x, ground, u)
+    hw = SOFA_HW * width * 1.35
+    wood, wood_d, rope, rope_d = (146, 100, 58), (104, 68, 38), (206, 178, 120), (164, 134, 82)
+    for lx in (-hw + 10, hw - 50):                                   # the legs (turned, thicker in the middle)
+        rr(lx, SEAT_TOP + 10, lx + 40, 0, 10, wood_d)
+        rr(lx - 8, SEAT_TOP + 70, lx + 48, SEAT_TOP + 150, 20, wood)
+    rr(-hw - 10, SEAT_TOP - 40, hw + 10, SEAT_TOP + 30, 10, rope)    # the woven bed, seen edge-on
+    for i in range(int(hw * 2 / 40)):                                # the criss-cross weave
+        xx = -hw + i * 40
+        pen.line([(xx, SEAT_TOP - 34), (xx + 34, SEAT_TOP + 24)], rope_d, 4)
+        pen.line([(xx + 34, SEAT_TOP - 34), (xx, SEAT_TOP + 24)], rope_d, 4)
+    rr(-hw - 20, SEAT_TOP + 10, hw + 20, SEAT_TOP + 50, 8, wood)     # the side rail
 
 
 def draw_log(im, x, ground, u, width=1.0):
@@ -4101,7 +4151,7 @@ class FlatComposer:
                 continue
             if sp_["kind"] in ("human", "stick", "3d") and not a.get("back") and self._sits(sc, a["cid"]):
                 u = a["scale"] * k * sp_.get("height", 1.0)
-                seat = draw_office_chair if bid in OFFICE_BGS else draw_ledge if bid in LEDGE_BGS \
+                seat = draw_office_chair if bid in OFFICE_BGS else draw_charpai if bid in CHARPAI_BGS else draw_ledge if bid in LEDGE_BGS \
                     else draw_tubewell if bid in TUBEWELL_BGS \
                     else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
                     else draw_dining_chair if bid in DINING_BGS else draw_sofa
@@ -4166,9 +4216,9 @@ class FlatComposer:
                     elif action in self.LIE_ACTIONS:
                         furn = dict(type="bed", face=a["face"], call=action == "bed_call")
                 elif not walk and not a.get("back") and mv is None and action not in self.LIE_ACTIONS \
-                        and self._seated(sc, cid, t) and (action not in SIT_ACTIONS or bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS):
+                        and self._seated(sc, cid, t) and (action not in SIT_ACTIONS or bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS | CHARPAI_BGS):
                     furn = dict(type="seat")              # stays on the flat seat while talking, laughing, ...
-                    if bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS:
+                    if bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS | CHARPAI_BGS:
                         furn["bare"] = True               # straight on the log: no block under the hips
                 if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
                     action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along
@@ -4313,6 +4363,13 @@ class FlatComposer:
             _witness_box(im, self.w, self.h, min(figs) if figs else self.h * 0.78, k)
         if bid == "flat_restaurant" and lay.get("type") in ("wide", "single"):   # the dinner table in front
             _dining_table(im, self.w, self.h, lay.get("type") == "wide")
+        if getattr(sc, "table", "") == "feast" and lay.get("type") in ("wide", "single"):
+            guests = [q for q in lay["actors"] if not q.get("back") and self._sits(sc, q["cid"])
+                      and not self.chars[q["cid"]].get("injured")]
+            if guests:                           # the guests' spread on a low table in front of them
+                fh = max(900 * q["scale"] * k * self.specs[q["cid"]].get("height", 1.0) for q in guests)
+                gx = sum(q["x"] for q in guests) / len(guests) * k
+                _feast_table(im, self.w, self.h, gx, fh / 1500 * (1 + 0.25 * (len(guests) - 1)), max(q["g"] for q in guests) * k - fh * 0.2)
         if getattr(sc, "table", "") == "medicine" and lay.get("type") in ("wide", "single", "close"):
             sitter = next((q for q in lay["actors"] if not q.get("back") and self._sits(sc, q["cid"])), None)
             if sitter:                           # the medicines on a low table in front of the injured friend

@@ -372,6 +372,7 @@ FLAT_BACKGROUNDS = {
     "flat_bus_stop": "Flat cartoon: bus stop (shelter, passing bus)",
     "flat_highway": "Flat cartoon: highway with a speed breaker (trees, marker posts, golden hour)",
     "flat_bathroom": "Flat cartoon: bathroom (tiles, shower curtain, bucket and mug, wooden door)",
+    "flat_village_aangan": "Flat cartoon: village courtyard (mud walls, wooden door, kitchen alcove, pots and plants); people sit on charpais",
     "flat_home": "Flat cartoon: home living room (ceiling fan turning, TV playing, curtains in the breeze)",
     "flat_fridge": "Flat cartoon: inside a fridge (shelves, bottles, eggs, a bowl of chana in front)",
     "flat_home_party": "Flat cartoon: home living room with a coffee table and a Bluetooth speaker playing in front",

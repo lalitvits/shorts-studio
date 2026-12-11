@@ -187,7 +187,7 @@ def normalize(tl: dict) -> dict:
                                audio_from=_num(sc.get("audio_from")), audio_to=_num(sc.get("audio_to")),
                                lighting=sc.get("lighting") if sc.get("lighting") in LIGHTING else "day",
                                music=_scene_music(sc.get("music")), seconds=min(60.0, _num(sc.get("seconds")) or 0.0),
-                               table=sc.get("table") if sc.get("table") in ("medicine",) else "",
+                               table=sc.get("table") if sc.get("table") in ("medicine", "feast") else "",
                                card=None))
     if not any(sc["cast"] for sc in scenes):
         raise RenderError("Add at least one scene with a character in it.")
