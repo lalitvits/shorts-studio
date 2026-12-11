@@ -3619,6 +3619,8 @@ class FlatComposer:
                         [1080 * (0.16 + 0.68 * i / (n - 1)) for i in range(n)]
             if n == 2 and self._hugs(sc):                      # an arm around the other: sitting side by side
                 xs = [540 - 125, 540 + 125]
+            if self._interview(sc):                            # the interviewer's mic reaches the other's mouth
+                xs = [540 - 115, 540 + 115]
             hurt = [i for i, cid in enumerate(cast) if self.chars[cid].get("injured")]
             if bid in CHARPAI_BGS and hurt and n >= 3:         # the patient on his own charpai, the guests together on another
                 rest = [i for i in range(n) if i not in hurt]
@@ -3860,6 +3862,17 @@ class FlatComposer:
                     prop = "cycle"
         return prop
 
+    def _mic_turn(self, sc, cid, t):
+        """Someone else in the scene is talking now (or the gap since their line is short): the mic goes to them."""
+        for l in sc.lines:
+            if l.char != cid and l.char in sc.cast and l.start - 0.15 <= t < l.end + 0.2:
+                return True
+        return False
+
+    def _interview(self, sc):
+        """Two people and one of them holds a mic: they stand close, the mic between them."""
+        return len(sc.cast) == 2 and any(getattr(l, "prop", "") == "mic" for l in sc.lines)
+
     def _moved_x(self, sc, cid, a, lay, x0, z, t):
         """Where a character stands after walking up to the stove or to someone (None: where the shot puts them)."""
         if lay.get("type") not in ("wide", "single"):
@@ -4078,6 +4091,9 @@ class FlatComposer:
                         pmouth=pmouth, pmood=pmood,
                         look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
         held = self._held(self._sc, a["cid"], self._t) if getattr(self, "_sc", None) is not None else None
+        if held == "mic" and not speaking and self._mic_turn(self._sc, a["cid"], self._t):
+            held = "mic_out"                    # an interviewer: the mic held out to whoever is answering
+            rot = 1.05 * a["face"]                 # turned to them, the arm reaching across
         ck = ("3d", a["cid"], round(rot, 2), round(ppu, 1), action, emotion, mouth, vq, round(blink, 1), tq, str(bike), held,
               round(below) if below is not None else None, furn and tuple(sorted(furn.items())))
         def make():

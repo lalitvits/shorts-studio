@@ -1362,10 +1362,11 @@
     }
   }
 
+  var MICX = [-1.62, 0.12, -0.45, 0.0], MIC_TILT = -1.1;
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
                   read_book:'book', sit_read:'book', eat:'snack', sit_eat:'snack'};
-  var HELD3D = {garbage_bag:'gbag', bag:'gbag', thaila:'jhola', jhola:'jhola', stool:'dabba', on_stool:'dabba', mic:'mic', sabzi_bag:'jhola', tomato:'tomato', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
+  var HELD3D = {garbage_bag:'gbag', bag:'gbag', thaila:'jhola', jhola:'jhola', stool:'dabba', on_stool:'dabba', mic:'mic', mic_out:'mic', sabzi_bag:'jhola', tomato:'tomato', torch:'torch', tiffin:'tiffin', phone:'phone', cup:'cup', book:'book'};
   function effects(rig, action, m, t){
     var want = PROP_FOR[action];
     if(!want && rig.held && HELD3D[rig.held] && !CALLS[action]) want = HELD3D[rig.held];   /* something carried from a line on */
@@ -1379,6 +1380,7 @@
         var pq = q[1].getWorldQuaternion(new THREE.Quaternion()).invert();
         q[0].quaternion.copy(pq.multiply(upq)); });
     }
+    if(rig.props.mic){ rig.props.mic.rotation.set(rig.held === 'mic_out' ? MIC_TILT : 0, 0, 0); }
     var php = rig.props.phone;
     php.position.set(0, (rig.handY || -0.275) - 0.03, 0.06); php.rotation.set(action === 'sit_phone' ? Math.PI/2 : 0, 0, 0);
     if(action === 'use_phone'){
@@ -1746,6 +1748,11 @@
     }
     if(o.held === 'mic' && !/^(sit|lie|sleep|bed|walk|ride)/.test(o.action)){
       cur.shRx = -0.95; cur.shRz = 0.32; cur.elRx = -2.05; cur.elRz = 0.45;       /* the mic up at the chin */
+    }
+    if(o.held === 'mic_out' && !/^(sit|lie|sleep|bed|walk|ride)/.test(o.action)){
+      /* an interviewer listening: the arm reached out, the mic held up at the other person's mouth */
+      var mw = 0.02*Math.sin(o.t*1.7);
+      cur.shRx = MICX[0] + mw; cur.shRz = MICX[1]; cur.elRx = MICX[2]; cur.elRz = MICX[3];
     }
     var onStool = /^(stool|on_stool)$/.test(o.held || '') && !o.bike && !/^(sit|lie|sleep|bed)/.test(o.action);
     if(onStool){
