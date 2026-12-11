@@ -384,7 +384,14 @@ def get_clip(text: str, voice: str, engine: str = "auto", rate: str = "+0%", emo
         wav = CACHE_DIR / "tts" / f"{_key('edge3', said, voice, r, p, v)}.wav"
         if not wav.exists():
             try:
-                _edge_to_wav(said, voice, r, wav, pitch=p, volume=v)
+                for attempt in range(4):                  # the service now and then sends no audio: try again
+                    try:
+                        _edge_to_wav(said, voice, r, wav, pitch=p, volume=v)
+                        break
+                    except Exception:  # noqa: BLE001
+                        if attempt == 3:
+                            raise
+                        time.sleep(1.5 * (attempt + 1))
             except Exception as e:  # network down, service change, ...
                 if engine == "edge":
                     raise TTSError(f"Voice generation failed: {e}")
