@@ -4167,6 +4167,9 @@ class FlatComposer:
             return None
         back = a["view"] == "back"
         rot = math.pi + 0.25 if back else (1.3 * a["travel"] if a.get("travel") else 0.42 * a["face"])
+        if not back and not a.get("travel") and getattr(self, "_sc", None) is not None and len(self._sc.cast) == 1 \
+                and action not in ("walk", "run", "walk_in", "walk_out", "run_in", "run_out"):
+            rot = 0.0                              # alone in the scene: talking straight to the camera
         if not back and sp.get("vehicle") and getattr(self, "_bid", "") == road_side.BID:
             rot = 1.45                             # riding along the side-on road: seen from the side
             if action in ("idle", "talk", "explain", "ride_cycle"):
