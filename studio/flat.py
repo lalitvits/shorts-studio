@@ -4596,9 +4596,12 @@ class FlatComposer:
             zoom = 1.0 + 0.24 * u
         elif mv == "pull_out":
             zoom = 1.24 - 0.22 * u
-        elif mv in ("punch_in", "crash"):
+        elif mv == "punch_in":
             e = min(1.0, dt / 0.2)
             zoom = 1.0 + 0.22 * (1 - (1 - e) ** 3) + 0.03 * u
+        elif mv == "crash":                              # a crash zoom: slammed in tight on the face, then creeping closer
+            e = min(1.0, dt / 0.25)
+            zoom = 1.0 + 0.9 * (1 - (1 - e) ** 3) + 0.12 * u
         elif mv == "punch_out":
             e = min(1.0, dt / 0.25)
             zoom = 1.25 - 0.23 * (1 - (1 - e) ** 3)
@@ -4655,6 +4658,8 @@ class FlatComposer:
         f = min(1.0, max(0.0, (zoom - 1.0) / 0.3)) * 0.9  # the closer in, the more the face is centred
         cx = W / 2 + (fx_ - W / 2) * f + pan * W + jx
         cy = H * 0.56 + (fy_ - H * 0.56) * f * 0.8 + low * H + jy
+        if mv == "crash" and act is not None and not wide_group:   # the face itself in the middle of the frame
+            cy = H * 0.56 + (fy_ - H * 0.56) * min(1.0, (zoom - 1.0) / 0.5) + jy
         x0b = min(max(0.0, cx - cw / 2), W - cw)
         y0b = min(max(0.0, cy - ch * (0.5 - 0.12 * f)), H - ch)       # zoomed in: room above the head
         box = (x0b, y0b, x0b + cw, y0b + ch)

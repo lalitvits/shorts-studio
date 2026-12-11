@@ -1133,6 +1133,12 @@
       tg.shLx = -0.35 - 0.25*dn; tg.shLz = 0.55 + 0.35*dn; tg.elLx = -0.8 - 0.5*dn; tg.elLz = 0.6;
       tg.rootY = 0.12*ps; tg.spineZ = 0.08*ps; tg.headZ = -0.08*ps; tg.headX = (m.headX || 0) - 0.1;
       tg.bodyY = 0.015*Math.abs(s(t*6.4)); tg.hipLx = 0.12*up; tg.kneeLx = 0.25*up; tg.hipRx = 0.12*dn; tg.kneeRx = 0.25*dn;
+    } else if(action === 'wag_finger'){
+      /* scolding: the forearm up beside the face, index finger raised and wagging, a stern little head shake */
+      var wg = s(t*9);
+      tg.shRx = -1.0; tg.shRz = -0.95; tg.elRx = -1.6; tg.elRz = 0.3*wg;
+      tg.shLx = 0.05; tg.shLz = 0.12; tg.elLx = -0.15;
+      tg.headY = -0.06*wg; tg.headX = (m.headX || 0) - 0.05;
     } else if(action === 'point'){
       tg.shRx = -1.25; tg.shRz = -0.55; tg.elRx = -0.1 + 0.08*s(t*5); tg.headY = 0;
       tg.shLx = -0.35; tg.shLz = 0.18; tg.elLx = -1.3;
@@ -1369,7 +1375,7 @@
       var act = rig.action || 'idle', hp = 'relax';
       if(PROP_FOR[act] || (rig.held && HELD3D[rig.held] && !PROP_FOR[act])) hp = 'grip';
       else if(act === 'wave' || act === 'cheer' || act === 'shrug' || act === 'talk' || act === 'explain') hp = 'open';
-      else if(act === 'point') hp = 'point';
+      else if(act === 'point' || act === 'wag_finger') hp = 'point';
       else if(act === 'thumbs_up') hp = 'thumb';
       else if(act === 'clap' || act === 'facepalm' || act === 'namaste' || act === 'folded_hands') hp = 'flat';
       else if(act === 'forehead_slap' || act === 'hit_head' || act === 'hands_up') hp = 'flat';
