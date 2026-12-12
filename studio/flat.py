@@ -3716,7 +3716,7 @@ class FlatComposer:
                 xs = [540 - 125, 540 + 125]
             hugger = self._side_hugger(sc) if n == 2 else None
             if hugger:                                         # an arm round the friend: shoulder to shoulder
-                xs = [540 - 105, 540 + 105]
+                xs = [540 - 92, 540 + 92]
             if self._interview(sc):                            # the interviewer's mic reaches the other's mouth
                 xs = [540 - 115, 540 + 115]
             elif n == 2 and any(getattr(l, "prop", "") == "flowers" for l in sc.lines):   # a proposal: face to face, the rose between

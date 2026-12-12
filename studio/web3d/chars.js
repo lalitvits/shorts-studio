@@ -1393,7 +1393,7 @@
     }
   }
 
-  var HUGA = [-0.15, 1.68, -0.15, -0.85];
+  var HUGA = [-0.1, 1.72, 0.9, -0.45];
   var MICX = [-1.62, 0.12, -0.45, 0.0], MIC_TILT = -1.1;
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
