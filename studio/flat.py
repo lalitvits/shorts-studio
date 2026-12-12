@@ -3748,8 +3748,13 @@ class FlatComposer:
                     if q["cid"] != rep:
                         q.update(g=G - 45, scale=sc_ * 0.93)
                 actors.sort(key=lambda q: q["cid"] == rep)
-            if n == 2 and hugger:                             # the one hugging in front, their arm over the friend
-                actors.sort(key=lambda q: q["cid"] == hugger)
+            if n == 2 and hugger:                             # the one hugging a step behind, the arm behind the
+                for q in actors:                              # friend's neck (only the hand shows, over the shoulder)
+                    if q["cid"] == hugger:
+                        q.update(g=G - 18, hug=True)
+                    elif q["g"] == G:
+                        q["hugged"] = True
+                actors.sort(key=lambda q: 0 if q["g"] < G - 100 else 1 if q.get("hug") else 2)
             bg = (base, 1.0, False)
         elif t == "single":
             fd = side
@@ -3914,6 +3919,30 @@ class FlatComposer:
         if lay.get("type") == "single" and len(lay["actors"]) == 1:   # alone on screen: big and centred
             a = dict(a, scale=0.72, x=PX0 + 1080 * 0.66, g=a["g"] - 160)
         return a
+
+    @staticmethod
+    def _hand_over(im, hug, spr, fx, fy, fcx):
+        """Put the hugger's hand back on top of the friend drawn over them: only what lies past the friend's
+        neck on the far side, at shoulder height (the arm itself stays hidden behind the friend's head)."""
+        hs, hx, hy, hcx = hug
+        fb = spr.getchannel("A").getbbox()
+        if not fb:
+            return
+        hh = fb[3] - fb[1]
+        d = 1 if fcx > hcx else -1
+        x0 = fcx + d * 0.085 * hh                      # past the friend's neck, toward the far shoulder
+        top, bot = fy + fb[1] + 0.12 * hh, fy + fb[1] + 0.36 * hh
+        L, R = (x0, x0 + 0.3 * hh) if d > 0 else (x0 - 0.3 * hh, x0)
+        box = tuple(round(v) for v in (L - hx, top - hy, R - hx, bot - hy))
+        box = (max(0, box[0]), max(0, box[1]), min(hs.width, box[2]), min(hs.height, box[3]))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            return
+        part = hs.crop(box)
+        w = part.width
+        ramp = Image.linear_gradient("L").rotate(90 if d > 0 else -90).resize((w, part.height))   # the sleeve fades
+        ramp = ramp.point(lambda v: min(255, v * 3))                                              # in from the neck
+        al = ImageChops.multiply(part.getchannel("A"), ramp)
+        im.paste(part, (hx + box[0], hy + box[1]), al)
 
     def _side_hugger(self, sc):
         """Who puts an arm round the friend standing beside them in this scene (None: nobody)."""
@@ -4328,6 +4357,7 @@ class FlatComposer:
                 a["_chair"] = (u * 1.04 * sp_.get("build", 1.0) ** 0.25, max(1.0, sp_.get("build", 1.0) ** 0.8))
         glows = []                               # faces lit by a phone screen (for the dark lighting)
         figs = []                                # waist heights of the 3D people (for the rooftop parapet)
+        hug_hand = None                          # the hugger's picture: the hand goes back on top of the friend
         for a in lay["actors"]:
             cid = a["cid"]
             sp = self.specs[cid]
@@ -4395,6 +4425,11 @@ class FlatComposer:
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)
+                    if a.get("hug"):
+                        hug_hand = (spr, round(a["x"] * k - ax), round(a["g"] * k - ay), a["x"] * k)
+                    elif hug_hand is not None and a.get("hugged"):
+                        self._hand_over(im, hug_hand, spr, round(a["x"] * k - ax), round(a["g"] * k - ay), a["x"] * k)
+                        hug_hand = None
                     if bid in ("flat_rooftop_day", "flat_court"):          # where the parapet / rail goes in front
                         fb = spr.getchannel("A").getbbox()
                         if fb:
