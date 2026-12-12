@@ -3930,7 +3930,7 @@ class FlatComposer:
             return
         hh = fb[3] - fb[1]
         d = 1 if fcx > hcx else -1
-        x0 = fcx + d * 0.085 * hh                      # past the friend's neck, toward the far shoulder
+        x0 = fcx + d * 0.04 * hh                       # past the friend's neck, toward the far shoulder
         top, bot = fy + fb[1] + 0.12 * hh, fy + fb[1] + 0.36 * hh
         L, R = (x0, x0 + 0.3 * hh) if d > 0 else (x0 - 0.3 * hh, x0)
         box = tuple(round(v) for v in (L - hx, top - hy, R - hx, bot - hy))
@@ -3940,7 +3940,7 @@ class FlatComposer:
         part = hs.crop(box)
         w = part.width
         ramp = Image.linear_gradient("L").rotate(90 if d > 0 else -90).resize((w, part.height))   # the sleeve fades
-        ramp = ramp.point(lambda v: min(255, v * 3))                                              # in from the neck
+        ramp = ramp.point(lambda v: min(255, v * 2.2))                                              # in from the neck
         al = ImageChops.multiply(part.getchannel("A"), ramp)
         im.paste(part, (hx + box[0], hy + box[1]), al)
 
