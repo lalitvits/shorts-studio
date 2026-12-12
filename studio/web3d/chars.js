@@ -1652,7 +1652,7 @@
     if(!FURN) FURN = buildFurniture();
     var f = o.furn, S = FURN.sofa, B = FURN.bed;
     S.visible = B.visible = false;
-    if(!f || f.type === 'seat') return 0;          /* 'seat': sitting on a flat-drawn seat (log, chair, sofa) */
+    if(!f || f.type === 'seat' || f.type === 'car') return 0;   /* 'car': on a flat-drawn car seat, no stool; 'seat': sitting on a flat-drawn seat (log, chair, sofa) */
     if(f.type === 'sofa'){                             /* the sitter's hips (the origin) rest on the seat */
       S.visible = true; S.position.set(0, 0, 0); S.rotation.set(0, 0, 0);
       return 1.2;

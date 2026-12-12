@@ -386,6 +386,7 @@ FLAT_BACKGROUNDS = {
     "flat_moon_field": "Flat cartoon: open field on a full-moon night (huge moon, bare tree, dry grass); people sit on logs",
     "flat_beach_shack": "Flat cartoon: a sunny beach shack under big orange umbrellas, loungers, the sea behind",
     "flat_night_hall": "Flat cartoon: a grand old hall at night in deep blue (arches, a spotlight, small tables)",
+    "flat_car": "Flat cartoon: inside a parked car by day (side window onto a parking lot, door panel); sitters get a car seat",
     "flat_comedy_stage": "Flat cartoon: a stand-up comedy stage (dark wall, big lit wooden frame, blue LED strip, footlights)",
     "flat_mountain_top": "Flat cartoon: a misty Himalayan hilltop with a rocky summit and drifting fog",
     "flat_mountain_road": "Flat cartoon: a high mountain road (Ladakh-like) with snowy peaks, a rock cliff and a winding road",

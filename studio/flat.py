@@ -220,6 +220,7 @@ CHARPAI_BGS = {"flat_village_aangan"}                 # a village courtyard: sit
 LOG_BGS = {"flat_moon_field", "flat_tubewell_night"}            # outdoors at night: sit on a log (no daylight grading)
 LEDGE_BGS = {"flat_rooftop", "flat_sea_face"}             # a rooftop terrace: sit on the parapet ledge
 TUBEWELL_BGS = {"flat_tubewell_night"}   # fields at night: sit on the tubewell's concrete tank
+CAR_BGS = {"flat_car"}                    # a seated character here gets a car seat
 DINING_BGS = {"flat_restaurant"}         # a seated character here gets a wooden dining chair
 OFFICE_BGS = {"flat_office", "office"}     # a seated character here gets a boss's chair and a desk
 
@@ -648,6 +649,20 @@ def draw_dining_chair(im, x, ground, u, width=1.0):
         rr(sx * hw - 18, -730, sx * hw + 18, SEAT_TOP - 20, 8, wood)
     rr(-hw, SEAT_TOP - 20, hw, SEAT_TOP + 50, 14, wood)              # seat frame
     rr(-hw + 20, SEAT_TOP - 40, hw - 20, SEAT_TOP + 10, 18, pad)     # seat pad
+
+
+def draw_car_seat(im, x, ground, u, width=1.0):
+    """In a car: a black leather bucket seat, its back with stitched panels and a headrest behind the head."""
+    pen, rr = _sofa_pen(im, x, ground, u)
+    hw = SOFA_HW * width * 0.8
+    blk, blk2, sew = (34, 34, 38), (48, 48, 54), (80, 80, 88)
+    for sx in (-0.16, 0.16):                                         # headrest posts
+        rr(sx * hw - 8, -700, sx * hw + 8, -600, 4, (150, 150, 156))
+    rr(-hw * 0.38, -830, hw * 0.38, -680, 50, blk)                  # headrest
+    rr(-hw, -640, hw, SEAT_TOP + 10, 60, blk)                       # the back
+    for sx in (-0.5, 0.0, 0.5):
+        rr(sx * hw - 6, -590, sx * hw + 6, SEAT_TOP - 30, 4, sew)
+    rr(-hw * 1.05, SEAT_TOP - 40, hw * 1.05, SEAT_TOP + 70, 30, blk2)  # the cushion
 
 
 def _doorway(im, w, h, u):
@@ -4216,6 +4231,8 @@ class FlatComposer:
         if not back and not a.get("travel") and getattr(self, "_sc", None) is not None and len(self._sc.cast) == 1 \
                 and action not in ("walk", "run", "walk_in", "walk_out", "run_in", "run_out"):
             rot = 0.0                              # alone in the scene: talking straight to the camera
+        if not back and furn and furn.get("type") == "car":
+            rot = 0.6                              # in the driver's seat, turned round to talk to us
         if not back and sp.get("vehicle") and getattr(self, "_bid", "") == road_side.BID:
             rot = 1.45                             # riding along the side-on road: seen from the side
             if action in ("idle", "talk", "explain", "ride_cycle"):
@@ -4351,7 +4368,7 @@ class FlatComposer:
                 seat = draw_office_chair if bid in OFFICE_BGS else draw_charpai if bid in CHARPAI_BGS else draw_ledge if bid in LEDGE_BGS \
                     else draw_tubewell if bid in TUBEWELL_BGS \
                     else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
-                    else draw_dining_chair if bid in DINING_BGS else draw_sofa
+                    else draw_dining_chair if bid in DINING_BGS else draw_car_seat if bid in CAR_BGS else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
                      width=(0.8 if group_seat else 1.0) * max(1.0, sp_.get("build", 1.0) ** 0.8))
                 a["_chair"] = (u * 1.04 * sp_.get("build", 1.0) ** 0.25, max(1.0, sp_.get("build", 1.0) ** 0.8))
@@ -4418,6 +4435,8 @@ class FlatComposer:
                     furn = dict(type="seat")              # stays on the flat seat while talking, laughing, ...
                     if bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS | CHARPAI_BGS:
                         furn["bare"] = True               # straight on the log: no block under the hips
+                elif bid in CAR_BGS and not walk and not a.get("back") and self._seated(sc, cid, t):
+                    furn = dict(type="car")               # on the drawn car seat: no stool under the hips
                 if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
                     action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along
                 spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn, vq,

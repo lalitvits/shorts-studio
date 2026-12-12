@@ -19,7 +19,7 @@ from .realms import OUT, _sky
 
 MORE = ("flat_village_aangan", "flat_chai_tapri", "flat_sabzi_mandi", "flat_airport", "flat_bus_stop", "flat_white", "flat_doodle",
         "flat_highway", "flat_bathroom", "flat_home", "flat_home_party", "flat_fridge", "flat_rooftop", "flat_rooftop_chill", "flat_wine_shop", "flat_road",
-        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face", "flat_comedy_stage", "flat_mountain_top", "flat_mountain_road", "flat_beach_shack", "flat_night_hall")
+        "flat_bonfire", "flat_restaurant", "flat_rooftop_day", "flat_moon_field", "flat_court", "flat_court_dock", "flat_tubewell_night", "flat_sea_face", "flat_comedy_stage", "flat_mountain_top", "flat_mountain_road", "flat_beach_shack", "flat_night_hall", "flat_car")
 
 
 def _mix(c, k):
@@ -1715,6 +1715,50 @@ def _night_hall(im, d, P, L, PW, ps, rnd):
         d.rectangle(P(x - 8, 1420, x + 8, 1560), fill=(20, 32, 66))
         d.ellipse(P(x - 50, 1550, x + 50, 1572), fill=(20, 32, 66))
 
+def _car(im, d, P, L, PW, ps, rnd):
+    """Inside a car parked in an open lot, by day: the beige roof lining with a grab handle, a wide side window
+    with trees, a wall and parked cars outside, the window pillars, the dark door panel with an armrest and
+    speaker, and a grey carpet floor."""
+    _sky(d, im.width, ps, [(0, (196, 186, 170)), (300, (214, 206, 192)), (420, (204, 196, 182))])   # roof lining
+    d.rounded_rectangle(P(PW / 2 - 160, 250, PW / 2 + 160, 300), radius=L(20), fill=(176, 166, 150), outline=OUT, width=L(4))
+    for x in (PW / 2 - 140, PW / 2 + 140):                                                    # grab handle clips
+        d.rectangle(P(x - 20, 230, x + 20, 270), fill=(150, 140, 126))
+    wx0, wx1, wy0, wy1 = 120, PW - 120, 360, 900                                               # the side window
+    d.rounded_rectangle(P(wx0 - 40, wy0 - 40, wx1 + 40, wy1 + 30), radius=L(90), fill=(38, 38, 42))
+    win = Image.new("RGB", im.size)
+    w_ = ImageDraw.Draw(win)
+    _sky(w_, im.width, ps, [(wy0, (176, 206, 226)), (720, (220, 232, 236))])
+    for x in range(wx0 - 100, wx1 + 100, 150):                                                # trees
+        r = rnd.uniform(70, 120)
+        w_.ellipse(P(x - r, 600 - r * 1.2, x + r, 640 + r * 0.3), fill=rnd.choice(((92, 140, 80), (76, 124, 70), (108, 152, 88))))
+    w_.rectangle(P(wx0, 660, wx1, 740), fill=(198, 190, 176))                                 # boundary wall
+    w_.rectangle(P(wx0, 740, wx1, wy1), fill=(150, 150, 152))                                 # the parking lot
+    for j, x in enumerate(range(wx0 + 60, wx1, 520)):                                        # parked cars
+        col = ((214, 216, 220), (120, 30, 34), (40, 44, 52), (232, 232, 234), (70, 90, 130))[j % 5]
+        w_.rounded_rectangle(P(x, 760, x + 400, 860), radius=L(30), fill=col, outline=OUT, width=L(4))
+        w_.rounded_rectangle(P(x + 70, 700, x + 320, 780), radius=L(30), fill=col, outline=OUT, width=L(4))
+        w_.rectangle(P(x + 100, 715, x + 290, 770), fill=(150, 180, 200))
+        for wx in (x + 80, x + 320):
+            w_.ellipse(P(wx - 36, 830, wx + 36, 900), fill=(30, 30, 34))
+    m = Image.new("L", im.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle(P(wx0, wy0, wx1, wy1), radius=L(70), fill=255)
+    im.paste(win, (0, 0), m)
+    g = ImageDraw.Draw(im, "RGBA")
+    g.polygon(P(wx0 + 300, wy0, wx0 + 480, wy0, wx0 + 160, wy1, wx0 + 40, wy1),
+              fill=(255, 255, 255, 46))                                                       # glare on the glass
+    for x in (PW * 0.36, PW * 0.68):                                                          # window pillars
+        d.polygon(P(x - 40, wy0 - 40, x + 40, wy0 - 40, x + 70, wy1 + 30, x - 70, wy1 + 30),
+                  fill=(44, 44, 48), outline=OUT)
+    d.rectangle(P(0, wy1 + 30, PW, 1320), fill=(56, 54, 58))                                   # door panel
+    d.rectangle(P(0, wy1 + 30, PW, wy1 + 70), fill=(70, 68, 72))
+    d.rounded_rectangle(P(80, 1040, PW - 80, 1100), radius=L(26), fill=(84, 74, 70), outline=OUT, width=L(4))   # armrest
+    for x in range(300, PW, 900):                                                             # door handles, speakers
+        d.rounded_rectangle(P(x, 960, x + 150, 1000), radius=L(14), fill=(170, 170, 176), outline=OUT, width=L(3))
+        d.ellipse(P(x + 260, 1150, x + 420, 1300), fill=(36, 36, 40), outline=OUT, width=L(4))
+        for r in (50, 25):
+            d.ellipse(P(x + 340 - r, 1225 - r, x + 340 + r, 1225 + r), outline=(70, 70, 76), width=L(3))
+    _ground(d, im, ps, 1320, (86, 84, 88), (60, 58, 62))                                       # carpet
+
 
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,
         "flat_bus_stop": _bus_stop, "flat_white": _white, "flat_doodle": _doodle, "flat_highway": _highway,
@@ -1723,7 +1767,7 @@ DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_
         "flat_bonfire": _bonfire, "flat_restaurant": _restaurant, "flat_rooftop_day": _rooftop_day, "flat_moon_field": _moon_field, "flat_court": _court, "flat_court_dock": _court,
         "flat_tubewell_night": _tubewell_night, "flat_sea_face": _sea_face, "flat_comedy_stage": _comedy_stage,
         "flat_mountain_top": _mountain_top, "flat_mountain_road": _mountain_road,
-        "flat_beach_shack": _beach_shack, "flat_night_hall": _night_hall, "flat_village_aangan": _village_aangan}
+        "flat_beach_shack": _beach_shack, "flat_night_hall": _night_hall, "flat_village_aangan": _village_aangan, "flat_car": _car}
 
 
 def draw(bid, im, d, P, L, PW, ps, rnd):
