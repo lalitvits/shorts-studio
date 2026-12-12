@@ -1715,11 +1715,58 @@ def _night_hall(im, d, P, L, PW, ps, rnd):
         d.rectangle(P(x - 8, 1420, x + 8, 1560), fill=(20, 32, 66))
         d.ellipse(P(x - 50, 1550, x + 50, 1572), fill=(20, 32, 66))
 
+CAR_PIC = dict(name="car_interior", seat_x=400, scale=1.0, dy=0, char=1.35)
+
+
+CAR_FRONT = [(0, 400), (130, 420), (225, 545), (250, 630), (420, 615), (445, 605), (525, 612), (545, 648),
+             (700, 655), (780, 768), (0, 768)]      # the passenger seat, armrest, cup and console: in front of the driver
+
+
+def car_front_units():
+    """CAR_FRONT in world units (where the picture is painted)."""
+    from PIL import Image as _I
+    f = car_picture_file()
+    if f is None:
+        return None
+    with _I.open(f) as pic:
+        h = pic.height
+    k = 1920 / h * CAR_PIC["scale"]
+    ox = 1300 - CAR_PIC["seat_x"] * k
+    return [(ox + x * k * h / 768, CAR_PIC["dy"] + y * k * h / 768) for x, y in CAR_FRONT]
+
+
+def car_picture_file():
+    from .backgrounds import MY_DIR, SUPPORTED
+    return next((MY_DIR / (CAR_PIC["name"] + e) for e in SUPPORTED if (MY_DIR / (CAR_PIC["name"] + e)).is_file()), None)
+
+
+def _car_picture(im, ps):
+    """my_backgrounds/car_interior.*: an empty car picture painted in, its driver's seat at the middle of the view
+    (so whoever sits there sits in it). False when there is none."""
+    f = car_picture_file()
+    if f is None:
+        return False
+    pic = Image.open(f).convert("RGB")
+    k = 1920 / pic.height * CAR_PIC["scale"]                          # picture px -> world units
+    W, H = round(pic.width * k * ps), round(pic.height * k * ps)
+    ox = (1300 - CAR_PIC["seat_x"] * k) * ps
+    oy = CAR_PIC["dy"] * ps
+    big = pic.resize((W, H), Image.LANCZOS)
+    im.paste(big.crop((0, 0, W, H)), (round(ox), round(oy)))
+    if ox > 0:                                                         # the edges: stretch the picture's own border
+        im.paste(big.crop((0, 0, 1, H)).resize((round(ox) + 1, H)), (0, round(oy)))
+    if ox + W < im.width:
+        im.paste(big.crop((W - 1, 0, W, H)).resize((im.width - round(ox + W) + 1, H)), (round(ox + W) - 1, round(oy)))
+    return True
+
+
 def _car(im, d, P, L, PW, ps, rnd):
     """Inside a car on a sunny coastal drive, seen from the passenger seat: a tan roof lining with a dome light,
     the driver's side window onto the sea and a guard rail, the slanted pillar, a wide windshield onto a winding
     road, green hills and palm trees, a rear-view mirror with fuzzy dice, and a tan dashboard with round gauges,
     vents and a radio."""
+    if _car_picture(im, ps):                                                                 # the user's own picture
+        return
     tan, tan_d, tan_l = (204, 170, 128), (170, 134, 94), (222, 194, 156)
     _sky(d, im.width, ps, [(0, tan_l), (260, tan)])                                           # roof lining
     d.rounded_rectangle(P(1050, 90, 1350, 150), radius=L(20), fill=(236, 220, 190), outline=OUT, width=L(4))   # dome light

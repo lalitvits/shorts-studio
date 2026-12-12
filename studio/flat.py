@@ -24,7 +24,7 @@ from .catalog import BUILD_VALUES, FLAT_BACKGROUNDS, HEIGHT_VALUES, LOOKS, OUTFI
 from .places import PLACES, animate as animate_place, draw_static as draw_place
 from .realms import REALMS, animate as animate_realm, draw_static as draw_realm
 from .rig import KEEP_EMOTION, PERSISTENT, SIT_ACTIONS, blink_amount
-from . import bag, cinema, kitchen, road_side, stick
+from . import bag, cinema, kitchen, places_more, road_side, stick
 from .three_d import INDOOR as INDOOR_3D, ROOMS as ROOMS_3D
 
 OUT = (36, 31, 32)          # outline colour
@@ -46,7 +46,7 @@ def set_orientation(landscape: bool) -> None:
     _panorama.cache_clear()
 STRONG = {"angry", "shocked", "surprised", "crying", "laughing", "scared", "excited"}
 # where the camera looks in a place whose key part must stay in view (picture x): next to the bathroom door
-VIEW_CENTRE = {"flat_bathroom": 1720, "flat_bonfire": 1300, "flat_road": 1300}
+VIEW_CENTRE = {"flat_car": 1300, "flat_bathroom": 1720, "flat_bonfire": 1300, "flat_road": 1300}
 # the camera move that suits a line's emotion (when the line's move is "auto")
 MOVE_FOR = {"scared": "push_in", "worried": "push_in", "sad": "push_in", "crying": "push_in",
             "thinking": "push_in", "shocked": "punch_in", "surprised": "punch_in", "angry": "shake",
@@ -3715,6 +3715,8 @@ class FlatComposer:
         stove = self._stove_scene(sc)
         if stove:
             base = kitchen.KX - 300
+        if bid in CAR_BGS:                                      # the driver's seat right behind the driver
+            base = VIEW_CENTRE[bid]
         cast = sc.cast
         subj, partner = spec["subj"], spec.get("partner")
         side = 1 if partner and cast.index(partner) > cast.index(subj) else -1 if partner else 1
@@ -3741,6 +3743,8 @@ class FlatComposer:
                     sc_ = 1.0 if n <= 2 else max(0.72, 0.9 - 0.06 * (n - 3))
                     xs = [540] if n == 1 else [1080 * 0.29, 1080 * 0.71] if n == 2 else \
                         [1080 * (0.16 + 0.68 * i / (n - 1)) for i in range(n)]
+            if bid in CAR_BGS and n == 1 and places_more.car_picture_file():
+                sc_ = places_more.CAR_PIC["char"]               # the driver sized to the seat in the picture
             if n == 2 and self._hugs(sc):                      # an arm around the other: sitting side by side
                 xs = [540 - 125, 540 + 125]
             hugger = self._side_hugger(sc) if n == 2 else None
@@ -4382,7 +4386,7 @@ class FlatComposer:
                 seat = draw_office_chair if bid in OFFICE_BGS else draw_charpai if bid in CHARPAI_BGS else draw_ledge if bid in LEDGE_BGS \
                     else draw_tubewell if bid in TUBEWELL_BGS \
                     else draw_log if bid in cinema.OUTDOOR | LOG_BGS \
-                    else draw_dining_chair if bid in DINING_BGS else draw_car_seat if bid in CAR_BGS else draw_sofa
+                    else draw_dining_chair if bid in DINING_BGS else (draw_car_seat if not places_more.car_picture_file() else (lambda *q, **kw: None)) if bid in CAR_BGS else draw_sofa
                 seat(im, a["x"] * k, a["g"] * k, u * 1.04 * sp_.get("build", 1.0) ** 0.25,
                      width=(0.8 if group_seat else 1.0) * max(1.0, sp_.get("build", 1.0) ** 0.8))
                 a["_chair"] = (u * 1.04 * sp_.get("build", 1.0) ** 0.25, max(1.0, sp_.get("build", 1.0) ** 0.8))
@@ -4458,7 +4462,13 @@ class FlatComposer:
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)
-                    if bid in CAR_BGS and a.get("_chair") and self._seated(sc, cid, t) and not a.get("back"):
+                    if bid in CAR_BGS and places_more.car_picture_file():    # the console in front of the driver's legs
+                        poly = places_more.car_front_units()
+                        mk = Image.new("L", im.size, 0)
+                        ImageDraw.Draw(mk).polygon([to_px(X, Y) for X, Y in poly], fill=255)
+                        im.paste(base, (0, 0), mk)
+                    if bid in CAR_BGS and a.get("_chair") and self._seated(sc, cid, t) and not a.get("back") \
+                            and not places_more.car_picture_file():
                         draw_car_front(im, a["x"] * k, a["g"] * k, a["_chair"][0])   # the steering wheel
                     if a.get("hug"):
                         hug_hand = (spr, round(a["x"] * k - ax), round(a["g"] * k - ay), a["x"] * k)
