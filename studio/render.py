@@ -188,6 +188,7 @@ def normalize(tl: dict) -> dict:
                                lighting=sc.get("lighting") if sc.get("lighting") in LIGHTING else "day",
                                music=_scene_music(sc.get("music")), seconds=min(60.0, _num(sc.get("seconds")) or 0.0),
                                table=sc.get("table") if sc.get("table") in ("medicine", "feast") else "",
+                               crowd=[c for c in (sc.get("crowd") or []) if c in cast],
                                card=None))
     if not any(sc["cast"] for sc in scenes):
         raise RenderError("Add at least one scene with a character in it.")
@@ -248,6 +249,7 @@ class SceneT:
     card_sound: str = ""
     lighting: str = "day"          # day, dark (night, lights off) or phone (dark, lit by a phone screen)
     music: str = ""                # the music from this scene on ("" keeps the music, "none" stops it)
+    crowd: list = field(default_factory=list)   # cast members who stand watching in a row behind the others
     table: str = ""                # a table in front of whoever sits: "medicine" (tablets, syrup, water)
 
 
@@ -387,7 +389,7 @@ def build_schedule(tl: dict, clip_for) -> tuple[list, float]:
             t += secs
             continue
         st = SceneT(sc["background"], list(sc["cast"]), t, t, lighting=sc.get("lighting", "day"),
-                    music=sc.get("music", ""), table=sc.get("table", ""))
+                    music=sc.get("music", ""), table=sc.get("table", ""), crowd=list(sc.get("crowd", [])))
         t0 = t
         tight = tl.get("pace") == "tight"                  # snappy Shorts: shorter pauses around the lines
         t += 0.1 if tight else 0.25
@@ -500,7 +502,8 @@ def build_schedule_file(tl: dict, env: list, audio_seconds: float) -> tuple[list
                 for q, (x, y) in zip(range(k, j), fit_segments(segs, j - k, lo, hi)):
                     times[q] = (x, y)
                 k = j
-        st = SceneT(sc["background"], list(sc["cast"]), t, t, lighting=sc.get("lighting", "day"), table=sc.get("table", ""))
+        st = SceneT(sc["background"], list(sc["cast"]), t, t, lighting=sc.get("lighting", "day"), table=sc.get("table", ""),
+                    crowd=list(sc.get("crowd", [])))
         for idx, ln in enumerate(speech):
             sfx = get_sound(ln["sound"], by_id[ln["speaker"]]["voice"]) if ln["sound"] and not tl.get("audio_only") else None
             ls, le = times.get(idx, (ln["start"], ln["end"]))

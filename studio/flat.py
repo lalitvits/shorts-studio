@@ -59,7 +59,7 @@ WHIP_S = 0.16           # a whip-pan blur at a cut between two moving shots (sec
 SHOTS = ("auto", "wide", "single", "ots", "close")
 PHONE_ACTIONS = {"use_phone", "sit_phone", "phone_call", "sit_call", "squat_call", "bed_call"}
 # actions a character keeps doing while someone else talks (on top of the rig's long activities)
-FLAT_PERSIST = PERSISTENT | {"sit_floor", "squat", "warm_hands", "squat_call", "cook", "hold_jug", "lower_jug", "hand_on_shoulder", "look_camera", "go_to_bag", "dance"} | \
+FLAT_PERSIST = PERSISTENT | {"side_hug", "side_hug_r", "sit_floor", "squat", "warm_hands", "squat_call", "cook", "hold_jug", "lower_jug", "hand_on_shoulder", "look_camera", "go_to_bag", "dance"} | \
     stick.STAYS | stick.LOOPS
 TWO_PERSON = {"grab_hand", "hand_on_shoulder"} | stick.TWO_PERSON
 # actions that need the whole body in the shot (no medium shot from the knees up)
@@ -3697,6 +3697,9 @@ class FlatComposer:
             return dict(bg=(kitchen.KX, 2.1, False, kitchen.KY - 70), actors=[], ground=G)
         if t == "bag":                                         # close on the mystery bag
             return dict(bg=(self._bag_x(sc), 2.0, False, G - 230), actors=[], ground=G, type="bag")
+        crowd = [c for c in getattr(sc, "crowd", []) if c in cast] if t == "wide" else []
+        if crowd:                                              # the onlookers stand in a row at the back
+            cast = [c for c in cast if c not in crowd]
         if t == "wide":
             n = len(cast)
             sc_ = 0.82 if n <= 2 else max(0.55, 0.82 - 0.09 * (n - 2))
@@ -3711,6 +3714,9 @@ class FlatComposer:
                         [1080 * (0.16 + 0.68 * i / (n - 1)) for i in range(n)]
             if n == 2 and self._hugs(sc):                      # an arm around the other: sitting side by side
                 xs = [540 - 125, 540 + 125]
+            hugger = self._side_hugger(sc) if n == 2 else None
+            if hugger:                                         # an arm round the friend: shoulder to shoulder
+                xs = [540 - 105, 540 + 105]
             if self._interview(sc):                            # the interviewer's mic reaches the other's mouth
                 xs = [540 - 115, 540 + 115]
             elif n == 2 and any(getattr(l, "prop", "") == "flowers" for l in sc.lines):   # a proposal: face to face, the rose between
@@ -3728,6 +3734,11 @@ class FlatComposer:
                 xs = [400] if n == 1 else [1080 * (0.13 + 0.47 * i / (n - 1)) for i in range(n)]
             elif self._bag_scene(sc):                          # everyone to the left of the bag
                 xs = [380] if n == 1 else [1080 * (0.13 + 0.5 * i / (n - 1)) for i in range(n)]
+            for j, cid in enumerate(crowd):                   # behind everyone: smaller, further back, turned in
+                cx_ = 1080 * (0.08, 0.92, 0.5, 0.22, 0.78, 0.36, 0.64)[j % 7]   # in the gaps, not behind the two in front
+                actors.append(dict(cid=cid, view="front", x=cx_, g=G - 270, scale=sc_ * 0.66, face=1 if cx_ < 540 else -1))
+            if crowd and n == 2:                              # the two in front stand together
+                xs = [540 - 150, 540 + 150]
             for i, cid in enumerate(cast):
                 fd = 1 if xs[i] < 540 else -1 if n > 1 else 1
                 actors.append(dict(cid=cid, view="front", x=xs[i], g=G, scale=sc_, face=fd))
@@ -3737,6 +3748,8 @@ class FlatComposer:
                     if q["cid"] != rep:
                         q.update(g=G - 45, scale=sc_ * 0.93)
                 actors.sort(key=lambda q: q["cid"] == rep)
+            if n == 2 and hugger:                             # the one hugging in front, their arm over the friend
+                actors.sort(key=lambda q: q["cid"] == hugger)
             bg = (base, 1.0, False)
         elif t == "single":
             fd = side
@@ -3901,6 +3914,10 @@ class FlatComposer:
         if lay.get("type") == "single" and len(lay["actors"]) == 1:   # alone on screen: big and centred
             a = dict(a, scale=0.72, x=PX0 + 1080 * 0.66, g=a["g"] - 160)
         return a
+
+    def _side_hugger(self, sc):
+        """Who puts an arm round the friend standing beside them in this scene (None: nobody)."""
+        return next((c for c in sc.cast for m in self._acts(sc, c) if m[2] in ("side_hug", "side_hug_r")), None)
 
     def _hugs(self, sc) -> bool:
         """Someone in this scene sits with an arm around the one beside them."""
@@ -4194,6 +4211,10 @@ class FlatComposer:
                         pmouth=pmouth, pmood=pmood,
                         look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
         held = self._held(self._sc, a["cid"], self._t) if getattr(self, "_sc", None) is not None else None
+        if not back and getattr(self, "_sc", None) is not None and self._side_hugger(self._sc):
+            rot = 0.0                              # a side hug: both facing us, like a photo
+            if action in ("side_hug", "side_hug_r"):
+                action = "side_hug" if a["face"] > 0 else "side_hug_r"   # the arm on the friend's side
         if action == "turn_away" and not back:
             rot = -1.15 * a["face"]                # sulking: turned away from them, arms crossed
         if held == "mic" and not speaking and self._mic_turn(self._sc, a["cid"], self._t):

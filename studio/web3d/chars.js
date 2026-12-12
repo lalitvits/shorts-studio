@@ -1239,6 +1239,11 @@
       tg.shLx = tg.shRx = -0.35; tg.elLx = tg.elRx = -1.25; tg.shLz = 0.1; tg.shRz = -0.1;
       tg.elLz = -0.5; tg.elRz = 0.5;
       tg.headZ = 0.06*s(t*3); tg.mouthOpen = 0.7 + 0.3*lb; tg.eyeOpen = 0.25;
+    } else if(action === 'side_hug' || action === 'side_hug_r'){
+      /* an arm round the friend beside them (on their left; _r: on their right), leaning in, a little sway */
+      var sw2 = 0.04*s(t*1.6);
+      if(action === 'side_hug'){ tg.shLx = HUGA[0]; tg.shLz = HUGA[1]; tg.elLx = HUGA[2]; tg.elLz = HUGA[3]; tg.spineZ = 0.08 + sw2; tg.headZ = 0.12; }
+      else { tg.shRx = HUGA[0]; tg.shRz = -HUGA[1]; tg.elRx = HUGA[2]; tg.elRz = -HUGA[3]; tg.spineZ = -0.08 - sw2; tg.headZ = -0.12; }
     } else if(action === 'hand_on_shoulder'){
       /* a friendly hand out on someone's shoulder beside them, leaning in a little */
       tg.shRx = -0.85; tg.shRz = -0.35; tg.elRx = -0.35; tg.spineX = 0.08; tg.headX = 0.1;
@@ -1388,6 +1393,7 @@
     }
   }
 
+  var HUGA = [-0.15, 1.68, -0.15, -0.85];
   var MICX = [-1.62, 0.12, -0.45, 0.0], MIC_TILT = -1.1;
   var CALLS = {phone_call:1, squat_call:1, bed_call:1, sit_call:1};
   var PROP_FOR = {handcuffed:'cuffs', smoke:'cig', walk_smoke:'cig', use_phone:'phone', phone_call:'phone', squat_call:'phone', bed_call:'phone', sit_call:'phone', sit_phone:'phone', drink_tea:'cup', sit_tea:'cup',
