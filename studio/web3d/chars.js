@@ -1769,8 +1769,9 @@
     for(var k in CH) CH[k].root.visible = (k === o.kind) && !o.furnOnly;
     for(var g in GLB) GLB[g].pivot.visible = (g === o.kind) && !o.furnOnly;
     POSE_KIND = o.kind.split('@')[0].replace('+bandage', '');
-    var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && (o.furn.type === 'sofa' || o.furn.type === 'seat')));
+    var cur = pose(o.t, o.action, o.mood, o.mouth, !!(o.furn && (o.furn.type === 'sofa' || o.furn.type === 'seat' || o.furn.type === 'car')));
     POSE_KIND = null;
+    if(o.furn && o.furn.type === 'car'){ cur.headY -= 0.75*(o.rotY || 0); cur.spineY = (cur.spineY || 0) - 0.2*(o.rotY || 0); }   /* in the driver's seat: turned to the wheel, the face round to us */
     if(o.held === 'torch' && /^(idle|talk|walk|tiptoe|look_around|explain|shiver)$/.test(o.action)){
       cur.shRx = -1.25 + 0.04*Math.sin(o.t*1.3); cur.shRz = -0.1; cur.elRx = -0.25; cur.elRz = 0;   /* the torch held out ahead */
     }

@@ -1716,48 +1716,79 @@ def _night_hall(im, d, P, L, PW, ps, rnd):
         d.ellipse(P(x - 50, 1550, x + 50, 1572), fill=(20, 32, 66))
 
 def _car(im, d, P, L, PW, ps, rnd):
-    """Inside a car parked in an open lot, by day: the beige roof lining with a grab handle, a wide side window
-    with trees, a wall and parked cars outside, the window pillars, the dark door panel with an armrest and
-    speaker, and a grey carpet floor."""
-    _sky(d, im.width, ps, [(0, (196, 186, 170)), (300, (214, 206, 192)), (420, (204, 196, 182))])   # roof lining
-    d.rounded_rectangle(P(PW / 2 - 160, 250, PW / 2 + 160, 300), radius=L(20), fill=(176, 166, 150), outline=OUT, width=L(4))
-    for x in (PW / 2 - 140, PW / 2 + 140):                                                    # grab handle clips
-        d.rectangle(P(x - 20, 230, x + 20, 270), fill=(150, 140, 126))
-    wx0, wx1, wy0, wy1 = 120, PW - 120, 360, 900                                               # the side window
-    d.rounded_rectangle(P(wx0 - 40, wy0 - 40, wx1 + 40, wy1 + 30), radius=L(90), fill=(38, 38, 42))
-    win = Image.new("RGB", im.size)
-    w_ = ImageDraw.Draw(win)
-    _sky(w_, im.width, ps, [(wy0, (176, 206, 226)), (720, (220, 232, 236))])
-    for x in range(wx0 - 100, wx1 + 100, 150):                                                # trees
-        r = rnd.uniform(70, 120)
-        w_.ellipse(P(x - r, 600 - r * 1.2, x + r, 640 + r * 0.3), fill=rnd.choice(((92, 140, 80), (76, 124, 70), (108, 152, 88))))
-    w_.rectangle(P(wx0, 660, wx1, 740), fill=(198, 190, 176))                                 # boundary wall
-    w_.rectangle(P(wx0, 740, wx1, wy1), fill=(150, 150, 152))                                 # the parking lot
-    for j, x in enumerate(range(wx0 + 60, wx1, 520)):                                        # parked cars
-        col = ((214, 216, 220), (120, 30, 34), (40, 44, 52), (232, 232, 234), (70, 90, 130))[j % 5]
-        w_.rounded_rectangle(P(x, 760, x + 400, 860), radius=L(30), fill=col, outline=OUT, width=L(4))
-        w_.rounded_rectangle(P(x + 70, 700, x + 320, 780), radius=L(30), fill=col, outline=OUT, width=L(4))
-        w_.rectangle(P(x + 100, 715, x + 290, 770), fill=(150, 180, 200))
-        for wx in (x + 80, x + 320):
-            w_.ellipse(P(wx - 36, 830, wx + 36, 900), fill=(30, 30, 34))
-    m = Image.new("L", im.size, 0)
-    ImageDraw.Draw(m).rounded_rectangle(P(wx0, wy0, wx1, wy1), radius=L(70), fill=255)
-    im.paste(win, (0, 0), m)
-    g = ImageDraw.Draw(im, "RGBA")
-    g.polygon(P(wx0 + 300, wy0, wx0 + 480, wy0, wx0 + 160, wy1, wx0 + 40, wy1),
-              fill=(255, 255, 255, 46))                                                       # glare on the glass
-    for x in (PW * 0.36, PW * 0.68):                                                          # window pillars
-        d.polygon(P(x - 40, wy0 - 40, x + 40, wy0 - 40, x + 70, wy1 + 30, x - 70, wy1 + 30),
-                  fill=(44, 44, 48), outline=OUT)
-    d.rectangle(P(0, wy1 + 30, PW, 1320), fill=(56, 54, 58))                                   # door panel
-    d.rectangle(P(0, wy1 + 30, PW, wy1 + 70), fill=(70, 68, 72))
-    d.rounded_rectangle(P(80, 1040, PW - 80, 1100), radius=L(26), fill=(84, 74, 70), outline=OUT, width=L(4))   # armrest
-    for x in range(300, PW, 900):                                                             # door handles, speakers
-        d.rounded_rectangle(P(x, 960, x + 150, 1000), radius=L(14), fill=(170, 170, 176), outline=OUT, width=L(3))
-        d.ellipse(P(x + 260, 1150, x + 420, 1300), fill=(36, 36, 40), outline=OUT, width=L(4))
-        for r in (50, 25):
-            d.ellipse(P(x + 340 - r, 1225 - r, x + 340 + r, 1225 + r), outline=(70, 70, 76), width=L(3))
-    _ground(d, im, ps, 1320, (86, 84, 88), (60, 58, 62))                                       # carpet
+    """Inside a car on a sunny coastal drive, seen from the passenger seat: a tan roof lining with a dome light,
+    the driver's side window onto the sea and a guard rail, the slanted pillar, a wide windshield onto a winding
+    road, green hills and palm trees, a rear-view mirror with fuzzy dice, and a tan dashboard with round gauges,
+    vents and a radio."""
+    tan, tan_d, tan_l = (204, 170, 128), (170, 134, 94), (222, 194, 156)
+    _sky(d, im.width, ps, [(0, tan_l), (260, tan)])                                           # roof lining
+    d.rounded_rectangle(P(1050, 90, 1350, 150), radius=L(20), fill=(236, 220, 190), outline=OUT, width=L(4))   # dome light
+    d.rounded_rectangle(P(300, 170, 520, 210), radius=L(14), fill=tan_d, outline=OUT, width=L(3))              # grab handle
+
+    def view(x0, y0, x1, y1, road):
+        """The bright day outside, clipped to a window."""
+        pic = Image.new("RGB", im.size)
+        w = ImageDraw.Draw(pic)
+        _sky(w, im.width, ps, [(y0, (110, 180, 236)), (y1, (196, 228, 246))])
+        for cx_, cy_, r in ((x0 + 260, y0 + 90, 70), (x0 + 380, y0 + 70, 90), (x1 - 300, y0 + 120, 80), (x1 - 180, y0 + 100, 60)):
+            w.ellipse(P(cx_ - r * 1.4, cy_ - r * 0.6, cx_ + r * 1.4, cy_ + r * 0.6), fill=(250, 252, 255))   # clouds
+        hz = y0 + (y1 - y0) * 0.55
+        w.rectangle(P(x0, hz, x1, y1), fill=(46, 150, 186))                                 # the sea
+        for k in range(6):
+            yy = hz + 20 + k * 30
+            w.line(P(x0 + 40 + k * 60, yy, x0 + 160 + k * 60, yy), fill=(140, 210, 230), width=L(4))
+        if road:
+            w.polygon(P(x0 + (x1 - x0) * 0.45, hz, x1, hz - 120, x1, y1, x0 + (x1 - x0) * 0.3, y1), fill=(96, 158, 80))   # hills
+            w.polygon(P(x1 - 140, hz - 40, x1 - 60, hz - 40, x1 - 380, y1, x1 - 820, y1), fill=(70, 70, 78))          # the road
+            for k in range(5):
+                u = k / 5
+                xa = x1 - 100 - u * 500
+                w.line(P(xa, hz - 30 + u * (y1 - hz), xa - 30, hz + (u + 0.08) * (y1 - hz)), fill=(250, 214, 80), width=L(6))
+            for px_, py_ in ((x1 - 520, hz - 30), (x1 - 260, hz - 80), (x1 - 90, hz - 60)):                       # palms
+                w.line(P(px_, py_, px_ + 20, py_ - 220), fill=(120, 84, 50), width=L(12))
+                for ang in range(0, 360, 60):
+                    ex, ey = px_ + 20 + 110 * math.cos(math.radians(ang)), py_ - 220 + 50 * math.sin(math.radians(ang))
+                    w.line(P(px_ + 20, py_ - 220, ex, ey), fill=(60, 140, 60), width=L(14))
+        else:
+            w.rectangle(P(x0, hz + 120, x1, hz + 150), fill=(190, 194, 200))                 # guard rail
+            for x in range(int(x0), int(x1), 90):
+                w.rectangle(P(x, hz + 150, x + 12, y1), fill=(170, 174, 180))
+            for x in range(int(x0) - 50, int(x1), 170):                                    # bushes
+                r = rnd.uniform(50, 80)
+                w.ellipse(P(x - r, y1 - r, x + r, y1 + r), fill=(80, 150, 70))
+        m = Image.new("L", im.size, 0)
+        ImageDraw.Draw(m).rounded_rectangle(P(x0, y0, x1, y1), radius=L(50), fill=255)
+        im.paste(pic, (0, 0), m)
+
+    view(80, 320, 1330, 900, False)                                                         # driver's side window
+    view(1470, 210, PW - 20, 980, True)                                                     # windshield
+    d.polygon(P(1330, 300, 1490, 200, 1530, 980, 1350, 940), fill=tan_d, outline=OUT)        # the pillar
+    d.rectangle(P(1470, 180, PW, 220), fill=tan_d)
+    d.rectangle(P(1900, 210, 1930, 260), fill=(60, 60, 64))                                  # rear-view mirror
+    d.rounded_rectangle(P(1720, 250, 2120, 350), radius=L(30), fill=(60, 60, 64), outline=OUT, width=L(5))
+    d.rounded_rectangle(P(1740, 268, 2100, 332), radius=L(20), fill=(170, 196, 214))
+    for (dx, col, yy) in ((1960, (230, 90, 110), 470), (2040, (90, 140, 220), 500)):        # fuzzy dice
+        d.line(P(dx, 350, dx, yy - 50), fill=(60, 60, 64), width=L(3))
+        d.rounded_rectangle(P(dx - 45, yy - 50, dx + 45, yy + 40), radius=L(14), fill=col, outline=OUT, width=L(4))
+        for ox, oy in ((-18, -22), (18, 10), (0, -6)):
+            d.ellipse(P(dx + ox - 7, yy + oy - 7, dx + ox + 7, yy + oy + 7), fill=(30, 30, 30))
+    d.rectangle(P(0, 880, 1360, 1320), fill=tan)                                             # door panel
+    d.rectangle(P(0, 880, 1360, 930), fill=tan_d)
+    d.rounded_rectangle(P(60, 1030, 1200, 1090), radius=L(26), fill=tan_d, outline=OUT, width=L(4))
+    d.rounded_rectangle(P(160, 960, 320, 1000), radius=L(14), fill=(210, 210, 214), outline=OUT, width=L(3))
+    d.polygon(P(1350, 940, 1530, 960, PW, 940, PW, 1320, 1350, 1320), fill=(184, 140, 96), outline=OUT)   # dashboard
+    d.rectangle(P(1530, 960, PW, 1010), fill=(160, 118, 78))
+    for gx in (1640, 1800, 1950):                                                            # gauges
+        d.ellipse(P(gx - 70, 1030, gx + 70, 1170), fill=(40, 40, 46), outline=OUT, width=L(5))
+        d.ellipse(P(gx - 56, 1044, gx + 56, 1156), fill=(236, 236, 230))
+        d.line(P(gx, 1100, gx + 36, 1070), fill=(220, 60, 50), width=L(4))
+    for vx in (2120, 2270):                                                                  # vents
+        d.rounded_rectangle(P(vx - 60, 1030, vx + 60, 1110), radius=L(12), fill=(60, 56, 56), outline=OUT, width=L(4))
+        for k in range(4):
+            d.line(P(vx - 50, 1046 + k * 18, vx + 50, 1046 + k * 18), fill=(110, 104, 100), width=L(3))
+    d.rounded_rectangle(P(2080, 1150, 2360, 1260), radius=L(12), fill=(52, 52, 56), outline=OUT, width=L(4))   # radio
+    d.rectangle(P(2120, 1180, 2260, 1210), fill=(120, 220, 160))
+    _ground(d, im, ps, 1320, (120, 96, 72), (90, 70, 52))                                   # floor mat
 
 
 DRAW = {"flat_chai_tapri": _chai_tapri, "flat_sabzi_mandi": _sabzi_mandi, "flat_airport": _airport,

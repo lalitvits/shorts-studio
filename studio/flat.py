@@ -652,17 +652,31 @@ def draw_dining_chair(im, x, ground, u, width=1.0):
 
 
 def draw_car_seat(im, x, ground, u, width=1.0):
-    """In a car: a black leather bucket seat, its back with stitched panels and a headrest behind the head."""
+    """In a car: a tan leather bucket seat, its stitched back and a headrest behind the head."""
     pen, rr = _sofa_pen(im, x, ground, u)
     hw = SOFA_HW * width * 0.8
-    blk, blk2, sew = (34, 34, 38), (48, 48, 54), (80, 80, 88)
+    tan, tan2, sew = (190, 140, 92), (206, 158, 108), (160, 114, 72)
     for sx in (-0.16, 0.16):                                         # headrest posts
-        rr(sx * hw - 8, -700, sx * hw + 8, -600, 4, (150, 150, 156))
-    rr(-hw * 0.38, -830, hw * 0.38, -680, 50, blk)                  # headrest
-    rr(-hw, -640, hw, SEAT_TOP + 10, 60, blk)                       # the back
+        rr(sx * hw - 8, -700, sx * hw + 8, -600, 4, (170, 170, 176))
+    rr(-hw * 0.4, -840, hw * 0.4, -680, 50, tan)                    # headrest
+    rr(-hw, -640, hw, SEAT_TOP + 10, 60, tan)                       # the back
     for sx in (-0.5, 0.0, 0.5):
         rr(sx * hw - 6, -590, sx * hw + 6, SEAT_TOP - 30, 4, sew)
-    rr(-hw * 1.05, SEAT_TOP - 40, hw * 1.05, SEAT_TOP + 70, 30, blk2)  # the cushion
+    rr(-hw * 1.05, SEAT_TOP - 40, hw * 1.05, SEAT_TOP + 70, 30, tan2)  # the cushion
+
+
+def draw_car_front(im, x, ground, u):
+    """In front of the driver: the steering column and the wheel, seen at an angle, over the sitter's knees."""
+    pen = Pen(im, x, ground, u)
+    blk, blk2 = (40, 40, 44), (64, 64, 70)
+    cx, cy = 300, -580
+    pen.poly([(cx, cy - 20), (cx + 420, cy + 40), (cx + 420, cy + 110), (cx, cy + 40)], blk2)      # the column
+    pen.ellipse(cx - 95, cy - 230, cx + 95, cy + 230, None, 38, blk)                                 # the rim
+    pen.ellipse(cx - 95, cy - 230, cx + 95, cy + 230, None, 6, OUT)
+    pen.ellipse(cx - 60, cy - 192, cx + 60, cy + 192, None, 6, OUT)
+    pen.poly([(cx - 30, cy - 40), (cx + 30, cy - 40), (cx + 30, cy + 40), (cx - 30, cy + 40)], blk)  # the hub
+    for dy in (-110, 110):
+        pen.line([(cx, cy), (cx, cy + dy)], blk, 22)
 
 
 def _doorway(im, w, h, u):
@@ -4430,13 +4444,13 @@ class FlatComposer:
                         furn = dict(type="sofa")
                     elif action in self.LIE_ACTIONS:
                         furn = dict(type="bed", face=a["face"], call=action == "bed_call")
+                elif bid in CAR_BGS and not walk and not a.get("back") and self._seated(sc, cid, t):
+                    furn = dict(type="car")               # on the drawn car seat: no stool under the hips
                 elif not walk and not a.get("back") and mv is None and action not in self.LIE_ACTIONS \
                         and self._seated(sc, cid, t) and (action not in SIT_ACTIONS or bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS | CHARPAI_BGS):
                     furn = dict(type="seat")              # stays on the flat seat while talking, laughing, ...
                     if bid in cinema.OUTDOOR | LOG_BGS | LEDGE_BGS | CHARPAI_BGS:
                         furn["bare"] = True               # straight on the log: no block under the hips
-                elif bid in CAR_BGS and not walk and not a.get("back") and self._seated(sc, cid, t):
-                    furn = dict(type="car")               # on the drawn car seat: no stool under the hips
                 if action in ("walk", "idle", "talk") and self._held(sc, cid, t) == "cigarette":
                     action = "walk_smoke" if action == "walk" else "smoke"      # a cigarette in hand all along
                 spr3 = self._sprite_3d(a, sp, action, emotion, speaking, still, mq, blink, tq, k, furn, vq,
@@ -4444,6 +4458,8 @@ class FlatComposer:
                 if spr3 is not None:
                     spr, (ax, ay) = spr3
                     im.paste(spr, (round(a["x"] * k - ax), round(a["g"] * k - ay)), spr)
+                    if bid in CAR_BGS and a.get("_chair") and self._seated(sc, cid, t) and not a.get("back"):
+                        draw_car_front(im, a["x"] * k, a["g"] * k, a["_chair"][0])   # the steering wheel
                     if a.get("hug"):
                         hug_hand = (spr, round(a["x"] * k - ax), round(a["g"] * k - ay), a["x"] * k)
                     elif hug_hand is not None and a.get("hugged"):
