@@ -162,7 +162,7 @@ def lid_close(co, deg):
     return Vector((p.x, p.y * 0.98, p.z)) + c
 
 
-C.shape_key(lids_o, "mouthSmile", lambda co: lid_close(co, 24))      # a real smile reaches the eyes
+C.shape_key(lids_o, "mouthSmile", lambda co: lid_close(co, 17))      # a real smile reaches the eyes
 C.shape_key(lids_o, "browAngry", lambda co: lid_close(co, 16))       # a glare
 C.shape_key(lids_o, "browSad", lambda co: lid_close(co, 12))         # heavy, tired lids
 ex, ez = F.EYE_X, F.EYE_Z
@@ -268,7 +268,19 @@ def by_orig(fn):
 
 
 C.shape_key(head, "mouthOpen", by_orig(lambda co, o: upper_lift(jaw(co, 0.17, o), 0.002, o)))
-C.shape_key(head, "mouthSmile", lambda co: corners(co, 0.0095, 0.005, cheek=0.004))
+def smile(co, o):
+    """A grin: corners well up, wider and wrapped back round the face, the lips parted on the upper teeth, the
+    cheeks bunched up toward the eyes."""
+    u = min(1.0, abs(co.x) / HW)
+    n = near(co, 0.05, 0.03)
+    cw = math.exp(-((abs(co.x) - 0.045) / 0.02) ** 2 - ((co.z - (MZ + 0.024)) / 0.018) ** 2) * max(0.0, min(1.0, (-co.y - 0.07) / 0.03))
+    p = jaw(co, 0.06, o)                                                     # lips apart
+    p = upper_lift(p, 0.0022, o)
+    lift = 0.017 * u ** 1.6 * n
+    return p + Vector((math.copysign(0.007 * u * u * n, co.x), 0.005 * u ** 2 * n - 0.004 * cw, lift + 0.007 * cw))
+
+
+C.shape_key(head, "mouthSmile", by_orig(smile))
 C.shape_key(head, "mouthFrown", lambda co: corners(co, -0.017, -0.003))
 C.shape_key(head, "mouthO", by_orig(lambda co, o: jaw(co, 0.09, o) + Vector((-0.35 * co.x * near(co), -0.004 * near(co), 0))))
 C.shape_key(head, "mouthE", by_orig(lambda co, o: jaw(co, 0.05, o) + Vector((0.2 * co.x * near(co), 0, 0.001 * near(co)))))
@@ -279,12 +291,12 @@ M["tongue"] = C.material("Tongue", (178, 62, 76), 0.55)
 
 def tooth_row(name, z_top, z_bot, y0=-0.1405, R=0.03):
     ts = []
-    for k, phi in enumerate((0.09, 0.27, 0.45, 0.63, 0.81)):
-        wd = (0.0058, 0.005, 0.0047, 0.0047, 0.0047)[k]
+    for k, phi in enumerate((0.09, 0.27, 0.45, 0.63, 0.81, 0.99)):
+        wd = (0.0074, 0.007, 0.0066, 0.0064, 0.0064, 0.0064)[k]
         for sg in (1, -1):
             t = C.rounded_box("tooth", (wd, 0.0034, z_top - z_bot - 0.0004 * k), bevel=0.45, level=2)
             t.data.transform(Matrix.Rotation(-sg * phi, 4, "Z"))
-            t.data.transform(Matrix.Translation((sg * R * math.sin(phi), y0 + R * (1 - math.cos(phi)) + 0.0017,
+            t.data.transform(Matrix.Translation((sg * R * 1.25 * math.sin(phi), y0 + R * (1 - math.cos(phi)) + 0.0017,
                                                  (z_top + z_bot) / 2 + (0.0002 * k if z_top > MZ + 0.002 else -0.0002 * k))))
             ts.append(t)
     row = C.join(ts, name)
@@ -307,15 +319,25 @@ def jaw_full(co, ang):
 C.shape_key(jaw_parts, "mouthOpen", lambda co: jaw_full(co, 0.17))
 C.shape_key(jaw_parts, "mouthO", lambda co: jaw_full(co, 0.09))
 C.shape_key(jaw_parts, "mouthE", lambda co: jaw_full(co, 0.05))
+C.shape_key(jaw_parts, "mouthSmile", lambda co: jaw_full(co, 0.06))
 F.bind_rigid(jaw_parts, "Head")
 cav = C.uv_sphere("MouthInside", 1.0, loc=(0, 0, 0), seg=32, rings=20)   # the inside of the mouth: open to the front
 bm = bmesh.new(); bm.from_mesh(cav.data)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.62], context="VERTS")
 for v in bm.verts:
-    v.co = Vector((v.co.x * 0.037, -0.113 + v.co.y * 0.04, MZ - 0.005 + v.co.z * 0.021))
+    v.co = Vector((v.co.x * 0.046, -0.113 + v.co.y * 0.04 + 0.016 * v.co.x ** 2, MZ - 0.005 + v.co.z * 0.021))
 bmesh.ops.reverse_faces(bm, faces=bm.faces)
 bm.to_mesh(cav.data); bm.free()
 C.set_mat(cav, M["mouth"])
+
+
+def cav_jaw(co, ang):   # the floor of the mouth drops with the jaw
+    w = max(0.0, min(1.0, (MZ + 0.002 - co.z) / 0.012))
+    return jaw_full(co, ang * w)
+
+
+for _k, _a in (("mouthOpen", 0.17), ("mouthO", 0.09), ("mouthE", 0.05), ("mouthSmile", 0.06)):
+    C.shape_key(cav, _k, lambda co, a=_a: cav_jaw(co, a))
 F.bind_rigid(cav, "Head")
 
 
