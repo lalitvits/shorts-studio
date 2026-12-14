@@ -1837,7 +1837,7 @@
     if(pillion && hug){                              /* clinging on: arms right round the rider, cheek on their back */
       var sq = 0.04*Math.sin(t*2.2);
       tg.spineX = 0.5; tg.headX = 0.45; tg.headZ = 0.5 + sq; tg.headY = 0;
-      tg.shLx = tg.shRx = -1.55; tg.shLz = 0.3; tg.shRz = -0.3; tg.elLx = tg.elRx = -0.2; tg.elLz = 1.5; tg.elRz = -1.5;
+      tg.shLx = tg.shRx = -1.0; tg.shLz = 0.5; tg.shRz = -0.5; tg.elLx = tg.elRx = -1.2; tg.elLz = 0; tg.elRz = 0;
       tg.kneeLx = tg.kneeRx = 1.25; tg.hipLx = tg.hipRx = -1.15;
       return;
     }
