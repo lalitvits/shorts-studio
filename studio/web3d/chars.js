@@ -1744,53 +1744,86 @@
   var SCOOTER = null;
   function buildScooter(){
     var G = new THREE.Group(), K = {group: G, wheels: []};
-    var paint = new THREE.MeshStandardMaterial({color: col(0xf48fb1), roughness: 0.22, metalness: 0.3});
-    var black = mat(0x1d1e22, 0.6), rubber = mat(0x18181a, 0.9), chrome = new THREE.MeshStandardMaterial({color: col(0xd9dde2), roughness: 0.18, metalness: 0.95});
-    var grey = mat(0x5a5e66, 0.45), seatM = mat(0x2a2422, 0.55), cream = mat(0xf6efe4, 0.5);
+    var paint = new THREE.MeshStandardMaterial({color: col(0xf48fb1), roughness: 0.18, metalness: 0.25});
+    var black = mat(0x1d1e22, 0.6), rubber = mat(0x18181a, 0.9), chrome = new THREE.MeshStandardMaterial({color: col(0xe4e7ec), roughness: 0.12, metalness: 0.95});
+    var grey = mat(0x4a4e56, 0.5), seatM = mat(0x5a3a2a, 0.6), seatT = mat(0xe8dcc8, 0.6), cream = mat(0xf6efe4, 0.5);
+    var amber = new THREE.MeshBasicMaterial({color: col(0xffa020)}), redL = new THREE.MeshBasicMaterial({color: col(0xff2a2a)});
     K.paint = paint;
-    function bx(w, h, d, m, x, y, z){ var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; G.add(b); return b; }
+    function add(m, x, y, z){ m.position.set(x, y, z); m.castShadow = true; G.add(m); return m; }
+    function bx(w, h, d, m, x, y, z){ return add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m), x, y, z); }
     function rod(a, b, r, m){
       var va = new THREE.Vector3().fromArray(a), vb = new THREE.Vector3().fromArray(b), d = vb.clone().sub(va);
       var c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 12), m);
       c.position.copy(va).add(vb).multiplyScalar(0.5);
       c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); c.castShadow = true; G.add(c); return c;
     }
-    var R = 0.23, AY = R - 0.84;
+    function side(pts, width, bevel, m){       /* a side profile (z, y) pairs, given thickness across x, rounded edges */
+      var sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]);
+      for(var i = 1; i < pts.length; i++){
+        var p = pts[i];
+        if(p.length === 4) sh.quadraticCurveTo(p[0], p[1], p[2], p[3]); else sh.lineTo(p[0], p[1]);
+      }
+      var g = new THREE.ExtrudeGeometry(sh, {depth: width - 2*bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 18});
+      g.translate(0, 0, -(width - 2*bevel)/2);
+      var mesh = new THREE.Mesh(g, m); mesh.rotation.y = -Math.PI/2; mesh.castShadow = true; G.add(mesh);
+      mesh.rotation.y = Math.PI/2; mesh.scale.x = -1;   /* shape x = forward (+z) */
+      return mesh;
+    }
+    var R = 0.22, AY = R - 0.84;
     [[0.66, 'front'], [-0.56, 'rear']].forEach(function(w){
       var wg = new THREE.Group(); wg.position.set(0, AY, w[0]); G.add(wg);
       var rot = new THREE.Group(); wg.add(rot);
-      var tyre = new THREE.Mesh(new THREE.TorusGeometry(R - 0.06, 0.065, 14, 32), rubber); tyre.rotation.y = Math.PI/2; tyre.castShadow = true; rot.add(tyre);
-      var rim = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R - 0.1, 0.1, 24), chrome); rim.rotation.z = Math.PI/2; rot.add(rim);
-      for(var k = 0; k < 5; k++){
-        var sp = new THREE.Mesh(new THREE.BoxGeometry(0.11, R - 0.13, 0.03), grey);
-        sp.geometry.translate(0, (R - 0.13)/2, 0); sp.rotation.x = k/5*Math.PI*2; rot.add(sp);
+      var tyre = new THREE.Mesh(new THREE.TorusGeometry(R - 0.065, 0.068, 16, 36), rubber); tyre.rotation.y = Math.PI/2; tyre.castShadow = true; rot.add(tyre);
+      [-1, 1].forEach(function(sx){                                           /* white walls */
+        var ww = new THREE.Mesh(new THREE.RingGeometry(R - 0.12, R - 0.065, 32), cream); ww.rotation.y = Math.PI/2; ww.position.x = sx*0.062; if(sx < 0) ww.rotation.y = -Math.PI/2; rot.add(ww);
+      });
+      var rim = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.12, R - 0.12, 0.11, 28), chrome); rim.rotation.z = Math.PI/2; rot.add(rim);
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.13, 16), grey); cap.rotation.z = Math.PI/2; rot.add(cap);
+      for(var k = 0; k < 5; k++){                                             /* bolt heads, so the turning shows */
+        var bh = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), grey);
+        var an = k/5*Math.PI*2; bh.position.set(0.058, Math.cos(an)*0.06, Math.sin(an)*0.06); rot.add(bh);
+        var bh2 = bh.clone(); bh2.position.x = -0.058; rot.add(bh2);
       }
       K.wheels.push(rot);
     });
-    var fend = new THREE.Mesh(new THREE.TorusGeometry(R + 0.04, 0.06, 8, 20, Math.PI*0.75), paint);   /* front mudguard */
-    fend.rotation.order = 'YXZ'; fend.rotation.set(0, Math.PI/2, Math.PI*0.12); fend.position.set(0, AY, 0.66); G.add(fend);
-    rod([0, AY, 0.66], [0, -0.38, 0.6], 0.035, black);                        /* the fork, below the apron */
-    var apron = bx(0.46, 0.78, 0.1, paint, 0, -0.1, 0.52); apron.rotation.x = -0.2;    /* the front apron */
-    bx(0.38, 0.56, 0.02, cream, 0, -0.14, 0.465).rotation.x = -0.2;           /* its inner panel */
-    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), paint); nose.scale.set(1.2, 1.6, 0.8); nose.position.set(0, -0.08, 0.6); G.add(nose);
-    bx(0.36, 0.06, 0.52, grey, 0, -0.5, 0.15);                                /* floorboard */
-    bx(0.38, 0.03, 0.54, black, 0, -0.465, 0.15);                             /* rubber mat */
-    var body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), paint);  /* rounded rear body */
-    body.scale.set(1.0, 0.95, 1.85); body.position.set(0, -0.3, -0.36); body.castShadow = true; G.add(body);
-    bx(0.3, 0.26, 0.5, paint, 0, -0.42, -0.2);                                /* the body down to the floor */
-    var seat = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.78, 4, 2, 8), seatM); seat.position.set(0, -0.06, -0.3); seat.castShadow = true; G.add(seat);
-    bx(0.16, 0.06, 0.02, new THREE.MeshBasicMaterial({color: col(0xff2a2a)}), 0, -0.2, -0.8);    /* tail light */
-    rod([0.12, -0.58, -0.3], [0.15, -0.56, -0.72], 0.04, chrome);             /* exhaust */
-    bx(0.5, 0.11, 0.16, paint, 0, 0.32, 0.46);                                /* handlebar cowl */
-    var hl = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), new THREE.MeshBasicMaterial({color: col(0xfff6d8)}));
-    hl.position.set(0, 0.33, 0.545); G.add(hl);
-    rod([-0.36, 0.33, 0.44], [0.36, 0.33, 0.44], 0.018, black);               /* grips */
-    [-0.3, 0.3].forEach(function(x){
-      rod([x*0.8, 0.36, 0.46], [x*0.95, 0.56, 0.42], 0.008, chrome);
-      var mir = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.015, 16), chrome); mir.rotation.x = Math.PI/2; mir.position.set(x*0.95, 0.58, 0.42); G.add(mir);
+    /* the front fender: a rounded shell over the front wheel */
+    var fen = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16, 0, Math.PI*2, 0, Math.PI*0.42), paint);
+    fen.scale.set(0.75, 0.9, 1.25); add(fen, 0, AY + 0.1, 0.68);
+    rod([0, AY, 0.66], [0, -0.42, 0.6], 0.035, black);                        /* the fork */
+    /* the apron: a curved front shield, from the floor up to the handlebar */
+    side([[0.38, -0.5], [0.47, -0.5], [0.6, -0.2, 0.58, 0.05], [0.56, 0.24], [0.5, 0.24], [0.52, 0.05, 0.42, -0.2], [0.38, -0.42]], 0.46, 0.035, paint);
+    side([[0.4, -0.44], [0.42, -0.44], [0.53, -0.18, 0.52, 0.05], [0.5, 0.2], [0.49, 0.2], [0.5, 0.05, 0.4, -0.2]], 0.36, 0.01, cream);
+    /* floorboard with rubber strips */
+    side([[-0.12, -0.56], [0.46, -0.56], [0.46, -0.48], [-0.12, -0.48]], 0.38, 0.015, grey);
+    for(var r = 0; r < 5; r++) bx(0.34, 0.012, 0.03, black, 0, -0.47, -0.04 + r*0.1);
+    /* the rear cowl: one smooth body over the engine and the rear wheel */
+    side([[-0.12, -0.56], [-0.12, -0.1], [-0.4, -0.02, -0.7, -0.08], [-0.94, -0.14, -0.88, -0.36], [-0.84, -0.44, -0.74, -0.42],
+          [-0.34, -0.42], [-0.26, -0.42, -0.24, -0.56]], 0.42, 0.06, paint);
+    side([[-0.18, -0.21], [-0.4, -0.16, -0.72, -0.2], [-0.72, -0.17], [-0.4, -0.13, -0.18, -0.18]], 0.45, 0.004, chrome);   /* chrome trim */
+    var badge = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), chrome); add(badge, 0.232, -0.3, -0.5); badge.rotation.y = Math.PI/2;
+    var badge2 = badge.clone(); badge2.position.x = -0.232; badge2.rotation.y = -Math.PI/2; G.add(badge2);
+    /* seat: a long padded saddle, two-tone, on top of the cowl */
+    side([[0.06, -0.1], [0.06, -0.04, 0.0, 0.0], [-0.62, 0.01], [-0.76, 0.01, -0.76, -0.07], [-0.74, -0.1]], 0.32, 0.04, seatM);
+    side([[0.08, -0.12], [-0.78, -0.12], [-0.78, -0.09], [0.08, -0.09]], 0.36, 0.01, seatT);
+    rod([-0.12, -0.06, -0.74], [-0.12, -0.06, -0.92], 0.012, chrome); rod([0.12, -0.06, -0.74], [0.12, -0.06, -0.92], 0.012, chrome);
+    rod([-0.12, -0.06, -0.92], [0.12, -0.06, -0.92], 0.012, chrome);
+    bx(0.16, 0.06, 0.03, redL, 0, -0.22, -0.875);                             /* tail light */
+    [-1, 1].forEach(function(sx){ bx(0.04, 0.03, 0.03, amber, sx*0.14, -0.2, -0.87); });   /* rear indicators */
+    bx(0.18, 0.1, 0.01, cream, 0, -0.36, -0.885);                             /* number plate */
+    rod([0.13, -0.6, -0.3], [0.16, -0.58, -0.74], 0.04, chrome);              /* exhaust */
+    /* handlebar: a rounded cowl with a round chrome-ringed headlamp */
+    var cowl = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), paint); cowl.scale.set(1.9, 0.62, 0.95); add(cowl, 0, 0.32, 0.47);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 10, 28), chrome); add(ring, 0, 0.32, 0.6);
+    var lamp = new THREE.Mesh(new THREE.CircleGeometry(0.068, 24), new THREE.MeshBasicMaterial({color: col(0xfff6d8)})); add(lamp, 0, 0.32, 0.598);
+    [-1, 1].forEach(function(sx){
+      rod([sx*0.26, 0.32, 0.45], [sx*0.38, 0.32, 0.44], 0.02, black);         /* grips */
+      bx(0.04, 0.03, 0.03, amber, sx*0.24, 0.31, 0.6);                        /* front indicators */
+      rod([sx*0.2, 0.36, 0.46], [sx*0.27, 0.58, 0.42], 0.008, chrome);        /* mirrors */
+      var mir = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.015, 18), chrome); mir.rotation.x = Math.PI/2; add(mir, sx*0.28, 0.6, 0.42);
+      rod([sx*0.14, -0.38, -0.42], [sx*0.24, -0.38, -0.42], 0.012, chrome);   /* pillion pegs */
     });
-    [-1, 1].forEach(function(sx){ rod([sx*0.14, -0.36, -0.42], [sx*0.24, -0.36, -0.42], 0.012, chrome); });   /* pillion pegs */
-    K.stand = rod([0.08, -0.52, -0.2], [0.14, -0.84, -0.26], 0.014, black);
+    var hornG = new THREE.Mesh(new THREE.CircleGeometry(0.045, 18), chrome); add(hornG, 0, 0.02, 0.585);   /* horn grille on the apron */
+    K.stand = rod([0.08, -0.56, -0.2], [0.14, -0.84, -0.26], 0.014, black);
     G.visible = false; scene.add(G);
     return K;
   }
