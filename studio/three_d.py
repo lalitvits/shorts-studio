@@ -45,6 +45,7 @@ BIKE_GLB = {"bike": dict(file="motorbike.glb", len=2.05, seatY=0.02, dz=0.1, fli
             "bike:built": dict(file="bike_hq.glb", len=2.041, seatY=0.0, dz=0.0, flip=False, wheelMat=None),
             "scooter:built": dict(file="scooter_hq.glb", len=1.731, seatY=0.0, dz=0.0, flip=False, wheelMat=None)}
 UNIT = 560          # flat-world units per 3D unit (a 3D character is about 1.75 units tall)
+TOON = False        # 2.5D look: cel-shaded characters with ink outlines (set per video)
 VIBRANCE = 1.2      # colour saturation of the 3D characters (1.0 = exactly the model's colours)
 
 # app emotion -> 3D mood
@@ -170,7 +171,8 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
                 w.loaded.add("#" + vk)
             bike["vkey"] = vk
     r = w.call(dict(kind=model, action=action, mood=MOODS.get(emotion, "neutral"), t=t, mouth=mouth, blink=blink,
-                    rotY=rot_y, ppu=ppu, below=below_px, furn=furn, furnOnly=furn_only, bike=bike, vowel=vowel, held=held))
+                    rotY=rot_y, ppu=ppu, below=below_px, furn=furn, furnOnly=furn_only, bike=bike, vowel=vowel, held=held,
+                    toon=TOON))
     im = Image.open(io.BytesIO(base64.b64decode(r["png"].split(",", 1)[1]))).convert("RGBA")
     if VIBRANCE != 1.0:                     # a little extra colour so they pop against the cartoon backgrounds
         a = im.getchannel("A")

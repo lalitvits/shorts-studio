@@ -991,6 +991,8 @@ def render_video(tl: dict, quality: str = "preview", progress=None) -> dict:
     if not ffmpeg:
         raise RenderError("FFmpeg was not found. Install it, then restart the app (see README).")
     q = QUALITY.get(quality, QUALITY["preview"])
+    from . import three_d as _t3
+    _t3.TOON = str(tl.get("style", "")).lower() in ("2.5d", "toon")    # 2.5D: cel-shaded, ink-outlined characters
     tl = normalize(tl)
     au = tl["audio"]
     warnings: list = []

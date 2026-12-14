@@ -2032,9 +2032,53 @@
      o = {kind, action, mood, t, mouth, blink (0 open .. 1 shut), rotY, ppu (pixels per unit), below (pixels from feet to
      frame bottom, or null)}. Returns {png, w, h, ax, ay}: a transparent PNG and the pixel position of the feet. */
   var HW0 = 1.15, TOP = 1.25, BOT = 1.0;
+  /* 2.5D: flat cel shading in three tones and an ink outline (an inverted hull that follows the skin and face shapes) */
+  var TOON_GRAD = null, NO_INK = /^(Eyes|Jaw|TeethUpper|MouthInside|Brows|Lashes|Hoops|Necklace|Bracelet|Lids)/;
+  function inkW(name){ return /^Hands?/.test(name) ? 0.0011 : /^Head/.test(name) ? 0.0016 : 0.003; }
+  function toonGrad(){
+    if(TOON_GRAD) return TOON_GRAD;
+    var d = new Uint8Array([165, 255, 255, 255]);
+    TOON_GRAD = new THREE.DataTexture(d, 4, 1, THREE.LuminanceFormat);
+    TOON_GRAD.minFilter = TOON_GRAD.magFilter = THREE.NearestFilter; TOON_GRAD.generateMipmaps = false; TOON_GRAD.needsUpdate = true;
+    return TOON_GRAD;
+  }
+  function inkMat(skinned, morph, w){
+    var m = new THREE.MeshBasicMaterial({color: col(0x231614), side: THREE.BackSide, skinning: skinned, morphTargets: morph});
+    m.onBeforeCompile = function(sh){
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normalize(normal) * ' + w.toFixed(5) + ';');
+    };
+    return m;
+  }
+  function setToon(glb, on){
+    if(!!glb.toonOn === !!on) return;
+    if(!glb.toon){
+      var list = [];
+      glb.pivot.traverse(function(n){ if(n.isMesh && !n.userData.ink) list.push(n); });
+      glb.toon = list.map(function(n){
+        var o = n.material, skinned = !!n.isSkinnedMesh, morph = !!n.morphTargetInfluences;
+        var t = new THREE.MeshToonMaterial({color: o.color ? o.color.clone().multiplyScalar(0.86) : new THREE.Color(0.86, 0.86, 0.86), map: o.map || null,
+          gradientMap: toonGrad(), skinning: skinned, morphTargets: morph, morphNormals: morph,
+          transparent: o.transparent, opacity: o.opacity, side: o.side});
+        if(o.emissive) t.emissive = o.emissive.clone();
+        var ink = null;
+        if(!NO_INK.test(n.name) && n.geometry.attributes.normal){
+          ink = skinned ? new THREE.SkinnedMesh(n.geometry, inkMat(true, morph, inkW(n.name))) : new THREE.Mesh(n.geometry, inkMat(false, morph, inkW(n.name)));
+          if(skinned) ink.bind(n.skeleton, n.bindMatrix);
+          if(morph){ ink.morphTargetInfluences = n.morphTargetInfluences; ink.morphTargetDictionary = n.morphTargetDictionary; }
+          ink.position.copy(n.position); ink.quaternion.copy(n.quaternion); ink.scale.copy(n.scale);
+          ink.frustumCulled = false; ink.userData.ink = true; n.parent.add(ink);
+        }
+        return {n: n, orig: o, toon: t, ink: ink};
+      });
+    }
+    glb.toon.forEach(function(e){ e.n.material = on ? e.toon : e.orig; if(e.ink) e.ink.visible = !!on; });
+    glb.toonOn = !!on;
+  }
+
   function render(o){
     if(!renderer) init();
     var glb = GLB[o.kind];
+    if(glb) setToon(glb, o.toon);
     if(!glb && !CH[o.kind]) CH[o.kind] = build(o.kind);
     for(var k in CH) CH[k].root.visible = (k === o.kind) && !o.furnOnly;
     for(var g in GLB) GLB[g].pivot.visible = (g === o.kind) && !o.furnOnly;
