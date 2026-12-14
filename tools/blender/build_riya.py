@@ -300,8 +300,8 @@ def smile(co, o):
     n = near(co, 0.05, 0.03)
     cw = math.exp(-((abs(co.x) - 0.045) / 0.02) ** 2 - ((co.z - (MZ + 0.024)) / 0.018) ** 2) * max(0.0, min(1.0, (-co.y - 0.07) / 0.03))
     p = jaw(co, 0.012, o)
-    lift = 0.0125 * u ** 1.6 * n - 0.0012 * (1 - u * u) * n * (co.z < MZ)
-    return p + Vector((math.copysign(0.0035 * u * u * n, co.x), 0.004 * u ** 2 * n - 0.003 * cw, lift + 0.005 * cw))
+    lift = 0.0165 * u ** 1.5 * n - 0.0016 * (1 - u * u) * n * (co.z < MZ)
+    return p + Vector((math.copysign(0.0055 * u * u * n, co.x), 0.005 * u ** 2 * n - 0.0035 * cw, lift + 0.0065 * cw))
 
 
 C.shape_key(head, "mouthSmile", by_orig(smile))
