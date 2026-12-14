@@ -294,15 +294,14 @@ def by_orig(fn):
 
 C.shape_key(head, "mouthOpen", by_orig(lambda co, o: upper_lift(jaw(co, 0.17, o), 0.002, o)))
 def smile(co, o):
-    """A grin: corners well up, wider and wrapped back round the face, the lips parted on the upper teeth, the
-    cheeks bunched up toward the eyes."""
+    """A sweet closed smile: the corners curl up and back into soft dimples, the cheeks round up toward the eyes,
+    the lips stay together (an open laugh comes from mouthOpen)."""
     u = min(1.0, abs(co.x) / HW)
     n = near(co, 0.05, 0.03)
     cw = math.exp(-((abs(co.x) - 0.045) / 0.02) ** 2 - ((co.z - (MZ + 0.024)) / 0.018) ** 2) * max(0.0, min(1.0, (-co.y - 0.07) / 0.03))
-    p = jaw(co, 0.06, o)                                                     # lips apart
-    p = upper_lift(p, 0.0022, o)
-    lift = 0.017 * u ** 1.6 * n
-    return p + Vector((math.copysign(0.007 * u * u * n, co.x), 0.005 * u ** 2 * n - 0.004 * cw, lift + 0.007 * cw))
+    p = jaw(co, 0.012, o)
+    lift = 0.0125 * u ** 1.6 * n - 0.0012 * (1 - u * u) * n * (co.z < MZ)
+    return p + Vector((math.copysign(0.0035 * u * u * n, co.x), 0.004 * u ** 2 * n - 0.003 * cw, lift + 0.005 * cw))
 
 
 C.shape_key(head, "mouthSmile", by_orig(smile))
@@ -316,12 +315,12 @@ M["tongue"] = C.material("Tongue", (178, 62, 76), 0.55)
 
 def tooth_row(name, z_top, z_bot, y0=-0.1405, R=0.03):
     ts = []
-    for k, phi in enumerate((0.09, 0.27, 0.45, 0.63, 0.81, 0.99)):
+    for k, phi in enumerate((0.09, 0.27, 0.45, 0.63, 0.81)):
         wd = (0.0074, 0.007, 0.0066, 0.0064, 0.0064, 0.0064)[k]
         for sg in (1, -1):
             t = C.rounded_box("tooth", (wd, 0.0034, z_top - z_bot - 0.0004 * k), bevel=0.45, level=2)
             t.data.transform(Matrix.Rotation(-sg * phi, 4, "Z"))
-            t.data.transform(Matrix.Translation((sg * R * 1.25 * math.sin(phi), y0 + R * (1 - math.cos(phi)) + 0.0017,
+            t.data.transform(Matrix.Translation((sg * R * 1.1 * math.sin(phi), y0 + R * (1 - math.cos(phi)) + 0.0017,
                                                  (z_top + z_bot) / 2 + (0.0002 * k if z_top > MZ + 0.002 else -0.0002 * k))))
             ts.append(t)
     row = C.join(ts, name)
@@ -329,11 +328,11 @@ def tooth_row(name, z_top, z_bot, y0=-0.1405, R=0.03):
     return row
 
 
-DY = F.surface(head, 0, MZ + 0.004).y + 0.151           # teeth and mouth sit behind our lips (made for a face at -0.151)
+DY = F.surface(head, 0, MZ + 0.004).y + 0.151 + 0.002           # teeth and mouth sit behind our lips (made for a face at -0.151)
 print("mouth depth offset", DY)
-upper_t = tooth_row("TeethUpper", MZ + 0.009, MZ - 0.0028, y0=-0.1425 + DY)
+upper_t = tooth_row("TeethUpper", MZ + 0.011, MZ + 0.0012, y0=-0.1425 + DY)
 F.bind_rigid(upper_t, "Head")
-lower_t = tooth_row("TeethLower", MZ - 0.0016, MZ - 0.0105, y0=-0.137 + DY, R=0.027)
+lower_t = tooth_row("TeethLower", MZ - 0.0045, MZ - 0.012, y0=-0.137 + DY, R=0.027)
 tongue = C.uv_sphere("Tongue", 0.02, loc=(0, -0.118 + DY, MZ - 0.012), scale=(1.05, 1.15, 0.38), seg=24, rings=12)
 C.set_mat(tongue, M["tongue"])
 jaw_parts = C.join([lower_t, tongue], "Jaw")
@@ -346,7 +345,7 @@ def jaw_full(co, ang):
 C.shape_key(jaw_parts, "mouthOpen", lambda co: jaw_full(co, 0.17))
 C.shape_key(jaw_parts, "mouthO", lambda co: jaw_full(co, 0.09))
 C.shape_key(jaw_parts, "mouthE", lambda co: jaw_full(co, 0.05))
-C.shape_key(jaw_parts, "mouthSmile", lambda co: jaw_full(co, 0.06))
+C.shape_key(jaw_parts, "mouthSmile", lambda co: jaw_full(co, 0.012))
 F.bind_rigid(jaw_parts, "Head")
 cav = C.uv_sphere("MouthInside", 1.0, loc=(0, 0, 0), seg=32, rings=20)   # the inside of the mouth: open to the front
 bm = bmesh.new(); bm.from_mesh(cav.data)
@@ -363,7 +362,7 @@ def cav_jaw(co, ang):   # the floor of the mouth drops with the jaw
     return jaw_full(co, ang * w)
 
 
-for _k, _a in (("mouthOpen", 0.17), ("mouthO", 0.09), ("mouthE", 0.05), ("mouthSmile", 0.06)):
+for _k, _a in (("mouthOpen", 0.17), ("mouthO", 0.09), ("mouthE", 0.05), ("mouthSmile", 0.012)):
     C.shape_key(cav, _k, lambda co, a=_a: cav_jaw(co, a))
 F.bind_rigid(cav, "Head")
 
