@@ -195,7 +195,66 @@ class Figure:
                  for s in (1, -1)]
         return [bridge, tipb] + wings
 
+    def head_from(self, path, skin, mesh="Object_4", eye_mesh="Object_3", cut=21.0, ref=None, smooth=0):
+        """The head (and neck) from a sculpted model (.glb, front -Y, Z up): its skin mesh cut below the neck, scaled
+        and placed so its eyes sit at this figure's eye height and its skull is centred on the head bone. Its eye
+        sockets then take this figure's eyes (EYE_X / EYE_Z / EYE_R come from its eyeballs)."""
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(path))
+        new = [o for o in bpy.data.objects if o not in before]
+        by = {o.name: o for o in new}
+        src, eyes = by[mesh], by.get(eye_mesh)
+        ev = [eyes.matrix_world @ v.co for v in eyes.data.vertices] if eyes else []
+        sv = [src.matrix_world @ v.co for v in src.data.vertices]
+        top = max(v.z for v in sv)
+        side = {}
+        for sg in (1, -1):
+            vs = [v for v in ev if v.x * sg > 0]
+            c = sum(vs, Vector()) / len(vs)
+            side[sg] = (c, max((v - c).length for v in vs))
+        ez = side[1][0].z
+        band = [v for v in sv if abs(v.z - (ez + (top - ez) * 0.25)) < (top - ez) * 0.05]
+        ymid = (min(v.y for v in band) + max(v.y for v in band)) / 2
+        chin = ref.get("chin") if ref else None
+        sc = (ref or {}).get("scale") or (self.HEADS[2] * 0.14 * 2.0) / (top - (chin if chin is not None else ez - (top - ez) * 1.2))
+
+        def T(v):
+            return Vector((v.x * sc, (v.y - ymid) * sc, self.EYE_Z + (v.z - ez) * sc))
+        me = src.data.copy()
+        me.transform(src.matrix_world)
+        bm = bmesh.new(); bm.from_mesh(me)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < cut], context="VERTS")
+        for v in bm.verts:
+            v.co = T(v.co)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        h = C.mesh_from_bmesh("Head", bm)
+        for o in new:
+            bpy.data.objects.remove(o)
+        for o in [o for o in bpy.data.objects if o.name.startswith("Icosphere")]:   # the importer's bone-shape helper
+            bpy.data.objects.remove(o)
+        for p in h.data.polygons:
+            p.use_smooth = True
+        if smooth:
+            C.smooth(h, smooth)
+        C.set_mat(h, skin)
+        self.eye_c = {sg: T(c) for sg, (c, r) in side.items()}
+        self.EYE_X, self.EYE_Z, self.EYE_R = self.eye_c[1].x, self.eye_c[1].z, side[1][1] * sc * 0.96
+        self.top = T(Vector((0, 0, top))).z
+        xs = [v.co for v in h.data.vertices]
+        ear = [v for v in xs if abs(v.x) > 0.8 * max(abs(w.x) for w in xs if w.z > self.EYE_Z - 0.06) and v.z < self.EYE_Z and v.y > -0.05]
+        self.lobe = min(ear, key=lambda v: v.z).copy() if ear else Vector((0.12, 0.0, 1.45))
+        self.head_obj = h
+        neck_top = self.EYE_Z - 0.13
+
+        def w(co):                                              # the head turns on the neck; the neck bends
+            t = max(0.0, min(1.0, (neck_top - co.z) / 0.06))
+            return {"Head": 1 - t, "Neck": t} if t > 0 else {"Head": 1.0}
+        self.bind_blend(h, w)
+        return h
+
     def eye_centre(self, s):
+        if getattr(self, "eye_c", None):
+            return self.eye_c[s].copy()
         return Vector((self.EYE_X * s, self.surface(self.head_obj, self.EYE_X * s, self.EYE_Z).y + 0.019, self.EYE_Z))
 
     def eyes(self, M, lashes=None, iris_r=0.0165):

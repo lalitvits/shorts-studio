@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
 import bmesh  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 import common as C  # noqa: E402
 from figure import Figure, hair_clumps  # noqa: E402
@@ -36,7 +36,7 @@ M = dict(
     iris=C.material("Iris", (78, 46, 26), 0.3),
     pupil=C.material("Pupil", (14, 10, 9), 0.2),
     shine=C.material("Shine", (255, 255, 255), 0.1, emission=(255, 255, 255)),
-    mouth=C.material("Mouth", (110, 30, 40), 0.7),
+    mouth=C.material("Mouth", (52, 14, 20), 0.8),
     lip=C.material("Lips", (196, 52, 76), 0.35),
     lash=C.material("Lash", (16, 10, 8), 0.5),
     gold=C.material("Gold", GOLD, 0.25, metal=0.9),
@@ -147,11 +147,100 @@ def skirt_w(co):
 F.bind_blend(skirt, skirt_w)
 
 # face
-head = F.head(M["skin"], ear=0.9, sculpt=dict(jaw=0.42, chin=(0.012, 0.006), flat=0.12, cheekbone=0.005, temple=0.004,
-                                                muzzle=0.003, cheek=0.002, nose=dict(out=0.013, width=0.9, up=0.004, size=0.95)))
-F.eyes(M, lashes=M["lash"], iris_r=0.0175)
-F.brows(M["hair"], pts=((0.024, 1.561), (0.05, 1.573), (0.076, 1.563)), r=(0.0036, 0.0046, 0.0024))
-F.mouth(M["mouth"], lips=M["lip"], width=0.027)
+# the head: a sculpted stylized head ("Stylized Female Bust" by Taylor Medve, CC-BY-4.0, sketchfab.com/taylormedve)
+# kept local in assets/models; scaled so its eyes, mouth and chin line up with this rig
+BUST = ROOT / "assets" / "models" / "stylized_female_bust.glb"
+head = F.head_from(BUST, M["skin"], cut=21.0, ref=dict(scale=0.0126))
+F.eyes(M, lashes=M["lash"], iris_r=F.EYE_R * 0.58)
+ex, ez = F.EYE_X, F.EYE_Z
+F.brows(M["hair"], pts=((ex - 0.024, ez + 0.036), (ex + 0.002, ez + 0.047), (ex + 0.028, ez + 0.038)), r=(0.0034, 0.0044, 0.0022))
+# the sculpted lips, coloured, and made to move: the faces along the lip line are the mouth (dark, a fine line at
+# rest); the jaw shape key drops the lower lip and chin so they open into the mouth; the corners smile and frown
+MZ, HW = 1.428, 0.034
+
+
+def line(x):                                                     # the lip line, lifting a little toward the corners
+    u = min(1.0, abs(x) / HW)
+    return MZ + 0.0025 * u * u
+
+
+def lip_region(c):
+    u = abs(c.x) / HW
+    if u >= 1:
+        return False
+    bell = (1 - u * u) ** 0.55
+    top = MZ + 0.0125 * bell + 0.0012 * math.exp(-((u - 0.28) / 0.12) ** 2) - 0.0012 * math.exp(-(u / 0.08) ** 2)
+    return MZ - 0.0145 * bell < c.z < top
+
+
+bm = bmesh.new(); bm.from_mesh(head.data)                     # finer faces round the mouth, for clean lip edges
+for _ in range(2):
+    fs = [f for f in bm.faces if abs(f.calc_center_median().x) < HW * 1.25 and abs(f.calc_center_median().z - MZ) < 0.022
+          and f.calc_center_median().y < -0.07]
+    es = list({e for f in fs for e in f.edges})
+    bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True, smooth=0.6)
+bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+bm.to_mesh(head.data); bm.free()
+head.data.materials.append(M["lip"]); head.data.materials.append(M["mouth"])
+V = head.data.vertices
+for v in V:                                                      # a clean lip line: the crease's points onto it
+    c = v.co
+    if abs(c.x) < HW and c.y < -0.08 and abs(c.z - line(c.x)) < 0.0016:
+        c.z = line(c.x) + (0.0003 if c.z >= line(c.x) else -0.0003)
+lower = [v.co.z < line(v.co.x) for v in V]
+for p in head.data.polygons:
+    c = p.center
+    if p.normal.y > -0.2 or not lip_region(c):
+        continue
+    sides = {lower[i] for i in p.vertices}
+    p.material_index = 2 if (len(sides) == 2 and abs(c.x) < HW * 0.97) else 1
+
+
+def jaw_w(co):
+    """How much a point goes with the jaw: all of the lower lip and chin, fading out over the cheeks and the neck."""
+    u = abs(co.x) / HW
+    soft = 0.0004 if u < 0.92 else 0.0004 + 0.02 * min(1.0, (u - 0.92) / 0.6)
+    w = max(0.0, min(1.0, (line(co.x) - co.z) / soft + 0.5))
+    w *= max(0.0, min(1.0, (-co.y - 0.02) / 0.04))                     # the front of the face
+    w *= max(0.0, min(1.0, (0.085 - abs(co.x)) / 0.035))                # not the ears
+    w *= max(0.0, min(1.0, (co.z - 1.31) / 0.04))                       # not the neck
+    return w
+
+
+def near(co, sx=0.045, sz=0.03):
+    return math.exp(-(co.x / sx) ** 2 - ((co.z - MZ) / sz) ** 2) * max(0.0, min(1.0, (-co.y - 0.04) / 0.03))
+
+
+PIV = Vector((0, 0.015, 1.462))
+
+
+def jaw(co, ang):
+    w = jaw_w(co)
+    if w <= 0:
+        return co
+    r = Matrix.Rotation(ang * w, 3, "X")
+    return PIV + r @ (co - PIV)
+
+
+def corners(co, up, out):
+    u = min(1.0, abs(co.x) / HW)
+    n = near(co)
+    return co + Vector((math.copysign(out * u * u * n, co.x), -0.002 * abs(up) / 0.006 * u * u * n, up * u * u * n))
+
+
+def upper_lift(co, d):
+    return co + Vector((0, 0, d * near(co, 0.04, 0.012) * (1 - jaw_w(co)) * (co.z > MZ)))
+
+
+C.shape_key(head, "mouthOpen", lambda co: upper_lift(jaw(co, 0.17), 0.002))
+C.shape_key(head, "mouthSmile", lambda co: corners(co, 0.006, 0.004))
+C.shape_key(head, "mouthFrown", lambda co: corners(co, -0.005, -0.001))
+C.shape_key(head, "mouthO", lambda co: jaw(co, 0.09) + Vector((-0.35 * co.x * near(co), -0.004 * near(co), 0)))
+C.shape_key(head, "mouthE", lambda co: jaw(co, 0.05) + Vector((0.2 * co.x * near(co), 0, 0.001 * near(co))))
+cav = C.uv_sphere("MouthInside", 0.022, loc=(0, -0.095, MZ - 0.006), scale=(1.4, 0.8, 0.9), seg=20, rings=12)
+C.set_mat(cav, M["mouth"])
+F.bind_rigid(cav, "Head")
+
 
 # hair: long, from a side parting, a swept fringe, framing the face over the collarbones, down the back
 FACE = math.radians(58)
@@ -188,8 +277,8 @@ def hair_w(co):
 F.bind_blend(hair, hair_w)
 
 # jewellery: hoops, a necklace with a pendant, a bracelet
-ex = 0.127 * F.HEADS[0] / 0.93
-hoops = [C.torus("hoop", 0.017, 0.0022, loc=(ex * s + 0.004 * s, 0.0, 1.452), rot=(0, math.pi / 2, math.radians(25 * s)), seg=(32, 8))
+lb = F.lobe
+hoops = [C.torus("hoop", 0.017, 0.0022, loc=(abs(lb.x) * s, lb.y, lb.z - 0.016), rot=(0, math.pi / 2, math.radians(25 * s)), seg=(32, 8))
          for s in (1, -1)]
 for h in hoops:
     C.set_mat(h, M["gold"])
