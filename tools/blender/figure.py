@@ -312,7 +312,7 @@ class Figure:
             return max(0.0, min(1.0, (0.08 - abs(x)) / 0.06))
         C.shape_key(b, "browUp", lambda co: co + Vector((0, 0, 0.012)))
         C.shape_key(b, "browAngry", lambda co: co + Vector((0, 0, -0.012 * inner(co.x) + 0.004 * (1 - inner(co.x)))))
-        C.shape_key(b, "browSad", lambda co: co + Vector((0, 0, 0.012 * inner(co.x) - 0.004 * (1 - inner(co.x)))))
+        C.shape_key(b, "browSad", lambda co: co + Vector((0, 0, 0.017 * inner(co.x) - 0.005 * (1 - inner(co.x)))))
         self.rigid.append((b, "Head"))
         return b
 

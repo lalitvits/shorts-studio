@@ -151,7 +151,20 @@ F.bind_blend(skirt, skirt_w)
 # kept local in assets/models; scaled so its eyes, mouth and chin line up with this rig
 BUST = ROOT / "assets" / "models" / "stylized_female_bust.glb"
 head = F.head_from(BUST, M["skin"], cut=21.0, ref=dict(scale=0.0126))
-F.eyes(M, lashes=M["lash"], iris_r=F.EYE_R * 0.58)
+eyes_o, lids_o = F.eyes(M, lashes=M["lash"], iris_r=F.EYE_R * 0.58)
+
+
+def lid_close(co, deg):
+    c = F.eye_centre(1 if co.x > 0 else -1)
+    p = co - c
+    p = Vector((p.x, p.y / 0.98, p.z))
+    p = Matrix.Rotation(math.radians(deg), 3, "X") @ p
+    return Vector((p.x, p.y * 0.98, p.z)) + c
+
+
+C.shape_key(lids_o, "mouthSmile", lambda co: lid_close(co, 24))      # a real smile reaches the eyes
+C.shape_key(lids_o, "browAngry", lambda co: lid_close(co, 16))       # a glare
+C.shape_key(lids_o, "browSad", lambda co: lid_close(co, 12))         # heavy, tired lids
 ex, ez = F.EYE_X, F.EYE_Z
 F.brows(M["hair"], pts=((ex - 0.024, ez + 0.036), (ex + 0.002, ez + 0.047), (ex + 0.028, ez + 0.038)), r=(0.0034, 0.0044, 0.0022))
 # the sculpted lips, coloured, and made to move: the faces along the lip line are the mouth (dark, a fine line at
@@ -194,6 +207,9 @@ for p in head.data.polygons:
         continue
     sides = {lower[i] for i in p.vertices}
     p.material_index = 2 if (len(sides) == 2 and abs(c.x) < HW * 0.97) else 1
+bm = bmesh.new(); bm.from_mesh(head.data)                     # the lip line opens: a real gap into the mouth
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == 2], context="FACES_ONLY")
+bm.to_mesh(head.data); bm.free()
 
 
 def jaw_w(co):
@@ -214,30 +230,91 @@ def near(co, sx=0.045, sz=0.03):
 PIV = Vector((0, 0.015, 1.462))
 
 
-def jaw(co, ang):
-    w = jaw_w(co)
+def jaw(co, ang, orig=None):
+    w = jaw_w(orig if orig is not None else co)
     if w <= 0:
         return co
     r = Matrix.Rotation(ang * w, 3, "X")
     return PIV + r @ (co - PIV)
 
 
-def corners(co, up, out):
+def corners(co, up, out, cheek=0.0):
     u = min(1.0, abs(co.x) / HW)
     n = near(co)
-    return co + Vector((math.copysign(out * u * u * n, co.x), -0.002 * abs(up) / 0.006 * u * u * n, up * u * u * n))
+    cw = math.exp(-((abs(co.x) - 0.042) / 0.018) ** 2 - ((co.z - (MZ + 0.022)) / 0.016) ** 2) * max(0.0, min(1.0, (-co.y - 0.07) / 0.03))
+    return co + Vector((math.copysign(out * u * u * n, co.x), -0.002 * abs(up) / 0.006 * u * u * n - cheek * 0.6 * cw,
+                        up * u * u * n + cheek * cw))
 
 
-def upper_lift(co, d):
-    return co + Vector((0, 0, d * near(co, 0.04, 0.012) * (1 - jaw_w(co)) * (co.z > MZ)))
+def upper_lift(co, d, orig=None):
+    o = orig if orig is not None else co
+    return co + Vector((0, 0, d * near(co, 0.04, 0.012) * (1 - jaw_w(o)) * (o.z > MZ)))
 
 
-C.shape_key(head, "mouthOpen", lambda co: upper_lift(jaw(co, 0.17), 0.002))
-C.shape_key(head, "mouthSmile", lambda co: corners(co, 0.006, 0.004))
-C.shape_key(head, "mouthFrown", lambda co: corners(co, -0.005, -0.001))
-C.shape_key(head, "mouthO", lambda co: jaw(co, 0.09) + Vector((-0.35 * co.x * near(co), -0.004 * near(co), 0)))
-C.shape_key(head, "mouthE", lambda co: jaw(co, 0.05) + Vector((0.2 * co.x * near(co), 0, 0.001 * near(co))))
-cav = C.uv_sphere("MouthInside", 0.022, loc=(0, -0.095, MZ - 0.006), scale=(1.4, 0.8, 0.9), seg=20, rings=12)
+ORIG = [v.co.copy() for v in head.data.vertices]                 # which lip a point is on: from where it was sculpted
+for v in head.data.vertices:                                     # a relaxed mouth at rest (the sculpt smiles a little)
+    v.co = corners(v.co.copy(), -0.0028, 0.0)
+_idx = iter(())
+
+
+def by_orig(fn):
+    """A shape key function that knows each point's sculpted position (shape_key walks the points in order)."""
+    state = {"i": 0}
+
+    def f(co):
+        o = ORIG[state["i"]]; state["i"] += 1
+        return fn(co, o)
+    return f
+
+
+C.shape_key(head, "mouthOpen", by_orig(lambda co, o: upper_lift(jaw(co, 0.17, o), 0.002, o)))
+C.shape_key(head, "mouthSmile", lambda co: corners(co, 0.0095, 0.005, cheek=0.004))
+C.shape_key(head, "mouthFrown", lambda co: corners(co, -0.017, -0.003))
+C.shape_key(head, "mouthO", by_orig(lambda co, o: jaw(co, 0.09, o) + Vector((-0.35 * co.x * near(co), -0.004 * near(co), 0))))
+C.shape_key(head, "mouthE", by_orig(lambda co, o: jaw(co, 0.05, o) + Vector((0.2 * co.x * near(co), 0, 0.001 * near(co)))))
+# teeth: an upper row fixed behind the upper lip; the lower row and the tongue go with the jaw
+M["teeth"] = C.material("Teeth", (246, 242, 232), 0.3)
+M["tongue"] = C.material("Tongue", (178, 62, 76), 0.55)
+
+
+def tooth_row(name, z_top, z_bot, y0=-0.1405, R=0.03):
+    ts = []
+    for k, phi in enumerate((0.09, 0.27, 0.45, 0.63, 0.81)):
+        wd = (0.0058, 0.005, 0.0047, 0.0047, 0.0047)[k]
+        for sg in (1, -1):
+            t = C.rounded_box("tooth", (wd, 0.0034, z_top - z_bot - 0.0004 * k), bevel=0.45, level=2)
+            t.data.transform(Matrix.Rotation(-sg * phi, 4, "Z"))
+            t.data.transform(Matrix.Translation((sg * R * math.sin(phi), y0 + R * (1 - math.cos(phi)) + 0.0017,
+                                                 (z_top + z_bot) / 2 + (0.0002 * k if z_top > MZ + 0.002 else -0.0002 * k))))
+            ts.append(t)
+    row = C.join(ts, name)
+    C.set_mat(row, M["teeth"])
+    return row
+
+
+upper_t = tooth_row("TeethUpper", MZ + 0.009, MZ - 0.0028, y0=-0.1425)
+F.bind_rigid(upper_t, "Head")
+lower_t = tooth_row("TeethLower", MZ - 0.0016, MZ - 0.0105, y0=-0.137, R=0.027)
+tongue = C.uv_sphere("Tongue", 0.02, loc=(0, -0.118, MZ - 0.012), scale=(1.05, 1.15, 0.38), seg=24, rings=12)
+C.set_mat(tongue, M["tongue"])
+jaw_parts = C.join([lower_t, tongue], "Jaw")
+
+
+def jaw_full(co, ang):
+    return PIV + Matrix.Rotation(ang, 3, "X") @ (co - PIV)
+
+
+C.shape_key(jaw_parts, "mouthOpen", lambda co: jaw_full(co, 0.17))
+C.shape_key(jaw_parts, "mouthO", lambda co: jaw_full(co, 0.09))
+C.shape_key(jaw_parts, "mouthE", lambda co: jaw_full(co, 0.05))
+F.bind_rigid(jaw_parts, "Head")
+cav = C.uv_sphere("MouthInside", 1.0, loc=(0, 0, 0), seg=32, rings=20)   # the inside of the mouth: open to the front
+bm = bmesh.new(); bm.from_mesh(cav.data)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.62], context="VERTS")
+for v in bm.verts:
+    v.co = Vector((v.co.x * 0.037, -0.113 + v.co.y * 0.04, MZ - 0.005 + v.co.z * 0.021))
+bmesh.ops.reverse_faces(bm, faces=bm.faces)
+bm.to_mesh(cav.data); bm.free()
 C.set_mat(cav, M["mouth"])
 F.bind_rigid(cav, "Head")
 
