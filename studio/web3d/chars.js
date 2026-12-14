@@ -1782,6 +1782,23 @@
     }
     return out;
   }
+  /* The handlebar grips of a vehicle file (in its group's frame, the rider's hips at the origin): the outermost points
+     ahead of the rider between seat height and mirror height, each brought a hand's width in from the bar end. */
+  function gripsOf(W){
+    W.updateMatrixWorld(true);
+    var best = [null, null], v = new THREE.Vector3();
+    W.traverse(function(n){
+      if(!n.isMesh) return;
+      var p = n.geometry.attributes.position;
+      for(var i = 0; i < p.count; i++){
+        v.fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld);
+        if(v.z < 0.15 || v.y < 0.12 || v.y > 0.55) continue;
+        var k = v.x < 0 ? 0 : 1;
+        if(!best[k] || Math.abs(v.x) > Math.abs(best[k].x)) best[k] = v.clone();
+      }
+    });
+    return best.map(function(b, k){ return b ? [b.x - (k ? 0.06 : -0.06), b.y, b.z] : null; });
+  }
   function loadBikeGLB(b64, o){
     if(!renderer) init();
     return new Promise(function(res, rej){
@@ -1798,6 +1815,7 @@
           if(n.material && n.material.map) n.material.map.encoding = THREE.sRGBEncoding; } });
         var W = new THREE.Group(); W.add(G); W.visible = false; scene.add(W);
         var K = {group: W, wheels: o.wheelMat ? wheelsOf(m, o.wheelMat) : [], paint: {}, stand: new THREE.Object3D(), glb: true};
+        K.grips = o.grips || gripsOf(W).map(function(g, k){ return g && [g[0] + (k ? -1 : 1)*(o.gripIn || 0), g[1] + (o.gripDy || 0), g[2]]; });
         if(o.kind === 'scooter'){ if(SCOOTER) SCOOTER.group.visible = false; SCOOTER = K; }
         else { if(BIKE) BIKE.group.visible = false; BIKE = K; }
         res(true);
@@ -1920,6 +1938,36 @@
     }
   }
 
+  /* Turn a built rider's shoulders and elbows until each palm is on its grip (world points; gL on the rider's left).
+     leftOnly: the right hand is busy (waving, talking), only the left stays on the bar. */
+  function gripReach(rig, gL, gR, leftOnly){
+    if(!rig || !rig.J) return;
+    rig.root.updateMatrixWorld(true);
+    var hy = (rig.handY || -0.275), V = THREE.Vector3;
+    [[rig.J.armL, gR], [rig.J.armR, gL]].forEach(function(q, side){
+      var A = q[0], g = q[1];
+      if(!g || (leftOnly && side === 1)) return;
+      var tip = new V();
+      function err(){ A.sh.updateMatrixWorld(true); A.el.localToWorld(tip.set(0, hy, 0.03)); return tip.distanceTo(g); }
+      var P = [[A.sh.rotation, 'x', -3.0, 0.6], [A.sh.rotation, 'z', -1.4, 1.4], [A.el.rotation, 'x', -2.4, 0], [A.sh.rotation, 'y', -0.8, 0.8]];
+      var e = err(), st = 0.3;
+      for(var it = 0; it < 60 && st > 0.002; it++){
+        var better = false;
+        P.forEach(function(p){
+          [st, -st].forEach(function(d){
+            var old = p[0][p[1]], nv = Math.max(p[2], Math.min(p[3], old + d));
+            if(nv === old) return;
+            p[0][p[1]] = nv; var e2 = err();
+            if(e2 < e - 1e-5){ e = e2; better = true; } else p[0][p[1]] = old;
+          });
+        });
+        if(!better) st *= 0.5;
+      }
+      err();
+      if(A.hand) ChintuDesign.handPose(A.hand, 'grip', rig.t || 0);
+    });
+  }
+
   /* ---------------------------------------------------------------- render one picture
      o = {kind, action, mood, t, mouth, blink (0 open .. 1 shut), rotY, ppu (pixels per unit), below (pixels from feet to
      frame bottom, or null)}. Returns {png, w, h, ax, ay}: a transparent PNG and the pixel position of the feet. */
@@ -2000,6 +2048,11 @@
       BIKE.group.rotation.set(0, ry, 0); BIKE.group.position.set(0, 0.84, 0).add(new THREE.Vector3(Math.sin(ry)*0.08, 0, Math.cos(ry)*0.08));
       BIKE.wheels.forEach(function(w){ w.rotation.x = o.bike.moving ? -o.t*18 : 0; });
       BIKE.stand.visible = !o.bike.moving;
+      if(BIKE.grips && !glb){   /* hands reach the file's own handlebar grips */
+        BIKE.group.updateMatrixWorld(true);
+        var gw = BIKE.grips.map(function(g){ return g && BIKE.group.localToWorld(new THREE.Vector3().fromArray(g)); });
+        gripReach(CH[o.kind], gw[0], gw[1], !o.bike.moving && !!HANDS_FREE[o.action]);
+      }
       if(o.bike.pillion){                              /* the pillion rider, behind on the seat */
         var pkey = o.bike.pillion + '#p';
         if(!CH[pkey]) CH[pkey] = build(o.bike.pillion);
@@ -2041,5 +2094,5 @@
     return {png: renderer.domElement.toDataURL('image/png'), w: W, h: H, ax: ax, ay: ay};
   }
 
-  window.R3 = {render: render, kinds: Object.keys(MATS), loadGLB: loadGLB, loadBikeGLB: loadBikeGLB, hasBike: function(){ return !!(BIKE && BIKE.glb); }, hasGLB: function(n){ return !!GLB[n]; }};
+  window.R3 = {render: render, kinds: Object.keys(MATS), loadGLB: loadGLB, loadBikeGLB: loadBikeGLB, hasBike: function(){ return !!(BIKE && BIKE.glb); }, grips: function(){ return [BIKE && BIKE.grips, SCOOTER && SCOOTER.grips]; }, hasGLB: function(n){ return !!GLB[n]; }};
 })();

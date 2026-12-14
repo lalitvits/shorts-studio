@@ -25,9 +25,11 @@ STAGE = Path(__file__).resolve().parent / "web3d" / "stage.html"
 MODELS = Path(__file__).resolve().parents[1] / "assets" / "models"
 GLB_HEIGHT: dict = {}
 # A motorbike made in another app, used in place of the built one when the file is there (kept local too).
+# gripDy/gripIn: nudge the found handlebar grips up / inward (the riders' palms are placed on them).
 # len: its length in 3D units; wheelMat: the material of the mesh holding both wheels (they turn when moving); seatY: how far its seat top sits above the rider's hips; dz: shift forward; flip: turn round.
 BIKE_GLB = {"bike": dict(file="motorbike.glb", len=2.05, seatY=0.02, dz=0.1, flip=False, wheelMat="Backwheel1Mtl"),
-            "scooter": dict(file="scooter.glb", len=1.95, seatY=-0.06, dz=-0.08, flip=True, wheelMat=None)}
+            "scooter": dict(file="scooter.glb", len=1.95, seatY=-0.06, dz=-0.08, flip=True, wheelMat=None,
+                       gripDy=0.035, gripIn=0.02)}
 UNIT = 560          # flat-world units per 3D unit (a 3D character is about 1.75 units tall)
 VIBRANCE = 1.2      # colour saturation of the 3D characters (1.0 = exactly the model's colours)
 
