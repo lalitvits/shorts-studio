@@ -121,6 +121,7 @@ def normalize(tl: dict) -> dict:
                           pillion=c.get("pillion") or None,
                           vehicle=c.get("vehicle") if c.get("vehicle") in ("bike", "scooter") else None,
                           vehicle_color=c.get("vehicle_color") or None,
+                          vehicle_model=c.get("vehicle_model") if c.get("vehicle_model") in ("built",) else None,
                           injured=bool(c.get("injured"))))
     if not chars:
         raise RenderError("Add at least one character.")

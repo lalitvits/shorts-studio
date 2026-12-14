@@ -1513,6 +1513,11 @@
             n.castShadow = true; n.frustumCulled = false;
             if(n.material){ n.material.metalness = 0; if(n.material.map) n.material.map.encoding = THREE.sRGBEncoding; }
             if(n.morphTargetDictionary) morph.push(n);
+            if(n.material && name.indexOf('@') > 0 && /^Top/.test(n.material.name)){   /* another outfit colour */
+              n.material = n.material.clone();
+              var oc = new THREE.Color(parseInt(name.split('@')[1], 16)).convertSRGBToLinear();
+              n.material.color.copy(oc).multiplyScalar(/Dark/.test(n.material.name) ? 0.78 : 1);
+            }
           }
           if(n.isBone && BONES.indexOf(n.name) >= 0 && !B[n.name]) B[n.name] = n;
         });
@@ -1555,7 +1560,7 @@
     b.parent.getWorldQuaternion(_p);
     b.quaternion.copy(_p.invert()).multiply(_q.copy(delta).multiply(G.bind[name]));
   }
-  function applyGLB(G, cur, rotY, action, t){
+  function applyGLB(G, cur, rotY, action, t, blinkMul, vowel){
     var pv = G.pivot;
     pv.rotation.set(0, 0, 0); pv.position.set(0, 0, 0);
     var sitting = cur.bodyY < -0.15;
@@ -1585,12 +1590,18 @@
       turn(G, n + 'UpLeg', W(hip)); turn(G, n + 'Leg', W(knee));
       turn(G, n + 'Foot', W(sitting ? knee : E(0, 0, 0)));
     });
-    // face: an open mouth while speaking, a smile from the mood's mouth curve
-    var open = Math.min(1, Math.max(0, cur.mouthOpen*1.6)), smile = Math.min(1, Math.max(0, cur.curve*1.2));
+    // face: an open mouth while speaking, a smile from the mood's mouth curve; our Blender-built characters
+    // also have vowel shapes (mouthO, mouthE), a frown, blinking lids (eyeBlink) and brows (browUp/Angry/Sad)
+    var cl = function(v, a, b){ return Math.min(b, Math.max(a, v)); };
+    var open = cl(cur.mouthOpen*1.6, 0, 1), smile = cl(cur.curve*1.2, 0, 1), vw = open > 0.04 ? (vowel || 0) : 0;
+    var F = {mouthOpen: open*(1 - 0.5*Math.abs(vw)), mouthSmile: smile, mouthFrown: cl(-cur.curve*1.1, 0, 1),
+             mouthO: cl(-vw, 0, 1)*open*1.4, mouthE: cl(vw, 0, 1)*open*1.4,
+             eyeBlink: cl(1 - (cur.eyeOpen == null ? 1 : cur.eyeOpen)*(blinkMul == null ? 1 : blinkMul), 0, 1)*0.95,
+             browUp: cl((cur.browY || 0)/0.016, 0, 1.4), browAngry: cl((cur.browTilt || 0)/0.45, 0, 1.2),
+             browSad: cl(-(cur.browTilt || 0)/0.45, 0, 1.2)};
     G.morph.forEach(function(m){
       var d = m.morphTargetDictionary;
-      if(d.mouthOpen != null) m.morphTargetInfluences[d.mouthOpen] = open;
-      if(d.mouthSmile != null) m.morphTargetInfluences[d.mouthSmile] = smile;
+      for(var k in d) m.morphTargetInfluences[d[k]] = F[k] || 0;
     });
     // the held prop, at the right hand
     var want = PROP_FOR[action];
@@ -1811,6 +1822,7 @@
     });
     return best.map(function(b, k){ return b ? [b.x - (k ? 0.06 : -0.06), b.y, b.z] : null; });
   }
+  var VEH = {};                                      /* vehicles from .glb files, by key ('bike', 'scooter:built', ...) */
   function loadBikeGLB(b64, o){
     if(!renderer) init();
     return new Promise(function(res, rej){
@@ -1827,9 +1839,12 @@
           if(n.material && n.material.map) n.material.map.encoding = THREE.sRGBEncoding; } });
         var W = new THREE.Group(); W.add(G); W.visible = false; scene.add(W);
         var K = {group: W, wheels: o.wheelMat ? wheelsOf(m, o.wheelMat) : [], paint: {}, stand: new THREE.Object3D(), glb: true};
+        m.traverse(function(n){                       /* our Blender-built vehicles: Wheel* objects turn, "Paint" takes the colour */
+          if(/^Wheel/.test(n.name) && !(n.parent && /^Wheel/.test(n.parent.name)) && K.wheels.indexOf(n) < 0) K.wheels.push(n);
+          if(n.isMesh && n.material && n.material.name === 'Paint') K.paint = n.material;
+        });
         K.grips = o.grips || gripsOf(W).map(function(g, k){ return g && [g[0] + (k ? -1 : 1)*(o.gripIn || 0), g[1] + (o.gripDy || 0), g[2]]; });
-        if(o.kind === 'scooter'){ if(SCOOTER) SCOOTER.group.visible = false; SCOOTER = K; }
-        else { if(BIKE) BIKE.group.visible = false; BIKE = K; }
+        VEH[o.kind] = K;
         res(true);
       } catch(e){ rej(String(e && e.stack || e)); } }, function(e){ rej(String(e)); });
     });
@@ -1980,6 +1995,39 @@
     });
   }
 
+  /* The same for a rigged .glb rider: small extra turns of the upper arm (3 axes) and forearm (2 axes) until the
+     palm (between the wrist and the knuckles) is on the grip. */
+  function gripReachGLB(G, gL, gR, leftOnly){
+    G.pivot.updateMatrixWorld(true);
+    [['Left', gR], ['Right', gL]].forEach(function(q, side){
+      var A = G.B[q[0] + 'Arm'], F = G.B[q[0] + 'ForeArm'], H = G.B[q[0] + 'Hand'], g = q[1];
+      if(!A || !F || !H || !g || (leftOnly && side === 1)) return;
+      var K = G.B[q[0] + 'HandMiddle1'] || null, qa = A.quaternion.clone(), qf = F.quaternion.clone();
+      var x = [0, 0, 0, 0, 0], AX = [new THREE.Vector3(1,0,0), new THREE.Vector3(0,1,0), new THREE.Vector3(0,0,1)];
+      var a = new THREE.Vector3(), b = new THREE.Vector3(), t = new THREE.Quaternion();
+      function set(){
+        A.quaternion.copy(qa);
+        for(var i = 0; i < 3; i++) A.quaternion.multiply(t.setFromAxisAngle(AX[i], x[i]));
+        F.quaternion.copy(qf).multiply(t.setFromAxisAngle(AX[0], x[3])).multiply(t.setFromAxisAngle(AX[2], x[4]));
+        A.updateMatrixWorld(true);
+        H.getWorldPosition(a);
+        if(K){ K.getWorldPosition(b); a.lerp(b, 0.7); }
+        return a.distanceTo(g);
+      }
+      var e = set(), st = 0.3;
+      for(var it = 0; it < 70 && st > 0.002; it++){
+        var better = false;
+        for(var i = 0; i < 5; i++) [st, -st].forEach(function(d){
+          var old = x[i]; x[i] = Math.max(-2.6, Math.min(2.6, old + d));
+          var e2 = set(); if(e2 < e - 1e-5){ e = e2; better = true; } else x[i] = old;
+        });
+        if(!better) st *= 0.5;
+      }
+      set();
+      G.morph.forEach(function(m){ var d = m.morphTargetDictionary; if(d['grip' + q[0]] != null) m.morphTargetInfluences[d['grip' + q[0]]] = 1; });
+    });
+  }
+
   /* ---------------------------------------------------------------- render one picture
      o = {kind, action, mood, t, mouth, blink (0 open .. 1 shut), rotY, ppu (pixels per unit), below (pixels from feet to
      frame bottom, or null)}. Returns {png, w, h, ax, ay}: a transparent PNG and the pixel position of the feet. */
@@ -2037,7 +2085,7 @@
     if(inBed && cur.sitUp) shift = -0.42*cur.sitUp;
     var thb = (o.furn && o.furn.call ? 0.1 : 0.9) + 0.42*((o.furn && o.furn.face) || 1), sx = Math.sin(thb)*shift, sz = Math.cos(thb)*shift;
     if(glb){
-      applyGLB(glb, cur, o.rotY || 0, o.action, o.t);
+      applyGLB(glb, cur, o.rotY || 0, o.action, o.t, 1 - 0.88*(o.blink || 0), o.vowel || 0);
       glb.pivot.position.x = sx; glb.pivot.position.z = sz;
     } else {
       var rig = CH[o.kind];
@@ -2050,9 +2098,12 @@
     if(!BIKE) BIKE = buildBike();
     if(!SCOOTER) SCOOTER = buildScooter();
     var isScoot = !!o.bike && o.bike.kind === 'scooter';
-    SCOOTER.group.visible = isScoot && !o.furnOnly;
-    BIKE.group.visible = !!o.bike && !isScoot && !o.furnOnly;
+    for(var vq in VEH) VEH[vq].group.visible = false;
+    var VKc = o.bike && o.bike.vkey ? VEH[o.bike.vkey] : null;
+    SCOOTER.group.visible = isScoot && !o.furnOnly && !VKc;
+    BIKE.group.visible = !!o.bike && !isScoot && !o.furnOnly && !VKc;
     var BIKE_ = BIKE; if(isScoot) BIKE = SCOOTER;
+    if(VKc){ BIKE = VKc; VKc.group.visible = !o.furnOnly; }
     for(var pk in CH) if(pk.indexOf('#p') > 0) CH[pk].root.visible = false;
     if(o.bike){
       var ry = o.rotY || 0;
@@ -2060,10 +2111,11 @@
       BIKE.group.rotation.set(0, ry, 0); BIKE.group.position.set(0, 0.84, 0).add(new THREE.Vector3(Math.sin(ry)*0.08, 0, Math.cos(ry)*0.08));
       BIKE.wheels.forEach(function(w){ w.rotation.x = o.bike.moving ? -o.t*18 : 0; });
       BIKE.stand.visible = !o.bike.moving;
-      if(BIKE.grips && !glb){   /* hands reach the file's own handlebar grips */
+      if(BIKE.grips){   /* hands reach the file's own handlebar grips */
         BIKE.group.updateMatrixWorld(true);
         var gw = BIKE.grips.map(function(g){ return g && BIKE.group.localToWorld(new THREE.Vector3().fromArray(g)); });
-        gripReach(CH[o.kind], gw[0], gw[1], !o.bike.moving && !!HANDS_FREE[o.action]);
+        if(glb) gripReachGLB(glb, gw[0], gw[1], !o.bike.moving && !!HANDS_FREE[o.action]);
+        else gripReach(CH[o.kind], gw[0], gw[1], !o.bike.moving && !!HANDS_FREE[o.action]);
       }
       if(o.bike.pillion){                              /* the pillion rider, behind on the seat */
         var pkey = o.bike.pillion + '#p';
@@ -2106,5 +2158,5 @@
     return {png: renderer.domElement.toDataURL('image/png'), w: W, h: H, ax: ax, ay: ay};
   }
 
-  window.R3 = {render: render, kinds: Object.keys(MATS), loadGLB: loadGLB, loadBikeGLB: loadBikeGLB, hasBike: function(){ return !!(BIKE && BIKE.glb); }, grips: function(){ return [BIKE && BIKE.grips, SCOOTER && SCOOTER.grips]; }, hasGLB: function(n){ return !!GLB[n]; }};
+  window.R3 = {render: render, kinds: Object.keys(MATS), loadGLB: loadGLB, loadBikeGLB: loadBikeGLB, grips: function(){ var r = {}; for(var k in VEH) r[k] = VEH[k].grips; return r; }, hasGLB: function(n){ return !!GLB[n]; }};
 })();

@@ -23,13 +23,27 @@ STAGE = Path(__file__).resolve().parent / "web3d" / "stage.html"
 # Characters made in other apps (Ready Player Me avatars and other rigged .glb files), one file per model:
 # assets/models/<model>.glb. They are kept local (not in the public repo). GLB_HEIGHT: their height in 3D units.
 MODELS = Path(__file__).resolve().parents[1] / "assets" / "models"
-GLB_HEIGHT: dict = {}
+# Our own characters built in Blender by tools/blender/*.py (kept in the repo): assets/built/<model>.glb
+BUILT = Path(__file__).resolve().parents[1] / "assets" / "built"
+GLB_HEIGHT: dict = {"rahul_hq": 1.673}
+
+
+def model_file(model: str):
+    """The .glb file for a model name (its outfit colour after '@' aside), or None for the built-in characters."""
+    base = model.split("@")[0].split("+")[0]
+    for d in (MODELS, BUILT):
+        if (d / f"{base}.glb").exists():
+            return d / f"{base}.glb"
+    return None
 # A motorbike made in another app, used in place of the built one when the file is there (kept local too).
 # gripDy/gripIn: nudge the found handlebar grips up / inward (the riders' palms are placed on them).
 # len: its length in 3D units; wheelMat: the material of the mesh holding both wheels (they turn when moving); seatY: how far its seat top sits above the rider's hips; dz: shift forward; flip: turn round.
 BIKE_GLB = {"bike": dict(file="motorbike.glb", len=2.05, seatY=0.02, dz=0.1, flip=False, wheelMat="Backwheel1Mtl"),
             "scooter": dict(file="scooter.glb", len=1.95, seatY=-0.06, dz=-0.08, flip=True, wheelMat=None,
-                       gripDy=0.035, gripIn=0.02)}
+                            gripDy=0.035, gripIn=0.02),
+            # our own, built in Blender by tools/blender/build_vehicles.py (true size, seat top at the hips)
+            "bike:built": dict(file="bike_hq.glb", len=2.041, seatY=0.0, dz=0.0, flip=False, wheelMat=None),
+            "scooter:built": dict(file="scooter_hq.glb", len=1.731, seatY=0.0, dz=0.0, flip=False, wheelMat=None)}
 UNIT = 560          # flat-world units per 3D unit (a 3D character is about 1.75 units tall)
 VIBRANCE = 1.2      # colour saturation of the 3D characters (1.0 = exactly the model's colours)
 
@@ -129,16 +143,26 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
     w = _worker()
     if w.error:
         return None
-    if model not in w.loaded and (MODELS / f"{model}.glb").exists():
-        b64 = base64.b64encode((MODELS / f"{model}.glb").read_bytes()).decode("ascii")
-        w.call([model, b64, GLB_HEIGHT.get(model, 1.68)], "a => R3.loadGLB(a[0], a[1], a[2])", 120)
+    mf = model_file(model)
+    if model not in w.loaded and mf:
+        b64 = base64.b64encode(mf.read_bytes()).decode("ascii")
+        w.call([model, b64, GLB_HEIGHT.get(model.split("@")[0], 1.68)], "a => R3.loadGLB(a[0], a[1], a[2])", 120)
         w.loaded.add(model)
-    vk = "scooter" if bike and bike.get("kind") == "scooter" else "bike"
-    bf = MODELS / BIKE_GLB[vk]["file"]
-    if bike and "#" + vk not in w.loaded and bf.exists():
-        b64 = base64.b64encode(bf.read_bytes()).decode("ascii")
-        w.call([b64, dict(BIKE_GLB[vk], kind=vk)], "a => R3.loadBikeGLB(a[0], a[1])", 120)
-        w.loaded.add("#" + vk)
+    if bike:
+        bike = dict(bike)
+        vk = "scooter" if bike.get("kind") == "scooter" else "bike"
+        if bike.get("model"):                                   # "built": our Blender-built one
+            vk += ":" + bike["model"]
+        bf = next((d / BIKE_GLB[vk]["file"] for d in (MODELS, BUILT) if vk in BIKE_GLB and (d / BIKE_GLB[vk]["file"]).exists()), None)
+        if bf is None and ":" not in vk:                       # no file of the user's: ours, if built
+            vk += ":built"
+            bf = next((d / BIKE_GLB[vk]["file"] for d in (BUILT,) if (d / BIKE_GLB[vk]["file"]).exists()), None)
+        if bf is not None:
+            if "#" + vk not in w.loaded:
+                b64 = base64.b64encode(bf.read_bytes()).decode("ascii")
+                w.call([b64, dict(BIKE_GLB[vk], kind=vk)], "a => R3.loadBikeGLB(a[0], a[1])", 120)
+                w.loaded.add("#" + vk)
+            bike["vkey"] = vk
     r = w.call(dict(kind=model, action=action, mood=MOODS.get(emotion, "neutral"), t=t, mouth=mouth, blink=blink,
                     rotY=rot_y, ppu=ppu, below=below_px, furn=furn, furnOnly=furn_only, bike=bike, vowel=vowel, held=held))
     im = Image.open(io.BytesIO(base64.b64decode(r["png"].split(",", 1)[1]))).convert("RGBA")

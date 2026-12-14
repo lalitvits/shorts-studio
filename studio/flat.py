@@ -125,6 +125,8 @@ def char_spec(c: dict) -> dict:
         sp["model"] = sp["model"] + "+bandage"
     if c.get("vehicle") in ("bike", "scooter"):       # rides a motorbike / scooter in every scene (any look)
         sp["vehicle"] = c["vehicle"]
+        if c.get("vehicle_model") in ("built",):       # our Blender-built vehicle instead of a .glb file of the user's
+            sp["vehicle_model"] = c["vehicle_model"]
         vc = str(c.get("vehicle_color") or "")
         if re.fullmatch(r"#?[0-9a-fA-F]{6}", vc):
             vc = vc.lstrip("#")
@@ -4285,7 +4287,7 @@ class FlatComposer:
         bike = None                         # on a motorbike: the 3D bike under them (and whoever rides pillion)
         if sp.get("vehicle") in ("bike", "scooter"):
             pl = sp.get("pillion")
-            bike = dict(kind=sp["vehicle"], color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
+            bike = dict(kind=sp["vehicle"], model=sp.get("vehicle_model"), color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
                         moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None,
                         pmouth=pmouth, pmood=(pl or {}).get("pmood") or pmood, phug=bool(pl and pl.get("hug")),
                         look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
