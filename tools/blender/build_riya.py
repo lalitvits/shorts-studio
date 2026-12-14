@@ -147,7 +147,8 @@ def skirt_w(co):
 F.bind_blend(skirt, skirt_w)
 
 # face
-head = F.head(M["skin"], ear=0.9)
+head = F.head(M["skin"], ear=0.9, sculpt=dict(jaw=0.42, chin=(0.012, 0.006), flat=0.12, cheekbone=0.005, temple=0.004,
+                                                muzzle=0.003, cheek=0.002, nose=dict(out=0.013, width=0.9, up=0.004, size=0.95)))
 F.eyes(M, lashes=M["lash"], iris_r=0.0175)
 F.brows(M["hair"], pts=((0.024, 1.561), (0.05, 1.573), (0.076, 1.563)), r=(0.0036, 0.0046, 0.0024))
 F.mouth(M["mouth"], lips=M["lip"], width=0.027)

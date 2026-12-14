@@ -116,23 +116,84 @@ class Figure:
             return Vector((x, -0.1, z))
         return loc + nrm * out
 
-    def head(self, skin, ear=1.0):
+    def head(self, skin, ear=1.0, sculpt=None):
+        """The head. sculpt (a dict, see sculpt_face) shapes a face onto it: a tapering jaw, a chin, a flatter face,
+        cheekbones, temples, and a modelled nose instead of a ball."""
         HC = self.HC
-        h = C.uv_sphere("Head", 0.14, loc=HC, scale=self.HEADS, seg=48, rings=32)
-        for v in h.data.vertices:                              # a narrower jaw and a soft chin
-            t = max(0.0, (HC.z - v.co.z) / 0.15)
-            v.co.x *= 1 - self.JAW * t
-            if v.co.y < 0:
-                v.co.y *= 1 - 0.08 * t
+        h = C.uv_sphere("Head", 0.14, loc=HC, scale=self.HEADS, seg=64, rings=44)
+        if sculpt:
+            self.sculpt_face(h, **sculpt)
+        else:
+            for v in h.data.vertices:                              # a narrower jaw and a soft chin
+                t = max(0.0, (HC.z - v.co.z) / 0.15)
+                v.co.x *= 1 - self.JAW * t
+                if v.co.y < 0:
+                    v.co.y *= 1 - 0.08 * t
         ears = [C.uv_sphere("ear", 0.03 * ear, loc=(0.127 * s * self.HEADS[0] / 0.93, 0.012, 1.495), scale=(0.42, 0.8, 1.15), seg=20, rings=12)
                 for s in (1, -1)]
-        nose = C.uv_sphere("nose", self.NOSE, loc=(0, -0.134 * self.HEADS[1] / 0.98, 1.472), scale=(0.9, 1.0, 1.12), seg=20, rings=12)
-        h = C.join([h] + ears + [nose], "Head")
-        C.smooth(h, 1)
+        if sculpt:
+            nose = self.sculpt_nose(h, **sculpt.get("nose", {}))
+        else:
+            nose = [C.uv_sphere("nose", self.NOSE, loc=(0, -0.134 * self.HEADS[1] / 0.98, 1.472), scale=(0.9, 1.0, 1.12), seg=20, rings=12)]
+        h = C.join([h] + ears + nose, "Head")
+        if sculpt:                                                # one surface: the nose and ears grow out of the face
+            rm = h.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = 0.0022
+            sm = h.modifiers.new("blend", "SMOOTH"); sm.factor = 0.5; sm.iterations = 9
+            dm = h.modifiers.new("dec", "DECIMATE"); dm.ratio = 0.6
+            C.apply_mods(h)
+            for p in h.data.polygons:
+                p.use_smooth = True
+        else:
+            C.smooth(h, 1)
         C.set_mat(h, skin)
         self.head_obj = h
         self.rigid.append((h, "Head"))
         return h
+
+    def sculpt_face(self, h, jaw=0.42, chin=(0.012, 0.008), flat=0.12, cheekbone=0.006, temple=0.004, muzzle=0.004,
+                    cheek=0.0, nose=None):
+        """Shape the head sphere into a face (all in metres or fractions of the head's size)."""
+        HC = self.HC
+        rx, ry, rz = (0.14 * k for k in self.HEADS)
+
+        def g(x, c, w):
+            return math.exp(-((x - c) / w) ** 2)
+        for v in h.data.vertices:
+            p = v.co - HC
+            u, f, w = p.x / rx, -p.y / ry, p.z / rz
+            fr = max(0.0, f) ** 1.5                                  # how much this point faces forward
+            below = max(0.0, -w)
+            n = p.normalized()
+            # the jaw tapers to the chin: more toward the bottom, and more at the front (a soft V)
+            p.x *= 1 - jaw * below ** 1.35 * (0.55 + 0.45 * fr)
+            p.y *= 1 - 0.22 * below ** 2 * (1 - fr)                  # the underside of the jaw tucks in toward the neck
+            # the chin: the bottom front drawn down and a little forward
+            cw = g(u, 0, 0.32) * g(w, -0.92, 0.22) * fr
+            p.z -= chin[0] * cw
+            p.y -= chin[1] * cw
+            # a flatter face (less of a ball), most across the eyes and cheeks
+            p.y *= 1 - flat * fr * g(w, -0.1, 0.75)
+            # cheekbones below the outer eyes; temples a little hollow; fuller round the mouth; soft cheeks
+            p += n * (cheekbone * g(abs(u), 0.68, 0.2) * g(w, -0.08, 0.2) * g(f, 0.55, 0.4)
+                      - temple * g(abs(u), 0.93, 0.18) * g(w, 0.32, 0.22)
+                      + muzzle * g(u, 0, 0.32) * g(w, -0.52, 0.2) * fr
+                      + cheek * g(abs(u), 0.5, 0.22) * g(w, -0.35, 0.2) * fr)
+            v.co = HC + p
+
+    def sculpt_nose(self, h, top=1.528, tip=1.468, out=0.02, width=1.0, up=0.004, size=1.0):
+        """A nose: a bridge between the eyes, a rounded tip (turned up by `up`), and the wings round the nostrils."""
+        def front(x, z):
+            ok, loc, _, _ = h.ray_cast(Vector((x, -0.6, z)), Vector((0, 1, 0)))
+            return loc if ok else Vector((x, -0.12, z))
+        k = size
+        a = front(0, top) + Vector((0, 0.004, 0))
+        t = front(0, tip) + Vector((0, -out * k, up))
+        mid = a.lerp(t, 0.55) + Vector((0, -0.002, 0))
+        bridge = C.tube("bridge", [a, mid, t + Vector((0, 0.004, 0.006))], [0.0055 * k * width, 0.0068 * k * width, 0.0085 * k * width], seg=12)
+        tipb = C.uv_sphere("tip", 0.0105 * k, loc=t, scale=(1.05 * width, 0.95, 0.9), seg=20, rings=12)
+        wings = [C.uv_sphere("wing", 0.0072 * k, loc=t + Vector((0.0098 * s * k * width, 0.0075 * k, -0.0035 * k)), scale=(0.9, 1.0, 0.85), seg=16, rings=10)
+                 for s in (1, -1)]
+        return [bridge, tipb] + wings
 
     def eye_centre(self, s):
         return Vector((self.EYE_X * s, self.surface(self.head_obj, self.EYE_X * s, self.EYE_Z).y + 0.019, self.EYE_Z))
