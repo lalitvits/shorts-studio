@@ -1741,10 +1741,17 @@
   /* riding: seated astride, feet on the pegs, hands on the bars (a gesture takes the hands off while standing still) */
   var HANDS_FREE = {wave:1, point:1, talk:1, explain:1, shrug:1, think:1, facepalm:1, cheer:1, clap:1, thumbs_up:1,
                     ok_sign:1, phone_call:1, stop:1, wipe_tears:1, arms_crossed:1};
-  function ridePose(tg, action, t, moving, pillion){
+  function ridePose(tg, action, t, moving, pillion, hug){
     tg.bodyY = 0.1 + (moving ? 0.006*Math.sin(t*14) : 0); tg.rootX = 0;
     tg.hipLx = tg.hipRx = -1.25; tg.kneeLx = tg.kneeRx = 1.45;
     tg.spineX = pillion ? 0.08 : 0.2; tg.spineY = 0;
+    if(pillion && hug){                              /* clinging on: arms right round the rider, cheek on their back */
+      var sq = 0.04*Math.sin(t*2.2);
+      tg.spineX = 0.5; tg.headX = 0.45; tg.headZ = 0.5 + sq; tg.headY = 0;
+      tg.shLx = tg.shRx = -1.55; tg.shLz = 0.3; tg.shRz = -0.3; tg.elLx = tg.elRx = -0.2; tg.elLz = 1.5; tg.elRz = -1.5;
+      tg.kneeLx = tg.kneeRx = 1.25; tg.hipLx = tg.hipRx = -1.15;
+      return;
+    }
     if(pillion){                                     /* hands on the rider's waist */
       tg.shLx = tg.shRx = -0.75; tg.shLz = 0.32; tg.shRz = -0.32; tg.elLx = tg.elRx = -0.75; tg.elLz = tg.elRz = 0;
       tg.kneeLx = tg.kneeRx = 1.25; tg.hipLx = tg.hipRx = -1.15;
@@ -1838,12 +1845,14 @@
         if(!CH[pkey]) CH[pkey] = build(o.bike.pillion);
         var P = CH[pkey]; P.root.visible = true;
         var pc = pose(o.t + 1.3, 'idle', o.bike.pmood || 'happy', o.bike.pmouth ? o.bike.pmouth : null);
-        ridePose(pc, 'idle', o.t, !!o.bike.moving, true);
-        if(o.bike.look) pc.headY += o.bike.look*(o.bike.pmouth ? 1 : 0.75);
+        ridePose(pc, 'idle', o.t, !!o.bike.moving, true, !!o.bike.phug);
+        if(o.bike.look && !o.bike.phug) pc.headY += o.bike.look*(o.bike.pmouth ? 1 : 0.75);
+        if(o.bike.look && o.bike.phug) pc.headY += o.bike.look*0.9;   /* cheek on the back, the face toward us */
         P.mood = o.bike.pmood || 'happy'; P.t = o.t; P.action = 'idle';
         apply(P, pc, 1 - 0.88*(o.blink || 0), ry);
         effects(P, 'idle', MOODS[o.bike.pmood || 'happy'] || MOODS.neutral, o.t);
-        P.root.position.x = -Math.sin(ry)*0.5; P.root.position.z = -Math.cos(ry)*0.5; P.root.position.y += 0.02;
+        var pd = o.bike.phug ? 0.4 : 0.5;   /* clinging: pressed up close */
+        P.root.position.x = -Math.sin(ry)*pd; P.root.position.z = -Math.cos(ry)*pd + (o.bike.phug ? 0.14 : 0); P.root.position.y += 0.02;
       }
     }
     stool.visible = !o.bike && !o.furnOnly && (!o.furn || (o.furn.type === 'seat' && !o.furn.bare)) &&

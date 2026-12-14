@@ -134,6 +134,9 @@ def char_spec(c: dict) -> dict:
         pc = pl if isinstance(pl, dict) else {"look": pl}
         psp = char_spec(pc)
         psp["vehicle"] = "seat"                         # sits on the seat: no vehicle of their own
+        psp["hug"] = bool(pc.get("hug"))                # clinging to the rider, arms round them, head on their back
+        if pc.get("mood"):
+            psp["pmood"] = str(pc["mood"])
         sp["pillion"] = psp
     return sp
 
@@ -4272,7 +4275,7 @@ class FlatComposer:
             pl = sp.get("pillion")
             bike = dict(color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
                         moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None,
-                        pmouth=pmouth, pmood=pmood,
+                        pmouth=pmouth, pmood=(pl or {}).get("pmood") or pmood, phug=bool(pl and pl.get("hug")),
                         look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
         held = self._held(self._sc, a["cid"], self._t) if getattr(self, "_sc", None) is not None else None
         if not back and getattr(self, "_sc", None) is not None and self._side_hugger(self._sc):
