@@ -1738,6 +1738,62 @@
     G.visible = false; scene.add(G);
     return K;
   }
+  /* ---------------------------------------------------------------- the scooter
+     Same frame as the motorbike (front along +z, the rider's hips at the origin): small wheels, a curved front apron,
+     a flat floorboard for the rider's feet, a long seat and a rounded body over the rear wheel. */
+  var SCOOTER = null;
+  function buildScooter(){
+    var G = new THREE.Group(), K = {group: G, wheels: []};
+    var paint = new THREE.MeshStandardMaterial({color: col(0xf48fb1), roughness: 0.22, metalness: 0.3});
+    var black = mat(0x1d1e22, 0.6), rubber = mat(0x18181a, 0.9), chrome = new THREE.MeshStandardMaterial({color: col(0xd9dde2), roughness: 0.18, metalness: 0.95});
+    var grey = mat(0x5a5e66, 0.45), seatM = mat(0x2a2422, 0.55), cream = mat(0xf6efe4, 0.5);
+    K.paint = paint;
+    function bx(w, h, d, m, x, y, z){ var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; G.add(b); return b; }
+    function rod(a, b, r, m){
+      var va = new THREE.Vector3().fromArray(a), vb = new THREE.Vector3().fromArray(b), d = vb.clone().sub(va);
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 12), m);
+      c.position.copy(va).add(vb).multiplyScalar(0.5);
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); c.castShadow = true; G.add(c); return c;
+    }
+    var R = 0.23, AY = R - 0.84;
+    [[0.66, 'front'], [-0.56, 'rear']].forEach(function(w){
+      var wg = new THREE.Group(); wg.position.set(0, AY, w[0]); G.add(wg);
+      var rot = new THREE.Group(); wg.add(rot);
+      var tyre = new THREE.Mesh(new THREE.TorusGeometry(R - 0.06, 0.065, 14, 32), rubber); tyre.rotation.y = Math.PI/2; tyre.castShadow = true; rot.add(tyre);
+      var rim = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R - 0.1, 0.1, 24), chrome); rim.rotation.z = Math.PI/2; rot.add(rim);
+      for(var k = 0; k < 5; k++){
+        var sp = new THREE.Mesh(new THREE.BoxGeometry(0.11, R - 0.13, 0.03), grey);
+        sp.geometry.translate(0, (R - 0.13)/2, 0); sp.rotation.x = k/5*Math.PI*2; rot.add(sp);
+      }
+      K.wheels.push(rot);
+    });
+    var fend = new THREE.Mesh(new THREE.TorusGeometry(R + 0.04, 0.06, 8, 20, Math.PI*0.75), paint);   /* front mudguard */
+    fend.rotation.order = 'YXZ'; fend.rotation.set(0, Math.PI/2, Math.PI*0.12); fend.position.set(0, AY, 0.66); G.add(fend);
+    rod([0, AY, 0.66], [0, -0.38, 0.6], 0.035, black);                        /* the fork, below the apron */
+    var apron = bx(0.46, 0.78, 0.1, paint, 0, -0.1, 0.52); apron.rotation.x = -0.2;    /* the front apron */
+    bx(0.38, 0.56, 0.02, cream, 0, -0.14, 0.465).rotation.x = -0.2;           /* its inner panel */
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), paint); nose.scale.set(1.2, 1.6, 0.8); nose.position.set(0, -0.08, 0.6); G.add(nose);
+    bx(0.36, 0.06, 0.52, grey, 0, -0.5, 0.15);                                /* floorboard */
+    bx(0.38, 0.03, 0.54, black, 0, -0.465, 0.15);                             /* rubber mat */
+    var body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), paint);  /* rounded rear body */
+    body.scale.set(1.0, 0.95, 1.85); body.position.set(0, -0.3, -0.36); body.castShadow = true; G.add(body);
+    bx(0.3, 0.26, 0.5, paint, 0, -0.42, -0.2);                                /* the body down to the floor */
+    var seat = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.78, 4, 2, 8), seatM); seat.position.set(0, -0.06, -0.3); seat.castShadow = true; G.add(seat);
+    bx(0.16, 0.06, 0.02, new THREE.MeshBasicMaterial({color: col(0xff2a2a)}), 0, -0.2, -0.8);    /* tail light */
+    rod([0.12, -0.58, -0.3], [0.15, -0.56, -0.72], 0.04, chrome);             /* exhaust */
+    bx(0.5, 0.11, 0.16, paint, 0, 0.32, 0.46);                                /* handlebar cowl */
+    var hl = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), new THREE.MeshBasicMaterial({color: col(0xfff6d8)}));
+    hl.position.set(0, 0.33, 0.545); G.add(hl);
+    rod([-0.36, 0.33, 0.44], [0.36, 0.33, 0.44], 0.018, black);               /* grips */
+    [-0.3, 0.3].forEach(function(x){
+      rod([x*0.8, 0.36, 0.46], [x*0.95, 0.56, 0.42], 0.008, chrome);
+      var mir = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.015, 16), chrome); mir.rotation.x = Math.PI/2; mir.position.set(x*0.95, 0.58, 0.42); G.add(mir);
+    });
+    [-1, 1].forEach(function(sx){ rod([sx*0.14, -0.36, -0.42], [sx*0.24, -0.36, -0.42], 0.012, chrome); });   /* pillion pegs */
+    K.stand = rod([0.08, -0.52, -0.2], [0.14, -0.84, -0.26], 0.014, black);
+    G.visible = false; scene.add(G);
+    return K;
+  }
   /* riding: seated astride, feet on the pegs, hands on the bars (a gesture takes the hands off while standing still) */
   var HANDS_FREE = {wave:1, point:1, talk:1, explain:1, shrug:1, think:1, facepalm:1, cheer:1, clap:1, thumbs_up:1,
                     ok_sign:1, phone_call:1, stop:1, wipe_tears:1, arms_crossed:1};
@@ -1814,6 +1870,7 @@
       if(o.action === 'dizzy' || o.action === 'idle'){ cur.hipLx = -0.9; cur.kneeLx = 1.3; }   /* one foot up */
     }
     if(o.bike) ridePose(cur, o.action, o.t, !!o.bike.moving, false);
+    if(o.bike && o.bike.kind === 'scooter'){ cur.hipLx = cur.hipRx = -1.3; cur.kneeLx = cur.kneeRx = 1.3; }   /* feet forward on the floorboard */
     if(o.bike && o.bike.look) cur.headY += o.bike.look*(o.mouth ? 1 : 0.75);   /* side-on: the face turned toward us */
     var inBed = o.furn && o.furn.type === 'bed' && (cur.rootX < -1 || cur.sitUp);
     if(inBed) cur.bodyY += FURN_BED_LIFT - 0.3*(cur.sitUp || 0);
@@ -1832,7 +1889,11 @@
       if(onStool) rig.root.position.y += STEP_H;
     }
     if(!BIKE) BIKE = buildBike();
-    BIKE.group.visible = !!o.bike && !o.furnOnly;
+    if(!SCOOTER) SCOOTER = buildScooter();
+    var isScoot = !!o.bike && o.bike.kind === 'scooter';
+    SCOOTER.group.visible = isScoot && !o.furnOnly;
+    BIKE.group.visible = !!o.bike && !isScoot && !o.furnOnly;
+    var BIKE_ = BIKE; if(isScoot) BIKE = SCOOTER;
     for(var pk in CH) if(pk.indexOf('#p') > 0) CH[pk].root.visible = false;
     if(o.bike){
       var ry = o.rotY || 0;
@@ -1855,6 +1916,7 @@
         P.root.position.x = -Math.sin(ry)*pd; P.root.position.z = -Math.cos(ry)*pd + (o.bike.phug ? 0.14 : 0); P.root.position.y += 0.02;
       }
     }
+    BIKE = BIKE_;
     stool.visible = !o.bike && !o.furnOnly && (!o.furn || (o.furn.type === 'seat' && !o.furn.bare)) &&
       (o.furn || o.action === 'sit' || (o.action.indexOf('sit_') === 0 && o.action !== 'sit_sleep'));
     stepStool.visible = onStool && !o.furnOnly; stepStool.rotation.y = o.rotY || 0;

@@ -4273,7 +4273,7 @@ class FlatComposer:
         bike = None                         # on a motorbike: the 3D bike under them (and whoever rides pillion)
         if sp.get("vehicle") in ("bike", "scooter"):
             pl = sp.get("pillion")
-            bike = dict(color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
+            bike = dict(kind=sp["vehicle"], color="#%02x%02x%02x" % tuple(sp.get("vehicle_color", (192, 57, 43))),
                         moving=action == "ride", pillion=pl["model"] if pl and pl.get("kind") == "3d" else None,
                         pmouth=pmouth, pmood=(pl or {}).get("pmood") or pmood, phug=bool(pl and pl.get("hug")),
                         look=-0.75 if getattr(self, "_bid", "") == road_side.BID else 0)
