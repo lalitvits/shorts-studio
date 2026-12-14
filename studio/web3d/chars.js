@@ -1739,7 +1739,8 @@
     return K;
   }
   /* A motorbike made in another app (assets/models/motorbike.glb, kept local): laid along +z, scaled to `len` long,
-     its seat top `seat` above the ground placed at the rider's hips. o: {len, flip, seatY, dz} from three_d.BIKE_GLB. */
+     its seat top `seat` above the ground placed at the rider's hips. o: {len, flip, seatY, dz, wheelMat, kind} from three_d.BIKE_GLB;
+     kind 'scooter' replaces the scooter instead. */
   /* The wheels of a motorbike file, cut out of the mesh painted with material `name` (both tyres in one mesh):
      each triangle within a wheel's radius of its axle goes into a group that turns about the axle. */
   function wheelsOf(model, name){
@@ -1796,8 +1797,9 @@
         m.traverse(function(n){ if(n.isMesh){ n.castShadow = true; n.frustumCulled = false;
           if(n.material && n.material.map) n.material.map.encoding = THREE.sRGBEncoding; } });
         var W = new THREE.Group(); W.add(G); W.visible = false; scene.add(W);
-        if(BIKE) BIKE.group.visible = false;
-        BIKE = {group: W, wheels: wheelsOf(m, o.wheelMat), paint: {}, stand: new THREE.Object3D(), glb: true};
+        var K = {group: W, wheels: o.wheelMat ? wheelsOf(m, o.wheelMat) : [], paint: {}, stand: new THREE.Object3D(), glb: true};
+        if(o.kind === 'scooter'){ if(SCOOTER) SCOOTER.group.visible = false; SCOOTER = K; }
+        else { if(BIKE) BIKE.group.visible = false; BIKE = K; }
         res(true);
       } catch(e){ rej(String(e && e.stack || e)); } }, function(e){ rej(String(e)); });
     });
