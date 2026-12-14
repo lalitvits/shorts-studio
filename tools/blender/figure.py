@@ -195,10 +195,9 @@ class Figure:
                  for s in (1, -1)]
         return [bridge, tipb] + wings
 
-    def head_from(self, path, skin, mesh="Object_4", eye_mesh="Object_3", cut=21.0, ref=None, smooth=0):
-        """The head (and neck) from a sculpted model (.glb, front -Y, Z up): its skin mesh cut below the neck, scaled
-        and placed so its eyes sit at this figure's eye height and its skull is centred on the head bone. Its eye
-        sockets then take this figure's eyes (EYE_X / EYE_Z / EYE_R come from its eyeballs)."""
+    def _ref(self, path, mesh="Object_4", eye_mesh="Object_3", cut=21.0, ref=None):
+        """A sculpted head (.glb, front -Y, Z up), its skin cut below the neck, scaled and placed so its eyes sit at
+        this figure's eye height and its skull is centred on the head bone. Returns (object, eye centres, eye radius)."""
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=str(path))
         new = [o for o in bpy.data.objects if o not in before]
@@ -232,14 +231,19 @@ class Figure:
             bpy.data.objects.remove(o)
         for o in [o for o in bpy.data.objects if o.name.startswith("Icosphere")]:   # the importer's bone-shape helper
             bpy.data.objects.remove(o)
+        self.top = T(Vector((0, 0, top))).z
+        return h, {sg: T(c) for sg, (c, r) in side.items()}, side[1][1] * sc
+
+    def head_from(self, path, skin, mesh="Object_4", eye_mesh="Object_3", cut=21.0, ref=None, smooth=0):
+        """The head (and neck) taken as it is from a sculpted model (see _ref). Its eye sockets take this figure's eyes."""
+        h, eye_c, er = self._ref(path, mesh, eye_mesh, cut, ref)
         for p in h.data.polygons:
             p.use_smooth = True
         if smooth:
             C.smooth(h, smooth)
         C.set_mat(h, skin)
-        self.eye_c = {sg: T(c) for sg, (c, r) in side.items()}
-        self.EYE_X, self.EYE_Z, self.EYE_R = self.eye_c[1].x, self.eye_c[1].z, side[1][1] * sc * 0.96
-        self.top = T(Vector((0, 0, top))).z
+        self.eye_c = eye_c
+        self.EYE_X, self.EYE_Z, self.EYE_R = self.eye_c[1].x, self.eye_c[1].z, er * 0.96
         xs = [v.co for v in h.data.vertices]
         ear = [v for v in xs if abs(v.x) > 0.8 * max(abs(w.x) for w in xs if w.z > self.EYE_Z - 0.06) and v.z < self.EYE_Z and v.y > -0.05]
         self.lobe = min(ear, key=lambda v: v.z).copy() if ear else Vector((0.12, 0.0, 1.45))
@@ -250,6 +254,71 @@ class Figure:
             t = max(0.0, min(1.0, (neck_top - co.z) / 0.06))
             return {"Head": 1 - t, "Neck": t} if t > 0 else {"Head": 1.0}
         self.bind_blend(h, w)
+        return h
+
+    def head_like(self, path, skin, amount=0.7, detail=0.0, smooth=14, ear=0.9, eye=1.12, socket=0.012, sculpt=None, nose=None,
+                  mesh="Object_4", eye_mesh="Object_3", cut=21.0, ref=None, keep=None):
+        """Our own head, shaped after a reference sculpt: a clean sphere head (sculpt_face) drawn `amount` of the way
+        to the reference's surface, then smoothed so only its big forms carry over (brow, cheekbones, jaw line, chin,
+        profile) and none of its features. The eyes, nose, ears and mouth are this figure's own: eyes `eye` times the
+        reference's, in the same places; keep(co) -> 0..1 says where the reference counts less (e.g. round the mouth)."""
+        from mathutils.bvhtree import BVHTree
+        HC = self.HC
+        rh, eye_c, er = self._ref(path, mesh, eye_mesh, cut, ref)
+        bvh = BVHTree.FromObject(rh, bpy.context.evaluated_depsgraph_get())
+        h = C.uv_sphere("Head", 0.14, loc=HC, scale=self.HEADS, seg=96, rings=64)
+        self.sculpt_face(h, **(sculpt or {}))
+        xs = [v.co.x for v in rh.data.vertices if v.co.z > self.EYE_Z - 0.02]
+        half = max(abs(x) for x in xs)
+        for v in h.data.vertices:
+            d = (v.co - HC).normalized()
+            loc, _, _, dist = bvh.ray_cast(HC, d, 1.0)
+            if loc is None:
+                continue
+            m = amount
+            m *= max(0.0, min(1.0, (loc.z - (self.EYE_Z - 0.2)) / 0.08)) ** 0.7                    # not the neck
+            m *= 1 - max(0.0, min(1.0, (abs(loc.x) - 0.82 * half) / (0.1 * half))) * (self.EYE_Z - 0.1 < loc.z < self.EYE_Z + 0.02) * (loc.y > -0.06)   # not the ears
+            if keep:
+                m *= 1 - keep(loc)
+            v.co = v.co.lerp(loc, m)
+        R = er * 0.96 * eye
+        ys = {}
+        for sg, c in eye_c.items():                              # the eyes sit on our surface, in sockets
+            ok, loc, _, _ = h.ray_cast(Vector((c.x, -0.6, c.z)), Vector((0, 1, 0)))
+            ys[sg] = loc.y if ok else c.y - R
+        for v in h.data.vertices:
+            for sg, c in eye_c.items():
+                g = math.exp(-((v.co.x - c.x) / (R * 1.15)) ** 2 - ((v.co.z - c.z) / (R * 1.05)) ** 2)
+                if v.co.y < -0.04:
+                    v.co.y += socket * g
+        bm = bmesh.new(); bm.from_mesh(h.data)
+        for _ in range(smooth):                                  # big forms only
+            bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bm.to_mesh(h.data); bm.free()
+        bpy.data.objects.remove(rh)
+        self.head_obj = h
+        ears = [C.uv_sphere("ear", 0.03 * ear, loc=(0.127 * s * self.HEADS[0] / 0.93, 0.012, 1.495), scale=(0.42, 0.8, 1.15), seg=20, rings=12)
+                for s in (1, -1)]
+        for e in ears:                                           # ears onto the side of the head
+            ok, loc, _, _ = h.ray_cast(Vector((e.location.x * 3, e.location.y, e.location.z)), Vector((-math.copysign(1, e.location.x), 0, 0)))
+            if ok:
+                e.location.x = loc.x + math.copysign(0.004, loc.x)
+        parts = [h] + ears + self.sculpt_nose(h, **(nose or {}))
+        h = C.join(parts, "Head")
+        rm = h.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = 0.0022
+        sm = h.modifiers.new("blend", "SMOOTH"); sm.factor = 0.5; sm.iterations = 9
+        dm = h.modifiers.new("dec", "DECIMATE"); dm.ratio = 0.6
+        C.apply_mods(h)
+        for p in h.data.polygons:
+            p.use_smooth = True
+        C.set_mat(h, skin)
+        self.EYE_X, self.EYE_Z, self.EYE_R = eye_c[1].x, eye_c[1].z, er * 0.96 * eye
+        self.eye_c = {sg: Vector((c.x, ys[sg] + R * 0.72, c.z)) for sg, c in eye_c.items()}
+        lobe = Vector((0.127 * self.HEADS[0] / 0.93, 0.012, 1.495 - 0.03 * ear))
+        ok, loc, _, _ = h.ray_cast(Vector((0.4, lobe.y, lobe.z)), Vector((-1, 0, 0)))
+        self.lobe = loc.copy() if ok else lobe
+        self.head_obj = h
+        self.rigid.append((h, "Head"))
         return h
 
     def eye_centre(self, s):

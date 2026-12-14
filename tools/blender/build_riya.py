@@ -147,10 +147,24 @@ def skirt_w(co):
 F.bind_blend(skirt, skirt_w)
 
 # face
-# the head: a sculpted stylized head ("Stylized Female Bust" by Taylor Medve, CC-BY-4.0, sketchfab.com/taylormedve)
-# kept local in assets/models; scaled so its eyes, mouth and chin line up with this rig
+# the head: our own, its big forms (brow, cheekbones, jaw line, chin, profile) taken from a reference sculpt
+# ("Stylized Female Bust" by Taylor Medve, CC-BY-4.0, kept local in assets/models); its eyes, nose and lips are ours
 BUST = ROOT / "assets" / "models" / "stylized_female_bust.glb"
-head = F.head_from(BUST, M["skin"], cut=21.0, ref=dict(scale=0.0126))
+
+
+def own_features(c):
+    """Where the reference counts less: round the mouth, the nose and the eyes (ours are bigger)."""
+    g = math.exp
+    mouth = g(-(c.x / 0.04) ** 2 - ((c.z - 1.425) / 0.022) ** 2)
+    nose = g(-(c.x / 0.03) ** 2 - ((c.z - 1.485) / 0.035) ** 2)
+    eyes = g(-((abs(c.x) - 0.046) / 0.025) ** 2 - ((c.z - 1.522) / 0.02) ** 2)
+    return min(1.0, 0.2 * mouth + 0.85 * nose + 0.5 * eyes) * (c.y < -0.04)
+
+
+head = F.head_like(BUST, M["skin"], amount=0.8, smooth=6, ear=0.9, eye=1.15, keep=own_features,
+                   sculpt=dict(jaw=0.42, chin=(0.012, 0.006), flat=0.12, cheekbone=0.005, temple=0.004, muzzle=0.003, cheek=0.002),
+                   nose=dict(out=0.012, width=1.0, up=0.004, size=0.9), ref=dict(scale=0.0126))
+print("mouth surface y", F.surface(head, 0, 1.428).y, "eyes", F.EYE_X, F.EYE_Z, F.EYE_R, "lobe", F.lobe)
 eyes_o, lids_o = F.eyes(M, lashes=M["lash"], iris_r=F.EYE_R * 0.58)
 
 
@@ -194,6 +208,17 @@ for _ in range(2):
     bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True, smooth=0.6)
 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
 bm.to_mesh(head.data); bm.free()
+for v in head.data.vertices:                                     # our own lips: a full upper lip with a bow, a rounder lower lip
+    c = v.co
+    if c.y > -0.06:
+        continue
+    u = abs(c.x) / (HW * 1.05)
+    if u >= 1.15:
+        continue
+    bell = max(0.0, 1 - u * u) ** 0.7
+    up = math.exp(-((c.z - (MZ + 0.0055 * bell + 0.0008)) / 0.0042) ** 2) * (1 + 0.25 * math.exp(-((u - 0.3) / 0.15) ** 2))
+    lo = 1.25 * math.exp(-((c.z - (MZ - 0.0068 * bell)) / 0.0052) ** 2)
+    c.y -= 0.0032 * bell * (up + lo)
 head.data.materials.append(M["lip"]); head.data.materials.append(M["mouth"])
 V = head.data.vertices
 for v in V:                                                      # a clean lip line: the crease's points onto it
@@ -304,10 +329,12 @@ def tooth_row(name, z_top, z_bot, y0=-0.1405, R=0.03):
     return row
 
 
-upper_t = tooth_row("TeethUpper", MZ + 0.009, MZ - 0.0028, y0=-0.1425)
+DY = F.surface(head, 0, MZ + 0.004).y + 0.151           # teeth and mouth sit behind our lips (made for a face at -0.151)
+print("mouth depth offset", DY)
+upper_t = tooth_row("TeethUpper", MZ + 0.009, MZ - 0.0028, y0=-0.1425 + DY)
 F.bind_rigid(upper_t, "Head")
-lower_t = tooth_row("TeethLower", MZ - 0.0016, MZ - 0.0105, y0=-0.137, R=0.027)
-tongue = C.uv_sphere("Tongue", 0.02, loc=(0, -0.118, MZ - 0.012), scale=(1.05, 1.15, 0.38), seg=24, rings=12)
+lower_t = tooth_row("TeethLower", MZ - 0.0016, MZ - 0.0105, y0=-0.137 + DY, R=0.027)
+tongue = C.uv_sphere("Tongue", 0.02, loc=(0, -0.118 + DY, MZ - 0.012), scale=(1.05, 1.15, 0.38), seg=24, rings=12)
 C.set_mat(tongue, M["tongue"])
 jaw_parts = C.join([lower_t, tongue], "Jaw")
 
@@ -325,7 +352,7 @@ cav = C.uv_sphere("MouthInside", 1.0, loc=(0, 0, 0), seg=32, rings=20)   # the i
 bm = bmesh.new(); bm.from_mesh(cav.data)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.62], context="VERTS")
 for v in bm.verts:
-    v.co = Vector((v.co.x * 0.046, -0.113 + v.co.y * 0.04 + 0.016 * v.co.x ** 2, MZ - 0.005 + v.co.z * 0.021))
+    v.co = Vector((v.co.x * 0.052, -0.113 + DY + v.co.y * 0.04 + 0.02 * v.co.x ** 2, MZ - 0.005 + v.co.z * 0.021))
 bmesh.ops.reverse_faces(bm, faces=bm.faces)
 bm.to_mesh(cav.data); bm.free()
 C.set_mat(cav, M["mouth"])
