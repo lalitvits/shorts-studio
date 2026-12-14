@@ -1,0 +1,302 @@
+"""The parts every Blender-built character shares: a smooth body from a stick figure, hands with a fist shape key,
+the head with eyes, blinking lids, brows and a mouth with shape keys, the skeleton the stage drives, and binding.
+
+    F = Figure(sh=0.19, arm=(0.066, 0.054, 0.042), ...)      # proportions (metres, Z up, facing -Y)
+    body = F.body(); hands = F.hands(M["skin"]); head = F.head(M["skin"]) ...
+    F.rig(); F.bind_auto(body); F.bind_rigid(obj, "Head"); F.export(path)
+"""
+import math
+
+import bpy  # first: it makes bmesh importable
+import bmesh
+from mathutils import Matrix, Vector
+
+import common as C
+
+HIP_Z = 0.80          # the stage puts the hips here (sitting, riding)
+
+
+class Figure:
+    def __init__(self, sh=0.19, arm_a=50, upper=0.26, fore=0.24, torso=None, arm=(0.066, 0.054, 0.042),
+                 leg=((0.092, 0.09), (0.066, 0.066), (0.05, 0.05)), leg_x=(0.092, 0.097, 0.10), hand=1.0,
+                 head=(0.93, 0.98, 1.08), jaw=0.22, eye=(0.047, 1.522, 0.029), nose=0.021):
+        self.SH, self.A, self.UP, self.FO = sh, math.radians(arm_a), upper, fore
+        self.TORSO = torso or [((0, 0, HIP_Z), (0.15, 0.105)), ((0, 0, 0.95), (0.145, 0.105)),
+                               ((0, 0, 1.10), (0.168, 0.118)), ((0, 0, 1.215), (0.152, 0.105))]
+        self.ARM, self.LEG, self.LEGX, self.HAND = arm, leg, leg_x, hand
+        self.HEADS, self.JAW, self.NOSE = head, jaw, nose
+        self.EYE_X, self.EYE_Z, self.EYE_R = eye
+        self.HC = Vector((0, 0, 1.50))
+        self.rigid = []
+        self.auto = []
+        self.arm = None
+
+    # ------------------------------------------------------------ joints
+    def arm_pts(self, s):
+        d = Vector((math.cos(self.A) * s, 0, -math.sin(self.A)))
+        sh = Vector((self.SH * s, 0, 1.235))
+        el = sh + self.UP * d
+        wr = el + self.FO * d
+        return sh, el, wr, d
+
+    def body(self, name="Body"):
+        V, E, R = [], [], []
+
+        def node(p, r, parent=None):
+            V.append(tuple(p)); R.append(r)
+            if parent is not None:
+                E.append((parent, len(V) - 1))
+            return len(V) - 1
+        prev = None
+        ids = []
+        for p, r in self.TORSO:
+            prev = node(p, r, prev); ids.append(prev)
+        pel, up = ids[0], ids[-1]
+        nb = node((0, 0, 1.30), (0.052, 0.05), up)
+        node((0, 0.005, 1.40), (0.047, 0.046), nb)
+        for s in (1, -1):
+            sh, el, wr, d = self.arm_pts(s)
+            a = node(sh, self.ARM[0], up)
+            b = node(el, self.ARM[1], a)
+            node(wr, self.ARM[2], b)
+        for s in (1, -1):
+            h = node((self.LEGX[0] * s, 0, 0.77), self.LEG[0], pel)
+            k = node((self.LEGX[1] * s, -0.008, 0.43), self.LEG[1], h)
+            node((self.LEGX[2] * s, 0, 0.10), self.LEG[2], k)
+        return C.skin_tube(name, V, E, R, level=2)
+
+    # ------------------------------------------------------------ hands
+    def _hand(self, s, curl=0.32, thumb_in=0.0):
+        sh, el, wr, d = self.arm_pts(s)
+        k = self.HAND
+        w = Vector((0, 1, 0))                                     # across the palm (index finger toward the front)
+        pn = Vector((-math.sin(self.A) * s, 0, -math.cos(self.A)))  # the palm faces the body (in and down)
+        parts = []
+        palm = C.uv_sphere("palm", 1.0, seg=24, rings=12)
+        Mx = Matrix(((d.x * 0.052 * k, w.x * 0.047 * k, pn.x * 0.022 * k, 0), (d.y * 0.052 * k, w.y * 0.047 * k, pn.y * 0.022 * k, 0),
+                     (d.z * 0.052 * k, w.z * 0.047 * k, pn.z * 0.022 * k, 0), (0, 0, 0, 1)))
+        palm.data.transform(Mx)
+        palm.data.transform(Matrix.Translation(wr + d * 0.05 * k))
+        parts.append(palm)
+        for off, ln in ((-0.03, 0.07), (-0.01, 0.078), (0.01, 0.074), (0.029, 0.06)):
+            base = wr + d * 0.092 * k + w * off * k
+            pts, p, dirv = [base - d * 0.01 * k], base, d.copy()
+            for _ in range(3):                                    # three joints, each curled toward the palm
+                p = p + dirv * (ln * k / 3)
+                pts.append(p.copy())
+                dirv = (dirv * math.cos(curl) + pn * math.sin(curl)).normalized()
+            parts.append(C.tube("finger", pts, [r * k for r in (0.0115, 0.011, 0.0102, 0.0092)], seg=10))
+        tb = wr + (d * 0.035 + w * -0.04 + pn * 0.012) * k        # the thumb, along the front of the palm
+        td = (d * 0.55 + w * (-0.55 + thumb_in) + pn * (0.6 + thumb_in)).normalized()
+        parts.append(C.tube("thumb", [tb, tb + td * 0.035 * k, tb + (td * 0.06 + d * 0.012) * k],
+                            [r * k for r in (0.0135, 0.012, 0.0105)], seg=10))
+        for p in parts:
+            C.smooth(p, 1)
+        return C.join(parts, "Hand%s" % ("L" if s > 0 else "R"))
+
+    def hands(self, skin):
+        out = []
+        for s, side in ((1, "Left"), (-1, "Right")):
+            h = self._hand(s)
+            fist = self._hand(s, curl=0.95, thumb_in=0.45)         # closed round a handlebar: a shape key
+            cos = [v.co.copy() for v in fist.data.vertices]
+            bpy.data.objects.remove(fist)
+            it = iter(cos)
+            C.shape_key(h, "grip" + side, lambda co: next(it))
+            C.set_mat(h, skin)
+            out.append(h)
+        self.auto += out
+        return out
+
+    # ------------------------------------------------------------ head and face
+    def surface(self, obj, x, z, y0=-0.6, out=0.0):
+        """The front surface point of obj at (x, z), pushed `out` metres toward the viewer."""
+        ok, loc, nrm, _ = obj.ray_cast(Vector((x, y0, z)), Vector((0, 1, 0)))
+        if not ok:
+            return Vector((x, -0.1, z))
+        return loc + nrm * out
+
+    def head(self, skin, ear=1.0):
+        HC = self.HC
+        h = C.uv_sphere("Head", 0.14, loc=HC, scale=self.HEADS, seg=48, rings=32)
+        for v in h.data.vertices:                              # a narrower jaw and a soft chin
+            t = max(0.0, (HC.z - v.co.z) / 0.15)
+            v.co.x *= 1 - self.JAW * t
+            if v.co.y < 0:
+                v.co.y *= 1 - 0.08 * t
+        ears = [C.uv_sphere("ear", 0.03 * ear, loc=(0.127 * s * self.HEADS[0] / 0.93, 0.012, 1.495), scale=(0.42, 0.8, 1.15), seg=20, rings=12)
+                for s in (1, -1)]
+        nose = C.uv_sphere("nose", self.NOSE, loc=(0, -0.134 * self.HEADS[1] / 0.98, 1.472), scale=(0.9, 1.0, 1.12), seg=20, rings=12)
+        h = C.join([h] + ears + [nose], "Head")
+        C.smooth(h, 1)
+        C.set_mat(h, skin)
+        self.head_obj = h
+        self.rigid.append((h, "Head"))
+        return h
+
+    def eye_centre(self, s):
+        return Vector((self.EYE_X * s, self.surface(self.head_obj, self.EYE_X * s, self.EYE_Z).y + 0.019, self.EYE_Z))
+
+    def eyes(self, M, lashes=None, iris_r=0.0165):
+        """Eye whites, irises, pupils, highlights; lids (with lashes, if given a material) that close on eyeBlink."""
+        R = self.EYE_R
+        parts, lids = [], []
+        for s in (1, -1):
+            c = self.eye_centre(s)
+            wh = C.uv_sphere("white", R, loc=c, scale=(1, 0.8, 1), seg=24, rings=16); C.set_mat(wh, M["white"])
+            ir = C.uv_sphere("iris", iris_r, loc=c + Vector((0, -R * 0.74, 0)), scale=(1, 0.3, 1.05), seg=20, rings=10); C.set_mat(ir, M["iris"])
+            pu = C.uv_sphere("pupil", iris_r * 0.52, loc=c + Vector((0, -R * 0.88, 0)), scale=(1, 0.3, 1.05), seg=16, rings=8); C.set_mat(pu, M["pupil"])
+            hl = C.uv_sphere("shine", 0.0035, loc=c + Vector((0.006, -R * 0.95, 0.007)), seg=10, rings=6); C.set_mat(hl, M["shine"])
+            parts += [wh, ir, pu, hl]
+            lr = R * 1.17
+            lid = C.uv_sphere("lid", lr, seg=28, rings=18)
+            bm = bmesh.new(); bm.from_mesh(lid.data)
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < lr * 0.66], context="VERTS")
+            bm.to_mesh(lid.data); bm.free()
+            for v in lid.data.vertices:
+                v.co = Vector((v.co.x, v.co.y * 0.98, v.co.z)) + c
+            C.set_mat(lid, M["skin"])
+            lids.append(lid)
+            if lashes is not None:                              # lashes along the lid's front edge, flicked out
+                pts = []
+                for i in range(9):
+                    a = math.radians(-70 + 140 * i / 8)
+                    p = Vector((math.sin(a) * lr * 0.74, -math.cos(a) * lr * 0.74 * 0.98, lr * 0.68))
+                    pts.append(c + p)
+                lash = C.tube("lash", pts, [0.0012, 0.0016, 0.0019, 0.002, 0.002, 0.002, 0.0019, 0.0016, 0.0012], seg=6, caps=True)
+                flick = C.tube("flick", [pts[-1 if s > 0 else 0], pts[-1 if s > 0 else 0] + Vector((0.008 * s, -0.002, 0.004))], [0.0016, 0.0006], seg=6)
+                C.set_mat(lash, lashes); C.set_mat(flick, lashes)
+                lids += [lash, flick]
+        eyes = C.join(parts, "Eyes")
+        lid_obj = C.join(lids, "Lids")
+        cents = [self.eye_centre(s) for s in (1, -1)]
+
+        def blink(co):
+            c = cents[0] if co.x > 0 else cents[1]
+            p = co - c
+            p = Vector((p.x, p.y / 0.98, p.z))
+            p = Matrix.Rotation(math.radians(84), 3, "X") @ p
+            return Vector((p.x, p.y * 0.98, p.z)) + c
+        C.shape_key(lid_obj, "eyeBlink", blink)
+        self.rigid += [(eyes, "Head"), (lid_obj, "Head")]
+        return eyes, lid_obj
+
+    def brows(self, mat, pts=((0.022, 1.562), (0.048, 1.57), (0.074, 1.562)), r=(0.0058, 0.0072, 0.0048)):
+        bs = []
+        for s in (1, -1):
+            bs.append(C.tube("brow", [self.surface(self.head_obj, x * s, z, out=0.003) for x, z in pts], list(r), seg=10))
+        b = C.join(bs, "Brows")
+        C.set_mat(b, mat)
+
+        def inner(x):
+            return max(0.0, min(1.0, (0.08 - abs(x)) / 0.06))
+        C.shape_key(b, "browUp", lambda co: co + Vector((0, 0, 0.012)))
+        C.shape_key(b, "browAngry", lambda co: co + Vector((0, 0, -0.012 * inner(co.x) + 0.004 * (1 - inner(co.x)))))
+        C.shape_key(b, "browSad", lambda co: co + Vector((0, 0, 0.012 * inner(co.x) - 0.004 * (1 - inner(co.x)))))
+        self.rigid.append((b, "Head"))
+        return b
+
+    def mouth(self, inside, lips=None, z=1.428, width=0.03, n=17):
+        """A dark mouth (and, given a material, lips round it) on the face, with shape keys mouthOpen, mouthSmile,
+        mouthO, mouthFrown, mouthE (the stage drives them from speech and mood)."""
+        head = self.head_obj
+
+        def rows(wd=1.0, top=0.0015, bot=0.0015, lift=0.0, grow=0.0):
+            up_, lo = [], []
+            for i in range(n):
+                u = -1 + 2 * i / (n - 1)
+                bell = max(0.0, 1 - u * u) ** 0.6
+                x = u * width * wd * (1 + grow * 0.25)
+                cz = z + lift * u * u - 0.002 * (1 - u * u)
+                up_.append((x, cz + (top + grow * 0.0042) * bell))
+                lo.append((x, cz - (bot + grow * 0.0055) * bell))
+            return up_, lo
+
+        def mesh(rw, out):
+            bm = bmesh.new()
+            up_, lo = rw
+            mid = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(up_, lo)]
+            rr = [[bm.verts.new(self.surface(head, x, zz, out=out)) for x, zz in row] for row in (up_, mid, lo)]
+            for j in range(2):
+                for i in range(n - 1):
+                    bm.faces.new((rr[j][i], rr[j][i + 1], rr[j + 1][i + 1], rr[j + 1][i]))
+            return bm
+        SHAPES = [("mouthOpen", (1.0, 0.006, 0.03)), ("mouthSmile", (1.18, 0.0015, 0.004, 0.011)),
+                  ("mouthO", (0.55, 0.012, 0.02)), ("mouthFrown", (0.92, 0.0015, 0.0025, -0.008)),
+                  ("mouthE", (1.25, 0.004, 0.011, 0.004))]
+        objs = []
+        for mat, grow, out, nm in ((inside, 0.0, 0.0026, "Mouth"), (lips, 1.0, 0.0021, "Lips")):
+            if mat is None:
+                continue
+            o = C.mesh_from_bmesh(nm, mesh(rows(grow=grow), out))
+            C.set_mat(o, mat)
+            o.shape_key_add(name="Basis")
+            for key, args in SHAPES:
+                a = list(args) + [0.0] * (4 - len(args))
+                bm = mesh(rows(a[0], a[1], a[2], a[3], grow=grow), out)
+                cos = [v.co.copy() for v in bm.verts]
+                bm.free()
+                k = o.shape_key_add(name=key)
+                k.value = 0.0
+                for i, co in enumerate(cos):
+                    k.data[i].co = co
+            self.rigid.append((o, "Head"))
+            objs.append(o)
+        return objs
+
+    # ------------------------------------------------------------ skeleton, binding, export
+    def rig(self):
+        arm = bpy.data.objects.new("Rig", bpy.data.armatures.new("Rig"))
+        C.link(arm)
+        B = [("Hips", (0, 0, HIP_Z), (0, 0, 0.9), None),
+             ("Spine", (0, 0, 0.9), (0, 0, 1.0), "Hips"),
+             ("Spine1", (0, 0, 1.0), (0, 0, 1.1), "Spine"),
+             ("Spine2", (0, 0, 1.1), (0, 0, 1.27), "Spine1"),
+             ("Neck", (0, 0, 1.30), (0, 0.003, 1.40), "Spine2"),
+             ("Head", (0, 0.003, 1.40), (0, 0, 1.64), "Neck")]
+        for s, n in ((1, "Left"), (-1, "Right")):
+            sh, el, wr, d = self.arm_pts(s)
+            lx = self.LEGX
+            B += [(n + "Shoulder", (0.03 * s, 0, 1.25), tuple(sh), "Spine2"),
+                  (n + "Arm", tuple(sh), tuple(el), n + "Shoulder"),
+                  (n + "ForeArm", tuple(el), tuple(wr), n + "Arm"),
+                  (n + "Hand", tuple(wr), tuple(wr + d * 0.09), n + "ForeArm"),
+                  (n + "HandMiddle1", tuple(wr + d * 0.09), tuple(wr + d * 0.17), n + "Hand"),
+                  (n + "UpLeg", (lx[0] * s, 0, HIP_Z - 0.03), (lx[1] * s, -0.008, 0.43), "Hips"),
+                  (n + "Leg", (lx[1] * s, -0.008, 0.43), (lx[2] * s, 0, 0.1), n + "UpLeg"),
+                  (n + "Foot", (lx[2] * s, 0, 0.1), (lx[2] * s, -0.13, 0.03), n + "Leg"),
+                  (n + "ToeBase", (lx[2] * s, -0.13, 0.03), (lx[2] * s, -0.17, 0.03), n + "Foot")]
+        C.add_bones(arm, B)
+        self.arm = arm
+        return arm
+
+    def bind_rigid(self, obj, bone):
+        self.rigid.append((obj, bone))
+
+    def bind_auto(self, obj):
+        self.auto.append(obj)
+
+    def bind_blend(self, obj, fn):
+        """Weights from a function of the vertex position: fn(co) -> {bone: weight} (long hair: head, then back)."""
+        self.blend = getattr(self, "blend", []) + [(obj, fn)]
+
+    def finish(self, path):
+        arm = self.arm or self.rig()
+        for o in self.auto:
+            C.bind_auto(o, arm)
+        for o, bone in self.rigid:
+            C.bind_rigid(o, arm, bone)
+        for o, fn in getattr(self, "blend", []):
+            groups = {}
+            for v in o.data.vertices:
+                for bone, wt in fn(o.matrix_world @ v.co).items():
+                    g = groups.get(bone) or o.vertex_groups.new(name=bone)
+                    groups[bone] = g
+                    g.add([v.index], wt, "REPLACE")
+            o.parent = arm
+            m = o.modifiers.new("arm", "ARMATURE"); m.object = arm
+        zs = [(o.matrix_world @ v.co).z for o in bpy.data.objects if o.type == "MESH" for v in o.data.vertices]
+        print("height", round(max(zs) - min(zs), 3), "min", round(min(zs), 3))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        C.export_glb(path)
+        print("wrote", path, path.stat().st_size // 1024, "KB")

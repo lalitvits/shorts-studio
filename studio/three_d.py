@@ -25,7 +25,7 @@ STAGE = Path(__file__).resolve().parent / "web3d" / "stage.html"
 MODELS = Path(__file__).resolve().parents[1] / "assets" / "models"
 # Our own characters built in Blender by tools/blender/*.py (kept in the repo): assets/built/<model>.glb
 BUILT = Path(__file__).resolve().parents[1] / "assets" / "built"
-GLB_HEIGHT: dict = {"rahul_hq": 1.673}
+GLB_HEIGHT: dict = {"rahul_hq": 1.673, "riya_hq": 1.673}
 
 
 def model_file(model: str):
@@ -150,6 +150,12 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
         w.loaded.add(model)
     if bike:
         bike = dict(bike)
+        pm = bike.get("pillion")
+        pf = model_file(pm) if pm else None
+        if pf and pm not in w.loaded:                          # a GLB character riding pillion
+            b64 = base64.b64encode(pf.read_bytes()).decode("ascii")
+            w.call([pm, b64, GLB_HEIGHT.get(pm.split("@")[0], 1.68)], "a => R3.loadGLB(a[0], a[1], a[2])", 120)
+            w.loaded.add(pm)
         vk = "scooter" if bike.get("kind") == "scooter" else "bike"
         if bike.get("model"):                                   # "built": our Blender-built one
             vk += ":" + bike["model"]

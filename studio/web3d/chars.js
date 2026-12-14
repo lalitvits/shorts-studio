@@ -2118,19 +2118,26 @@
         else gripReach(CH[o.kind], gw[0], gw[1], !o.bike.moving && !!HANDS_FREE[o.action]);
       }
       if(o.bike.pillion){                              /* the pillion rider, behind on the seat */
+        var PG = GLB[o.bike.pillion] && o.bike.pillion !== o.kind ? GLB[o.bike.pillion] : null;   /* a GLB character */
         var pkey = o.bike.pillion + '#p';
-        if(!CH[pkey]) CH[pkey] = build(o.bike.pillion);
-        var P = CH[pkey]; P.root.visible = true;
+        if(!PG && !CH[pkey]) CH[pkey] = build(o.bike.pillion);
+        var P = PG ? null : CH[pkey]; if(P) P.root.visible = true;
         var pc = pose(o.t + 1.3, 'idle', o.bike.pmood || 'happy', o.bike.pmouth ? o.bike.pmouth : null);
         ridePose(pc, 'idle', o.t, !!o.bike.moving, true, !!o.bike.phug);
         if(isScoot){ pc.hipLz = 0.4; pc.hipRz = -0.4; pc.kneeLx = pc.kneeRx = 1.1; }   /* astride the wide body: legs outside it, feet on the pegs */
         if(o.bike.look && !o.bike.phug) pc.headY += o.bike.look*(o.bike.pmouth ? 1 : 0.75);
         if(o.bike.look && o.bike.phug) pc.headY += o.bike.look*0.9;   /* cheek on the back, the face toward us */
-        P.mood = o.bike.pmood || 'happy'; P.t = o.t; P.action = 'idle';
-        apply(P, pc, 1 - 0.88*(o.blink || 0), ry);
-        effects(P, 'idle', MOODS[o.bike.pmood || 'happy'] || MOODS.neutral, o.t);
         var pd = o.bike.phug ? 0.4 : 0.5;   /* clinging: pressed up close */
-        P.root.position.x = -Math.sin(ry)*pd; P.root.position.z = -Math.cos(ry)*pd + (o.bike.phug ? 0.14 : 0); P.root.position.y += 0.02;
+        if(PG){
+          PG.pivot.visible = !o.furnOnly;
+          applyGLB(PG, pc, ry, 'idle', o.t, 1 - 0.88*(o.blink || 0), 0);
+          PG.pivot.position.x = -Math.sin(ry)*pd; PG.pivot.position.z = -Math.cos(ry)*pd + (o.bike.phug ? 0.14 : 0); PG.pivot.position.y += 0.02;
+        } else {
+          P.mood = o.bike.pmood || 'happy'; P.t = o.t; P.action = 'idle';
+          apply(P, pc, 1 - 0.88*(o.blink || 0), ry);
+          effects(P, 'idle', MOODS[o.bike.pmood || 'happy'] || MOODS.neutral, o.t);
+          P.root.position.x = -Math.sin(ry)*pd; P.root.position.z = -Math.cos(ry)*pd + (o.bike.phug ? 0.14 : 0); P.root.position.y += 0.02;
+        }
       }
     }
     BIKE = BIKE_;
