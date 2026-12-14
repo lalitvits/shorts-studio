@@ -291,6 +291,9 @@ _3D = {
     "3d_father": ("3D: Strict father (formal shirt, moustache, stern)", False, "father", dict(
         skin=(196, 137, 95), top="tshirt", top_color=(175, 203, 232), bottom="pants", bottom_color=(52, 54, 60),
         hair="short", hair_color=(26, 21, 19), mustache=True)),
+    "3d_kalu": ("3D: Kalu (24, tall, dark skin, plain black T-shirt, blue jeans, dark sneakers, short crop)", False, "kalu", dict(
+        skin=(142, 90, 58), top="tshirt", top_color=(23, 24, 28), bottom="pants", bottom_color=(74, 110, 158),
+        hair="short", hair_color=(15, 11, 9), mustache=False)),
     "3d_woman": ("3D: Young woman (sari)", True, "woman", dict(
         skin=(232, 184, 144), top="kurta", top_color=(31, 122, 92), accent=(198, 40, 69), bottom="dress",
         bottom_color=(198, 40, 69), hair="long", hair_color=(74, 48, 32), mustache=False, bindi=False)),
@@ -475,7 +478,7 @@ SARVAM_FOR_LOOK = {
     "stick_boss": "anand", "flat_dadaji": "ratan", "flat_village_aunty": "roopa", "flat_village_girl": "suhani",
     "flat_farmer": "gokul", "flat_lalit": "aditya", "flat_rahul": "rahul", "flat_deepak": "tarun",
     "flat_cool_dog": "sunny", "flat_brain": "rehan", "flat_dog": "mani", "flat_cat": "kavitha",
-    "3d_oldman": "ratan", "3d_youngman": "amit", "3d_rahul": "amit", "3d_woman": "shreya", "3d_neha": "shreya", "3d_police": "ratan", "3d_aunty": "shreya", "3d_dadi": "shreya", "3d_teacher": "shreya", "3d_schoolkid": "amit", "3d_shopkeeper": "ratan", "3d_doctor": "amit", "3d_father": "ratan", "narrator": "kabir",
+    "3d_oldman": "ratan", "3d_youngman": "amit", "3d_rahul": "amit", "3d_kalu": "amit", "3d_woman": "shreya", "3d_neha": "shreya", "3d_police": "ratan", "3d_aunty": "shreya", "3d_dadi": "shreya", "3d_teacher": "shreya", "3d_schoolkid": "amit", "3d_shopkeeper": "ratan", "3d_doctor": "amit", "3d_father": "ratan", "narrator": "kabir",
     "flat_majdoor_a": "gokul", "flat_majdoor_b": "vijay", "flat_scooter_uncle": "ratan", "flat_biker": "varun",
     "flat_boss": "kabir", "flat_employee": "rohan", "flat_employee_angel": "rohan",
 }
@@ -496,7 +499,7 @@ EDGE_FOR_GENDER = {"male": "hi-IN-MadhurNeural", "female": "hi-IN-SwaraNeural"}
 # (pitch Hz, speed %) that suits each look's age and build; the Cast step fills these in when you pick a look
 VOICE_TUNE = {"3d_oldman": (-10, -10), "3d_dadi": (-8, -8), "3d_father": (-4, -6), "3d_schoolkid": (6, 14), "flat_uncle": (-6, -4), "flat_police": (-8, -6), "maa": (-4, -10),
               "flat_aunty": (-2, -4), "flat_boy": (28, 8), "flat_girl": (12, 4),
-              "3d_woman": (6, 2), "3d_neha": (6, 2), "3d_police": (0, 2), "3d_aunty": (6, 2), "3d_dadi": (6, 2), "3d_teacher": (6, 2), "3d_schoolkid": (0, 2), "3d_shopkeeper": (0, 2), "3d_doctor": (0, 2), "3d_father": (0, 2), "flat_man": (0, 2), "3d_youngman": (0, 2), "3d_rahul": (0, 2), "flat_dog": (8, 10), "flat_cat": (24, 6),
+              "3d_woman": (6, 2), "3d_neha": (6, 2), "3d_police": (0, 2), "3d_aunty": (6, 2), "3d_dadi": (6, 2), "3d_teacher": (6, 2), "3d_schoolkid": (0, 2), "3d_shopkeeper": (0, 2), "3d_doctor": (0, 2), "3d_father": (0, 2), "flat_man": (0, 2), "3d_youngman": (0, 2), "3d_rahul": (0, 2), "3d_kalu": (0, 2), "flat_dog": (8, 10), "flat_cat": (24, 6),
               "flat_kid": (34, 10), "narrator": (-4, -4), "flat_youth_a": (6, 4), "flat_youth_b": (4, 6),
               "flat_youth_c": (8, 4), "flat_lalit": (4, 4), "flat_rahul": (8, 6), "flat_deepak": (0, 0), "flat_dadaji": (-12, -12), "flat_village_aunty": (-2, -4),
               "flat_village_girl": (14, 4), "flat_farmer": (-6, -2), "flat_cool_dog": (6, 8), "stick_kid": (30, 10), "stick_girl": (12, 4), "stick_boss": (-6, -4),
@@ -509,7 +512,7 @@ VOICE_FX_FOR_LOOK = {"flat_brain": "devil_whisper"}
 # Gemini voice for each look when the engine picks Gemini for a character that has a Microsoft voice
 GEMINI_FOR_LOOK = {"flat_lalit": "Achird", "flat_rahul": "Puck", "flat_deepak": "Sadachbia", "flat_dadaji": "Algenib", "flat_farmer": "Orus", "flat_village_aunty": "Kore",
                    "flat_village_girl": "Leda", "flat_cool_dog": "Puck", "flat_youth_a": "Puck", "flat_youth_b": "Sadachbia", "flat_youth_c": "Achird", "narrator": "Charon", "flat_kid": "Sadachbia", "flat_brain": "Fenrir", "3d_oldman": "Algenib", "flat_uncle": "Algenib", "flat_police": "Orus", "flat_boy": "Sadachbia",
-                   "3d_youngman": "Puck", "3d_rahul": "Puck", "flat_man": "Achird", "3d_woman": "Leda", "3d_neha": "Leda", "3d_police": "Puck", "3d_aunty": "Leda", "3d_dadi": "Leda", "3d_teacher": "Leda", "3d_schoolkid": "Puck", "3d_shopkeeper": "Puck", "3d_doctor": "Puck", "3d_father": "Puck",
+                   "3d_youngman": "Puck", "3d_rahul": "Puck", "3d_kalu": "Puck", "flat_man": "Achird", "3d_woman": "Leda", "3d_neha": "Leda", "3d_police": "Puck", "3d_aunty": "Leda", "3d_dadi": "Leda", "3d_teacher": "Leda", "3d_schoolkid": "Puck", "3d_shopkeeper": "Puck", "3d_doctor": "Puck", "3d_father": "Puck",
                    "flat_girl": "Leda", "flat_aunty": "Sulafat", "maa": "Gacrux", "priya": "Kore", "rahul": "Charon",
                    "aman": "Puck"}
 GEMINI_FOR_GENDER = {"male": "Charon", "female": "Kore"}

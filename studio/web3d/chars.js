@@ -125,6 +125,10 @@
       Cr.skin = mat(0xC98F66, 0.65); Cr.skinDark = mat(0xB47A54, 0.7); Cr.hair = mat(0x141010, 0.45);
       Cr.hoodie = mat(0x14151B, 0.55); Cr.hoodieDark = mat(0x0A0A0E, 0.5); Cr.jeans = mat(0x14151B, 0.6);
       Cr.shoe = mat(0x0C0C0E, 0.25); Cr.sole = mat(0x050505, 0.6); Cr.coat = 0xF6F6F2; Cr.coatW = 0.12; Cr.bowtie = true; Cr.noHood = true; return Cr; },
+    kalu: function(){ var K = MATS.hoodie();        /* Kalu: tall, dark-skinned, a plain black T-shirt, blue jeans, dark sneakers, a short crop */
+      K.skin = mat(0x8E5A3A, 0.6); K.skinDark = mat(0x7A4B2F, 0.65); K.hair = mat(0x0F0B09, 0.55);
+      K.hoodie = mat(0x17181C, 0.9); K.hoodieDark = mat(0x0E0F12, 0.9); K.jeans = mat(0x4A6E9E, 0.9);
+      K.shoe = mat(0x2C2D31, 0.5); K.sole = mat(0xE9E6DF, 0.7); K.lip = mat(0x7A4236, 0.6); K.noHood = true; K.tee = true; return K; },
     father: function(){ var F = MATS.hoodie();      /* the strict father: a light-blue formal shirt, dark trousers, moustache, stern brows */
       F.skin = mat(0xC4895F, 0.7); F.skinDark = mat(0xAE7550, 0.75); F.hair = mat(0x1A1513, 0.5);
       F.hoodie = mat(0xAFCBE8, 0.75); F.hoodieDark = mat(0x8EAED0, 0.75); F.jeans = mat(0x34363C, 0.85);
@@ -154,10 +158,10 @@
 
   var NECK = 0.07, NECK_W = 0.03;   /* women: a shorter neck */
                                    /* a visible neck: the head sits this much above the shoulders */
-  var V2 = {hoodie:1, rahul:1, police:1, oldman:1, woman:1, riya:1, aunty:1, neha:1, chintu:1, dadi:1, teacher:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};   /* improved face and motion */
-  var BODY2 = {hoodie:1, rahul:1, police:1, oldman:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};   /* shaped torso and arms */
-  var HAIR_LEN = {crooner:1.22, father:0.9, shopkeeper:0.88, doctor:0.93, schoolkid:1.05}, HAIR_SWEEP = {crooner:0.55, father:0.6, shopkeeper:-0.7, doctor:0.35, schoolkid:-0.1};
-  var HAIR2 = {hoodie:1, rahul:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1};                       /* hair in tapered locks */
+  var V2 = {hoodie:1, rahul:1, police:1, oldman:1, woman:1, riya:1, aunty:1, neha:1, chintu:1, dadi:1, teacher:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1, kalu:1};   /* improved face and motion */
+  var BODY2 = {hoodie:1, rahul:1, police:1, oldman:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1, kalu:1};   /* shaped torso and arms */
+  var HAIR_LEN = {kalu:0.62, crooner:1.22, father:0.9, shopkeeper:0.88, doctor:0.93, schoolkid:1.05}, HAIR_SWEEP = {kalu:0, crooner:0.55, father:0.6, shopkeeper:-0.7, doctor:0.35, schoolkid:-0.1};
+  var HAIR2 = {hoodie:1, rahul:1, schoolkid:1, shopkeeper:1, doctor:1, father:1, crooner:1, kalu:1};                       /* hair in tapered locks */
   var BANDC = [0.47, 0.3, 1.0, 1.1, 0.0, 0.1];   /* Chintu's bandage: centre y, height, top r, bottom r, z, tilt */
   var BANDAGE_Y = 0.66, BANDAGE_R = [0.8, 0.86, 0.0], BANDAGE_TILT = 0.12;
   function build(kind){
@@ -171,7 +175,7 @@
       if(!M.sari){ M.hoodie.color.copy(oc); M.hoodieDark.color.copy(od); }           /* the top */
       else { M.sari.color.copy(oc); M.sariHex = outfit; if(M.jeans) M.jeans.color.copy(od); }   /* the sari (the blouse stays) */
     }
-    if(kind === 'rahul' || kind === 'police' || kind === 'schoolkid' || kind === 'shopkeeper' || kind === 'doctor' || kind === 'father' || kind === 'crooner') kind = 'hoodie';
+    if(kind === 'rahul' || kind === 'police' || kind === 'schoolkid' || kind === 'shopkeeper' || kind === 'doctor' || kind === 'father' || kind === 'crooner' || kind === 'kalu') kind = 'hoodie';
     if(kind === 'neha' || kind === 'dadi' || kind === 'teacher') kind = 'woman';             /* same body and face rig as Aman, his own colours */
     if(kind !== 'oldman') hairTexture(M);
     var rig = {kind:kind, v2:v2, J:{}, eyes:[], brows:[], headBias:0, spineBias:0, browBias:0, SK:null};
@@ -256,7 +260,7 @@
         } else {
           var neckP = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 18), M.skinDark); neckP.visible = false; neckP.position.y = 0.6; spine.add(neckP);
           var collar = mesh(new THREE.TorusGeometry(0.088, 0.02, 8, 24), M.hoodieDark); collar.rotation.x = Math.PI/2 - 0.2; collar.position.y = 0.475; spine.add(collar);
-          [0,1,2].forEach(function(i){ var bt = sphere(0.009, mat(0xD9B44A, 0.3)); bt.position.set(0, 0.4 - 0.08*i, 0.16); spine.add(bt); });
+          if(!M.tee) [0,1,2].forEach(function(i){ var bt = sphere(0.009, mat(0xD9B44A, 0.3)); bt.position.set(0, 0.4 - 0.08*i, 0.16); spine.add(bt); });   /* a T-shirt: just the crew neck */
         }
       }
       if(M.police){                                    /* uniform: belt with buckle, two chest pockets, shoulder flaps */
@@ -603,6 +607,14 @@
         el.add(capsule(0.044, 0.21, M.skin));
         var HD = ChintuDesign.hand(el, s, -0.215, 0.28, M.skin);
         if(s > 0){ var watch = mesh(new THREE.TorusGeometry(0.046, 0.01, 8, 20), M.hoodieDark); watch.rotation.x = Math.PI/2; watch.position.y = -0.2; el.add(watch); }
+      } else if(body2 && M.tee){                       /* a T-shirt: a short sleeve over the deltoid, bare arms below */
+        var dlT = sphere(0.064, M.hoodie); dlT.scale.set(1, 0.9, 1); dlT.position.y = -0.02; sh.add(dlT);
+        var slT = mesh(new THREE.CylinderGeometry(0.064, 0.06, 0.13, 20), M.hoodie); slT.position.y = -0.065; sh.add(slT);
+        var hmT = mesh(new THREE.TorusGeometry(0.06, 0.006, 6, 20), M.hoodieDark); hmT.rotation.x = Math.PI/2; hmT.position.y = -0.13; sh.add(hmT);
+        var uaT = mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.13, 18), M.skin); uaT.position.y = -0.18; sh.add(uaT);
+        el.position.y = -0.24; sh.add(el); el.add(sphere(0.046, M.skin));
+        var faT = mesh(new THREE.CylinderGeometry(0.046, 0.036, 0.21, 18), M.skin); faT.position.y = -0.105; el.add(faT);
+        var HD = ChintuDesign.hand(el, s, -0.225, 0.3, M.skin);
       } else if(body2){                                /* deltoid, tapered upper arm, elbow, tapered forearm, ribbed cuff */
         var dl = sphere(0.063, M.hoodie); dl.scale.set(1, 0.9, 1); dl.position.y = -0.02; sh.add(dl);
         var ua = mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.24, 20), M.hoodie); ua.position.y = -0.12; sh.add(ua);
