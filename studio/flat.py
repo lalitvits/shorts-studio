@@ -3612,7 +3612,7 @@ class FlatComposer:
             medium = (kind == "single" and self.cinema and not self._stick_scene(sc) and not self._animal(subj)
                       and not (acts & FULL_BODY) and self.specs[subj]["kind"] in ("human", "3d"))
             spec = dict(type=kind, subj=subj, partner=partner, far=far, medium=medium,
-                        move=self._move_for(sc, ln, i, segs))
+                        move=self._move_for(sc, ln, i, segs), t0=ln.start)
             dur = ln.end - ln.start
             if auto and partner and dur > 5.5 and kind not in ("wide", "stove") and not narr:   # a reaction shot
                 cut = ln.start + dur * 0.58
@@ -3784,6 +3784,18 @@ class FlatComposer:
                     if q["cid"] != rep:
                         q.update(g=G - 45, scale=sc_ * 0.93)
                 actors.sort(key=lambda q: q["cid"] == rep)
+            if bid == road_side.BID and n == 2 and all(self.specs[c].get("vehicle") for c in cast):
+                first = {c: (self._acts(sc, c)[0][0] if self._acts(sc, c) else 0.0) for c in cast}
+                later = max(cast, key=lambda c: first[c])      # riding side by side: the one who rides in later
+                alone = spec.get("t0", 0.0) < first[later] - 0.01   # before they come: the first ones alone, centred
+                for q in actors:                               # passes in the near lane, the other in the far lane
+                    if q["cid"] == later:
+                        q.update(x=450, g=G, scale=sc_, face=1)
+                    elif q["cid"] in cast:
+                        q.update(x=540, g=G, scale=sc_, face=1) if alone else \
+                            q.update(x=790, g=G - 190, scale=sc_ * 0.8, face=1,
+                                     slide=(first[later], 1.4, dict(x=540, g=G, scale=sc_)))   # drifting back as they come
+                actors.sort(key=lambda q: q["g"])
             if n == 2 and hugger:                             # the one hugging a step behind, the arm behind the
                 for q in actors:                              # friend's neck (only the hand shows, over the shoulder)
                     if q["cid"] == hugger:
@@ -4398,6 +4410,11 @@ class FlatComposer:
         hug_hand = None                          # the hugger's picture: the hand goes back on top of the friend
         for a in lay["actors"]:
             cid = a["cid"]
+            if a.get("slide"):                    # moving from one place in the frame to another
+                s0, sd, frm = a["slide"]
+                u = min(1.0, max(0.0, (t - s0) / sd))
+                e = u * u * (3 - 2 * u)
+                a = dict(a, **{key: frm[key] + (a[key] - frm[key]) * e for key in frm})
             sp = self.specs[cid]
             speaking = bool(line and line.char == cid)
             mine = self._acts(sc, cid)
