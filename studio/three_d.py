@@ -24,6 +24,10 @@ STAGE = Path(__file__).resolve().parent / "web3d" / "stage.html"
 # assets/models/<model>.glb. They are kept local (not in the public repo). GLB_HEIGHT: their height in 3D units.
 MODELS = Path(__file__).resolve().parents[1] / "assets" / "models"
 GLB_HEIGHT: dict = {}
+# A motorbike made in another app, used in place of the built one when the file is there (kept local too).
+# len: its length in 3D units; wheelMat: the material of the mesh holding both wheels (they turn when moving); seatY: how far its seat top sits above the rider's hips; dz: shift forward; flip: turn round.
+BIKE_GLB = dict(file="motorbike.glb", len=2.05, seatY=0.02, dz=0.1, flip=False,
+                wheelMat="Backwheel1Mtl")
 UNIT = 560          # flat-world units per 3D unit (a 3D character is about 1.75 units tall)
 VIBRANCE = 1.2      # colour saturation of the 3D characters (1.0 = exactly the model's colours)
 
@@ -127,6 +131,11 @@ def sprite(model: str, action: str, emotion: str, t: float, mouth: float | None,
         b64 = base64.b64encode((MODELS / f"{model}.glb").read_bytes()).decode("ascii")
         w.call([model, b64, GLB_HEIGHT.get(model, 1.68)], "a => R3.loadGLB(a[0], a[1], a[2])", 120)
         w.loaded.add(model)
+    bf = MODELS / BIKE_GLB["file"]
+    if bike and bike.get("kind", "bike") != "scooter" and "#bike" not in w.loaded and bf.exists():
+        b64 = base64.b64encode(bf.read_bytes()).decode("ascii")
+        w.call([b64, BIKE_GLB], "a => R3.loadBikeGLB(a[0], a[1])", 120)
+        w.loaded.add("#bike")
     r = w.call(dict(kind=model, action=action, mood=MOODS.get(emotion, "neutral"), t=t, mouth=mouth, blink=blink,
                     rotY=rot_y, ppu=ppu, below=below_px, furn=furn, furnOnly=furn_only, bike=bike, vowel=vowel, held=held))
     im = Image.open(io.BytesIO(base64.b64decode(r["png"].split(",", 1)[1]))).convert("RGBA")

@@ -1738,6 +1738,70 @@
     G.visible = false; scene.add(G);
     return K;
   }
+  /* A motorbike made in another app (assets/models/motorbike.glb, kept local): laid along +z, scaled to `len` long,
+     its seat top `seat` above the ground placed at the rider's hips. o: {len, flip, seatY, dz} from three_d.BIKE_GLB. */
+  /* The wheels of a motorbike file, cut out of the mesh painted with material `name` (both tyres in one mesh):
+     each triangle within a wheel's radius of its axle goes into a group that turns about the axle. */
+  function wheelsOf(model, name){
+    var src = null, out = [];
+    model.traverse(function(n){ if(!src && n.isMesh && n.material && n.material.name === name) src = n; });
+    if(!src) return out;
+    var g = src.geometry.index ? src.geometry.toNonIndexed() : src.geometry;
+    g.computeBoundingBox();
+    var bb = g.boundingBox, ext = [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z];
+    var L = ext.indexOf(Math.max.apply(null, ext)), rest = [0, 1, 2].filter(function(i){ return i !== L; });
+    var U = ext[rest[0]] > ext[rest[1]] ? rest[0] : rest[1], Wd = rest[0] === U ? rest[1] : rest[0];
+    var mn = bb.min.toArray(), mx = bb.max.toArray(), R = ext[U]/2;
+    var centres = [mn[L] + R, mx[L] - R], up = mn[U] + R;
+    var pos = g.attributes.position.array, names = Object.keys(g.attributes);
+    var keep = {}, parts = [{}, {}];
+    names.forEach(function(k){ keep[k] = []; parts[0][k] = []; parts[1][k] = []; });
+    for(var t = 0; t < pos.length/9; t++){
+      var cl = 0, cu = 0;
+      for(var v = 0; v < 3; v++){ cl += pos[t*9 + v*3 + L]/3; cu += pos[t*9 + v*3 + U]/3; }
+      var w = -1;
+      for(var k = 0; k < 2; k++) if(Math.hypot(cl - centres[k], cu - up) < R*1.02) w = k;
+      names.forEach(function(nm){
+        var a = g.attributes[nm], is = a.itemSize, dst = w < 0 ? keep[nm] : parts[w][nm];
+        for(var q = 0; q < 3*is; q++) dst.push(a.array[t*3*is + q]);
+      });
+    }
+    function geo(d){ var r = new THREE.BufferGeometry();
+      names.forEach(function(nm){ r.setAttribute(nm, new THREE.BufferAttribute(new Float32Array(d[nm]), g.attributes[nm].itemSize)); }); return r; }
+    src.geometry = geo(keep);
+    var ax = new THREE.Vector3().setComponent(Wd, 1);
+    for(var k = 0; k < 2; k++){
+      var c = new THREE.Vector3().setComponent(L, centres[k]).setComponent(U, up), wg = geo(parts[k]);
+      wg.translate(-c.x, -c.y, -c.z);
+      var hold = new THREE.Group(); hold.position.copy(c);
+      hold.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), ax);     /* its x axis along the axle */
+      wg.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(hold.quaternion.clone().invert()));
+      var spin = new THREE.Group(), wm = new THREE.Mesh(wg, src.material); wm.castShadow = true; wm.frustumCulled = false;
+      spin.add(wm); hold.add(spin); src.add(hold); out.push(spin);
+    }
+    return out;
+  }
+  function loadBikeGLB(b64, o){
+    if(!renderer) init();
+    return new Promise(function(res, rej){
+      new THREE.GLTFLoader().parse(b64buf(b64), '', function(gltf){ try {
+        var m = gltf.scene; m.updateMatrixWorld(true);
+        var box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        var along = sz.x > sz.z ? 'x' : 'z', L = along === 'x' ? sz.x : sz.z, sc = (o.len || 2.05)/L;
+        m.position.set(-c.x, -box.min.y, -c.z);
+        var spin = new THREE.Group(); spin.add(m);
+        spin.rotation.y = (along === 'x' ? Math.PI/2 : 0) + (o.flip ? Math.PI : 0);
+        var G = new THREE.Group(); spin.scale.setScalar(sc); G.add(spin);
+        G.position.set(0, -0.84 - (o.seatY || 0), o.dz || 0);
+        m.traverse(function(n){ if(n.isMesh){ n.castShadow = true; n.frustumCulled = false;
+          if(n.material && n.material.map) n.material.map.encoding = THREE.sRGBEncoding; } });
+        var W = new THREE.Group(); W.add(G); W.visible = false; scene.add(W);
+        if(BIKE) BIKE.group.visible = false;
+        BIKE = {group: W, wheels: wheelsOf(m, o.wheelMat), paint: {}, stand: new THREE.Object3D(), glb: true};
+        res(true);
+      } catch(e){ rej(String(e && e.stack || e)); } }, function(e){ rej(String(e)); });
+    });
+  }
   /* ---------------------------------------------------------------- the scooter
      Same frame as the motorbike (front along +z, the rider's hips at the origin): small wheels, a curved front apron,
      a flat floorboard for the rider's feet, a long seat and a rounded body over the rear wheel. */
@@ -1975,5 +2039,5 @@
     return {png: renderer.domElement.toDataURL('image/png'), w: W, h: H, ax: ax, ay: ay};
   }
 
-  window.R3 = {render: render, kinds: Object.keys(MATS), loadGLB: loadGLB, hasGLB: function(n){ return !!GLB[n]; }};
+  window.R3 = {render: render, kinds: Object.keys(MATS), loadGLB: loadGLB, loadBikeGLB: loadBikeGLB, hasBike: function(){ return !!(BIKE && BIKE.glb); }, hasGLB: function(n){ return !!GLB[n]; }};
 })();
