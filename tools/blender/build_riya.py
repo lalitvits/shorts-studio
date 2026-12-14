@@ -16,7 +16,7 @@ import bmesh  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import common as C  # noqa: E402
-from figure import Figure  # noqa: E402
+from figure import Figure, hair_clumps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "assets" / "built" / "riya_hq.glb"
@@ -28,11 +28,10 @@ GOLD = (217, 164, 65)
 
 C.reset()
 satin = C.knit_normal("satin", rib=12, depth=0.15)
-strands = C.knit_normal("strands", rib=90, depth=0.9)
 M = dict(
     skin=C.material("Skin", SKIN, 0.5),
     top=C.material("Top", DRESS, 0.32, normal_img=satin, normal_scale=3, strength=0.25),
-    hair=C.material("Hair", HAIR, 0.4, normal_img=strands, normal_scale=4, strength=0.9),
+    hair=C.material("Hair", HAIR, 0.38),
     white=C.material("EyeWhite", (250, 250, 248), 0.25),
     iris=C.material("Iris", (78, 46, 26), 0.3),
     pupil=C.material("Pupil", (14, 10, 9), 0.2),
@@ -153,55 +152,30 @@ F.eyes(M, lashes=M["lash"], iris_r=0.0175)
 F.brows(M["hair"], pts=((0.024, 1.561), (0.05, 1.573), (0.076, 1.563)), r=(0.0036, 0.0046, 0.0024))
 F.mouth(M["mouth"], lips=M["lip"], width=0.027)
 
-# hair: a cap (lower at the back and sides), long wavy locks down the back, a side-swept fringe
-HC = F.HC
-cap = C.uv_sphere("HairCap", 0.15, loc=HC + Vector((0, 0.006, 0.012)), scale=(0.95, 1.0, 1.07), seg=48, rings=32)
-bm = bmesh.new(); bm.from_mesh(cap.data)
-kill = []
-for v in bm.verts:
-    p = v.co - HC
-    front = -p.y / 0.15
-    cut = 0.088 if front > 0.45 else (-0.03 if front > -0.1 else -0.12)
-    if p.z < cut:
-        kill.append(v)
-bmesh.ops.delete(bm, geom=kill, context="VERTS")
-bm.to_mesh(cap.data); bm.free()
-sol = cap.modifiers.new("thick", "SOLIDIFY"); sol.thickness = 0.014
-C.smooth(cap, 1)
-locks = []
-NL = 30
-for i in range(NL):
-    u = -1 + 2 * i / (NL - 1)                   # -1 right of the face .. 0 the back .. 1 left of the face
-    a = u * math.radians(122)                    # angle from the back (+Y)
-    sx, sy = math.sin(a), math.cos(a)
-    r0 = 0.128
-    start = HC + Vector((sx * r0 * 0.95, sy * r0, 0.07 - 0.02 * abs(u)))
-    pts, rs = [start], [0.026]
-    zs = [1.48, 1.40, 1.32, 1.25, 1.19, 1.14]
-    for k, z in enumerate(zs):
-        f = (k + 1) / len(zs)
-        x = sx * (0.138 - 0.05 * f) * 0.95
-        # behind the shoulders and the back; the face-framing ones go back over the collarbone
-        y = sy * 0.15 * (1 - f) + (0.135 + 0.02 * math.cos(u * 2)) * f if abs(u) < 0.8 else sy * 0.15 * (1 - f) + 0.11 * f
-        wave = 0.012 * math.sin(k * 1.9 + i * 0.7)
-        pts.append(Vector((x + wave, y, z - 0.03 * abs(u) * f + 0.004 * math.cos(i * 2.3))))
-        rs.append(0.026 - 0.014 * f)
-    locks.append(C.tube("lock", pts, [r * 1.25 for r in rs], seg=10))
-mass = C.join(locks, "HairMass")              # one smooth volume of hair: voxel remesh, then soften
-rm = mass.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = 0.006
-dec = mass.modifiers.new("dec", "DECIMATE"); dec.ratio = 0.3
-C.apply_mods(mass)
-C.smooth(mass, 1)
-locks = [mass]
-for i in range(9):                               # the fringe, swept from a side part toward the right
-    u = i / 8
-    a = HC + Vector((0.045 - 0.02 * u, -0.06 - 0.04 * u, 0.158 - 0.02 * u))
-    b = HC + Vector((0.01 - 0.07 * u, -0.128, 0.13 - 0.03 * u))
-    c = HC + Vector((-0.03 - 0.085 * u, -0.128 + 0.04 * u, 0.098 - 0.05 * u))
-    lk = C.tube("fringe", [a, b, c], [0.022, 0.016, 0.005], seg=10)
-    C.smooth(lk, 1)
-    locks.append(lk)
-hair = C.join([cap] + locks, "Hair")
+# hair: long, from a side parting, a swept fringe, framing the face over the collarbones, down the back
+FACE = math.radians(58)
+
+
+def riya_end(aw):
+    w = abs(aw)
+    return 1.60 if w < FACE else 1.535
+
+
+def riya_fall(aw, p):
+    w = abs(aw)
+    if w < FACE:
+        return None                                              # the fringe stops on the forehead
+    s = 1 if p.x > 0 else -1
+    if w < math.radians(100):                                    # in front of the shoulders
+        return Vector((s * 0.115, -0.045, 1.17 + 0.03 * (w - FACE)))
+    t = (w - math.radians(100)) / math.radians(80)
+    return Vector((p.x * 0.85, max(p.y * 0.97, 0.07 + 0.05 * t), 1.08 - 0.02 * t))   # straight down the back
+
+
+hair = hair_clumps(F, "Hair", pole_tilt=(0.2, 0.3), r=0.016, off=0.013, n_az=60,
+                   scalp_end=riya_end, fall=riya_fall, sweep=lambda aw: -0.8 * max(0.0, math.cos(aw)) ** 2,
+                   wave=0.012, collide=[body], face_clear=0.118,
+                   thick=lambda aw: 1.3 if FACE < abs(aw) < math.radians(100) else 1.0)
 C.set_mat(hair, M["hair"]); C.box_uv(hair, 0.2)
 
 

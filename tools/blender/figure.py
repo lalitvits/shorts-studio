@@ -300,3 +300,125 @@ class Figure:
         path.parent.mkdir(parents=True, exist_ok=True)
         C.export_glb(path)
         print("wrote", path, path.stat().st_size // 1024, "KB")
+
+
+# ---------------------------------------------------------------- hair
+def _push_out(p, objs, gap):
+    """Move p out of (or `gap` metres clear of) the surfaces of objs."""
+    for o in objs:
+        ok, loc, nrm, _ = o.closest_point_on_mesh(p)
+        if not ok:
+            continue
+        d = p - loc
+        inside = d.dot(nrm) < 0
+        if inside or d.length < gap:
+            p = loc + nrm * gap
+    return p
+
+
+def hair_clumps(F, name, *, pole_tilt=(0.25, 0.3), r=0.015, off=0.012, step=0.06, n_az=56,
+                scalp_end=lambda aw: 1.45, fall=None, sweep=lambda aw: 0.0, wave=0.0, voxel=0.0035,
+                collide=(), crown=1.0, dec=0.3, seed=1, face_clear=0.0, thick=lambda aw: 1.0, hug=False):
+    """A head of hair as one smooth volume: clumps start at a parting (a pole on the scalp, tilted to the side and
+    the front by pole_tilt radians), follow the scalp `off` metres out until they are below scalp_end(aw) metres
+    (aw: the clump's direction round the head, 0 the face, +-pi the back), then fall(aw, p) -> end point or None
+    (short hair), keeping clear of the collide objects. Joined, voxel-remeshed (the clumps leave grooves), lightly
+    smoothed and decimated."""
+    import random
+    rnd = random.Random(seed)
+    HC = F.HC
+    rx, ry, rz = (0.14 * k for k in F.HEADS)
+    tilt = Matrix.Rotation(pole_tilt[0], 3, "Y") @ Matrix.Rotation(-pole_tilt[1], 3, "X")  # pole toward +x, front
+
+    def scalp(th, a, o):
+        d = tilt @ Vector((math.sin(th) * math.sin(a), -math.sin(th) * math.cos(a), math.cos(th)))
+        k = 1 + o / 0.14
+        return HC + Vector((d.x * rx * k, d.y * ry * k, d.z * rz * k))
+
+    tubes = []
+    for layer, (o_, rr, th0) in enumerate(((off, r, 0.05), (off * 0.45, r * 0.85, 0.25))):
+        for i in range(n_az):
+            a0 = 2 * math.pi * (i + 0.5 * layer + rnd.uniform(-0.2, 0.2)) / n_az
+            mid = scalp(1.0, a0, 0)
+            aw = math.atan2(mid.x, -(mid.y))
+            sw = sweep(aw)
+            rr = (r if layer == 0 else r * 0.85) * thick(aw)
+            pts, th = [scalp(th0, a0, o_ * 0.6)], th0
+            zend = scalp_end(aw)
+            if layer:                                                   # the under layer: volume on the crown only
+                zend = max(zend + 0.03, 1.6)
+            while th < 2.9:
+                th += step
+                p = scalp(th, a0 + sw * (th - th0), o_ * (1 + 0.5 * crown * math.sin(min(th, 1.6))))
+                if hug:                                                  # short hair: hug the skull where it narrows
+                    ok, loc, nrm, _ = F.head_obj.closest_point_on_mesh(p)
+                    if ok:
+                        p = loc + nrm * o_ * (1 + 0.5 * crown * max(0.0, nrm.z))
+                else:
+                    p = _push_out(p, [F.head_obj], o_)
+                if face_clear and fall is not None and p.z < 1.6 and p.y < -0.04 and abs(p.x) < face_clear + 0.01 and len(pts) > 2:
+                    break                                          # at the edge of the face: fall from here
+                pts.append(p)
+                zhere = scalp_end(math.atan2(p.x, -(p.y - HC.y)))       # the trim line where the clump is now
+                if layer:
+                    zhere = max(zhere + 0.03, 1.6)
+                if p.z < zhere:
+                    break
+            if fall is not None and layer == 0:
+                end = fall(aw, pts[-1])
+                if end is not None:
+                    a = pts[-1]
+                    tan = (pts[-1] - pts[-2]).normalized()
+                    tan.z = min(tan.z, -0.6); tan.normalize()                # onward and down, never back up
+                    L = (a - end).length
+                    n = max(4, int(L / 0.03))
+                    b1, b2 = a + tan * L * 0.35, end + Vector((0, 0, L * 0.45))
+                    side = Vector((math.cos(aw), math.sin(aw), 0))
+                    for k in range(1, n + 1):
+                        t = k / n
+                        u = 1 - t                                          # a cubic curve: leaves the scalp smoothly
+                        q = a * u ** 3 + b1 * 3 * u * u * t + b2 * 3 * u * t * t + end * t ** 3
+                        q += side * wave * math.sin(t * 7 + i) * t
+                        if face_clear and abs(q.x) < face_clear and q.y < 0.0 and 1.3 < q.z < 1.62:
+                            q.x = math.copysign(face_clear, q.x if abs(q.x) > 1e-4 else aw)
+                        q = _push_out(q, list(collide) + [F.head_obj], rr * 1.1)
+                        pts.append(q)
+            m = len(pts)
+            tipr = 0.25 if (len(pts) > 12 or layer) else 0.5                     # long clumps taper to a point, a fringe stays soft
+            rs = [rr * (1.0 if j < m * 0.7 else max(tipr, 1 - (j - m * 0.7) / (m * 0.3) * 0.75)) for j in range(m)]
+            rs[0] = rr * 0.7
+            for _ in range(3):                                        # round the corners (Chaikin), so no pinches
+                if len(pts) < 3:
+                    break
+                P2, R2 = [pts[0]], [rs[0]]
+                for j in range(len(pts) - 1):
+                    P2 += [pts[j].lerp(pts[j + 1], 0.25), pts[j].lerp(pts[j + 1], 0.75)]
+                    R2 += [rs[j] * 0.75 + rs[j + 1] * 0.25, rs[j] * 0.25 + rs[j + 1] * 0.75]
+                P2.append(pts[-1]); R2.append(rs[-1])
+                pts, rs = P2, R2
+            if m >= 2:
+                tubes.append(C.tube("clump", pts, rs, seg=8))
+    capm = C.uv_sphere("undercap", 1.0, loc=HC, seg=64, rings=40)       # a shell under the clumps, trimmed like them
+    k = 1 + off * 0.9 / 0.14
+    for v in capm.data.vertices:
+        d = v.co - HC
+        v.co = HC + Vector((d.x * rx * k, d.y * ry * k, d.z * rz * k))
+        ok, loc, nrm, _ = F.head_obj.closest_point_on_mesh(v.co)
+        if ok and hug:
+            v.co = loc + nrm * off * 0.5
+    bm = bmesh.new(); bm.from_mesh(capm.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < scalp_end(math.atan2(v.co.x, -(v.co.y - HC.y))) + 0.006],
+                     context="VERTS")
+    bm.to_mesh(capm.data); bm.free()
+    sol = capm.modifiers.new("thick", "SOLIDIFY"); sol.thickness = 0.01; sol.offset = 1
+    C.apply_mods(capm)
+    tubes.append(capm)
+    tubes.append(C.uv_sphere("crown", r * 1.6, loc=scalp(0.0, 0.0, off * 0.5), seg=16, rings=10))
+    h = C.join(tubes, name)
+    rm = h.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = voxel
+    sm = h.modifiers.new("soft", "SMOOTH"); sm.factor = 0.7; sm.iterations = 8
+    dm = h.modifiers.new("dec", "DECIMATE"); dm.ratio = dec
+    C.apply_mods(h)
+    for p in h.data.polygons:
+        p.use_smooth = True
+    return h

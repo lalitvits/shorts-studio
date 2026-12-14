@@ -15,7 +15,7 @@ import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import common as C  # noqa: E402
-from figure import Figure  # noqa: E402
+from figure import Figure, hair_clumps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "assets" / "built" / "rahul_hq.glb"
@@ -28,13 +28,12 @@ JEANS = (85, 88, 95)
 C.reset()
 knit = C.knit_normal("knit", rib=40, depth=0.5)
 denim = C.knit_normal("denim", rib=56, depth=0.7)
-strands = C.knit_normal("strands", rib=70, depth=0.9)
 M = dict(
     skin=C.material("Skin", SKIN, 0.55),
     top=C.material("Top", TOP, 0.85, normal_img=knit, normal_scale=6, strength=0.5),
     topd=C.material("TopDark", tuple(int(v * 0.78) for v in TOP), 0.9, normal_img=knit, normal_scale=10, strength=0.8),
     jeans=C.material("Jeans", JEANS, 0.9, normal_img=denim, normal_scale=6, strength=0.6),
-    hair=C.material("Hair", HAIR, 0.45, normal_img=strands, normal_scale=3, strength=0.8),
+    hair=C.material("Hair", HAIR, 0.4),
     white=C.material("EyeWhite", (250, 250, 248), 0.25),
     iris=C.material("Iris", (70, 42, 24), 0.3),
     pupil=C.material("Pupil", (14, 10, 9), 0.2),
@@ -103,36 +102,23 @@ glasses = C.join(gl, "Glasses")
 C.set_mat(glasses, M["frame"])
 F.bind_rigid(glasses, "Head")
 
-# hair: a cap over the skull with an uneven surface, and a fringe of tapered locks
-HC = F.HC
-cap = C.uv_sphere("HairCap", 0.152, loc=HC + Vector((0, 0.004, 0.012)), scale=(0.95, 1.0, 1.08), seg=48, rings=32)
-bm = bmesh.new(); bm.from_mesh(cap.data)
-kill = []
-for v in bm.verts:
-    p = v.co - HC
-    front, side = -p.y / 0.15, abs(p.x) / 0.14
-    cut = 0.085 if front > 0.35 else (-0.01 if side > 0.75 and front > -0.2 else -0.085)
-    if p.z < cut:
-        kill.append(v)
-bmesh.ops.delete(bm, geom=kill, context="VERTS")
-bm.to_mesh(cap.data); bm.free()
-sol = cap.modifiers.new("thick", "SOLIDIFY"); sol.thickness = 0.014
-tex = bpy.data.textures.new("tuft", "CLOUDS"); tex.noise_scale = 0.03
-dsp = cap.modifiers.new("tufts", "DISPLACE"); dsp.texture = tex; dsp.strength = 0.012
-C.smooth(cap, 1)
-locks = []
-for i in range(11):
-    u = -1 + 2 * i / 10
-    x0 = u * 0.085
-    a = HC + Vector((x0 * 0.6, -0.07, 0.17 - 0.03 * abs(u)))
-    b = HC + Vector((x0 * 0.9 - 0.025, -0.135, 0.13 - 0.02 * abs(u)))
-    c = HC + Vector((x0 * 1.0 - 0.045, -0.14, 0.098 - 0.02 * abs(u) + 0.008 * math.sin(i * 1.7)))
-    lk = C.tube("lock", [a, b, c], [0.024, 0.016, 0.004], seg=10)
-    C.smooth(lk, 1)
-    locks.append(lk)
-hair = C.join([cap] + locks, "Hair")
-C.set_mat(hair, M["hair"])
-C.box_uv(hair, 0.2)
+# hair: short, combed forward from the crown: a fringe above the brows, trimmed above the ears, tapered at the nape
+
+
+def rahul_end(aw):
+    w = abs(aw)
+    if w < math.radians(45):                                     # the fringe, above the brows
+        return 1.598
+    if w < math.radians(95):                                     # the temples, curving up over the ears
+        return 1.598 - 0.083 * (w - math.radians(45)) / math.radians(50)
+    if w < math.radians(125):                                    # behind the ears, down to the nape
+        return 1.515 - 0.125 * (w - math.radians(95)) / math.radians(30)
+    return 1.39                                                  # level across the nape
+
+
+hair = hair_clumps(F, "Hair", pole_tilt=(0.12, -0.2), r=0.014, off=0.011, n_az=52, scalp_end=rahul_end,
+                   sweep=lambda aw: -0.35 * max(0.0, math.cos(aw)) ** 2, crown=1.2, hug=True)
+C.set_mat(hair, M["hair"]); C.box_uv(hair, 0.2)
 F.bind_rigid(hair, "Head")
 
 # sneakers
