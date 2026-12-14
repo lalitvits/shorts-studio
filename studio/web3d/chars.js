@@ -1333,8 +1333,8 @@
     var J = rig.J;
     J.armL.sh.rotation.set(cur.shLx, 0, cur.shLz); J.armL.el.rotation.set(cur.elLx, 0, cur.elLz);
     J.armR.sh.rotation.set(cur.shRx, cur.shRy, cur.shRz); J.armR.el.rotation.set(cur.elRx, 0, cur.elRz);
-    J.legL.hip.rotation.x = cur.hipLx; J.legL.knee.rotation.x = cur.kneeLx;
-    J.legR.hip.rotation.x = cur.hipRx; J.legR.knee.rotation.x = cur.kneeRx;
+    J.legL.hip.rotation.x = cur.hipLx; J.legL.knee.rotation.x = cur.kneeLx; J.legL.hip.rotation.z = cur.hipLz || 0;
+    J.legR.hip.rotation.x = cur.hipRx; J.legR.knee.rotation.x = cur.kneeRx; J.legR.hip.rotation.z = cur.hipRz || 0;
     J.head.rotation.set(cur.headX + rig.headBias, cur.headY, cur.headZ);
     J.spine.rotation.set(cur.spineX + rig.spineBias, cur.spineY, cur.spineZ || 0);
     rig.root.rotation.set(cur.rootX, cur.rootY + rotY, cur.rootZ || 0);
@@ -1940,6 +1940,7 @@
         var P = CH[pkey]; P.root.visible = true;
         var pc = pose(o.t + 1.3, 'idle', o.bike.pmood || 'happy', o.bike.pmouth ? o.bike.pmouth : null);
         ridePose(pc, 'idle', o.t, !!o.bike.moving, true, !!o.bike.phug);
+        if(isScoot){ pc.hipLz = 0.4; pc.hipRz = -0.4; pc.kneeLx = pc.kneeRx = 1.1; }   /* astride the wide body: legs outside it, feet on the pegs */
         if(o.bike.look && !o.bike.phug) pc.headY += o.bike.look*(o.bike.pmouth ? 1 : 0.75);
         if(o.bike.look && o.bike.phug) pc.headY += o.bike.look*0.9;   /* cheek on the back, the face toward us */
         P.mood = o.bike.pmood || 'happy'; P.t = o.t; P.action = 'idle';
