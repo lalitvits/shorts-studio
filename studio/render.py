@@ -161,6 +161,7 @@ def normalize(tl: dict) -> dict:
                               sticker=str(ln.get("sticker") or "") if str(ln.get("sticker") or "") in STICKERS else "",
                               effect=ln.get("effect") if ln.get("effect") in stick.EFFECTS else "",
                               bag=ln.get("bag") if ln.get("bag") in bag.BAG_STATES else "",
+                              hud=overlays.hud_line(ln.get("hud")),
                               start=_num(ln.get("start")), end=_num(ln.get("end"))))
         # who is in the scene: the characters the user added (they stay in frame even with no dialogue)
         speakers = []
@@ -204,7 +205,7 @@ def normalize(tl: dict) -> dict:
                 overlay_pos="top" if tl.get("overlay_pos") == "top" else "middle",
                 caption_pos="low" if tl.get("caption_pos") == "low" else "chest",
                 beat_sync=bool(tl.get("beat_sync")), audio_only=bool(tl.get("audio_only")),
-                landscape=tl.get("orientation") == "landscape")
+                landscape=tl.get("orientation") == "landscape", hud=overlays.hud_top(tl.get("hud")))
 
 
 @dataclass
@@ -236,6 +237,7 @@ class LineT:
     prop: str = ""          # something the speaker holds from this line on ("none" puts it away)
     effect: str = ""        # a cartoon effect around the speaker: dizzy stars, "!", hearts, rain cloud...
     bag: str = ""           # the mystery bag: here, shake, open, photo, gone (bag.py)
+    hud: dict = field(default_factory=dict)   # puzzle-game overlay changes from this line (overlays.draw_hud)
 
 
 @dataclass
@@ -280,6 +282,7 @@ def _line_extras(lt, ln: dict):
     lt.bag = ln.get("bag", "")
     lt.move = ln.get("move", "auto")
     lt.sound_id = ln.get("sound", "")
+    lt.hud = ln.get("hud") or {}
     return lt
 
 
@@ -582,6 +585,7 @@ class Composer:
         self.shakes = kitchen.shake_times(sched) if fxon else []           # the oil catching fire: a big shake
         self.bumps = stick.impact_times(sched) if fxon else []             # a slapstick fall / hit lands
         self._pics: dict = {}
+        self._hud_lines = any(getattr(ln, "hud", None) for sc in sched for ln in sc.lines)
 
     def line_at(self, t: float):
         sc = self.scene_at(t)
@@ -650,12 +654,14 @@ class Composer:
                 dx += amp * math.sin(t * 83)
                 dy += amp * math.cos(t * 61)
                 zoom = max(zoom, 1.05)
-        if zoom == 1.0 and not dx and not dy:
-            return im
-        cw, ch = self.w / zoom, self.h / zoom
-        x0 = min(max(0.0, (self.w - cw) / 2 + dx), self.w - cw)
-        y0 = min(max(0.0, (self.h - ch) / 2 + dy), self.h - ch)
-        return im.resize((self.w, self.h), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+        if zoom != 1.0 or dx or dy:
+            cw, ch = self.w / zoom, self.h / zoom
+            x0 = min(max(0.0, (self.w - cw) / 2 + dx), self.w - cw)
+            y0 = min(max(0.0, (self.h - ch) / 2 + dy), self.h - ch)
+            im = im.resize((self.w, self.h), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+        if self.tl.get("hud") or self._hud_lines:
+            overlays.draw_hud(im, t, self.sched, self.tl.get("hud") or {}, self.w, self.h)
+        return im
 
     def _card(self, sc, t: float) -> Image.Image:
         """A text card's picture (the words themselves are drawn by the subtitle renderer, for Hindi shaping)."""

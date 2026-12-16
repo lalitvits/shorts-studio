@@ -1,0 +1,176 @@
+{
+ "title": "Raat Ki Paheli 1",
+ "language": "hi",
+ "captions": true,
+ "effects": true,
+ "tts": "edge",
+ "style": "flat",
+ "audio": {
+  "music_builtin": "suspense",
+  "music_volume": 18
+ },
+ "hud": {
+  "series": "Raat Ki Paheli #1",
+  "task": "Ghar ko dhamake se bachao",
+  "meter": "GAS"
+ },
+ "characters": [
+  {
+   "id": "n",
+   "name": "Narrator",
+   "look": "narrator",
+   "voice": "hi-IN-MadhurNeural"
+  },
+  {
+   "id": "t",
+   "name": "Tum",
+   "look": "flat_girl",
+   "voice": "hi-IN-SwaraNeural"
+  }
+ ],
+ "scenes": [
+  {
+   "background": "flat_bedroom",
+   "cast": [
+    "t"
+   ],
+   "lighting": "dim",
+   "lines": [
+    {
+     "speaker": "n",
+     "text": "Raat ke do baje, tumhari neend khulti hai.",
+     "actor": "t",
+     "actor_action": "wake_jolt",
+     "actor_emotion": "shocked",
+     "sound": "tick",
+     "shot": "wide",
+     "move": "push_in"
+    },
+    {
+     "speaker": "t",
+     "text": "Ye gas ki smell?",
+     "emotion": "scared",
+     "action": "look_around",
+     "shot": "single",
+     "move": "punch_in"
+    }
+   ]
+  },
+  {
+   "background": "flat_kitchen",
+   "cast": [
+    "t"
+   ],
+   "lighting": "dim",
+   "lines": [
+    {
+     "speaker": "n",
+     "text": "Kitchen mein gas leak! Aur light bhi gayi.",
+     "actor": "t",
+     "actor_action": "shiver",
+     "actor_emotion": "scared",
+     "sound": "dun_dun",
+     "shot": "wide",
+     "move": "crash",
+     "hud": {
+      "meter": 20
+     }
+    },
+    {
+     "speaker": "n",
+     "text": "Teen raaste hain.",
+     "actor": "t",
+     "actor_action": "wipe_sweat",
+     "actor_emotion": "worried",
+     "sound": "sizzle",
+     "shot": "single",
+     "move": "push_in",
+     "hud": {
+      "meter": 40
+     }
+    },
+    {
+     "speaker": "n",
+     "text": "Ek, light on karo.",
+     "actor": "t",
+     "actor_action": "point",
+     "actor_emotion": "thinking",
+     "sound": "pop",
+     "shot": "single",
+     "move": "static",
+     "hud": {
+      "meter": 50,
+      "choice": "Light ka switch on"
+     }
+    },
+    {
+     "speaker": "n",
+     "text": "Do, mobile torch jalao.",
+     "actor": "t",
+     "actor_action": "use_phone",
+     "actor_emotion": "thinking",
+     "sound": "pop",
+     "shot": "single",
+     "move": "static",
+     "hud": {
+      "meter": 58,
+      "choice": "Mobile ki torch"
+     }
+    },
+    {
+     "speaker": "n",
+     "text": "Teen, khidki kholo, regulator band karo.",
+     "actor": "t",
+     "actor_action": "turn_off_gas",
+     "actor_emotion": "worried",
+     "sound": "pop",
+     "shot": "single",
+     "move": "dolly",
+     "hud": {
+      "meter": 66,
+      "choice": "Khidki kholo, regulator band"
+     }
+    },
+    {
+     "speaker": "t",
+     "text": "Jaldi batao!",
+     "emotion": "scared",
+     "action": "talk",
+     "shot": "single",
+     "move": "shake",
+     "hud": {
+      "meter": 75
+     }
+    },
+    {
+     "speaker": "n",
+     "text": "Jawaab comment karo, wajah ke saath.",
+     "actor": "t",
+     "actor_action": "look_camera",
+     "actor_emotion": "worried",
+     "sound": "ding",
+     "shot": "single",
+     "move": "pull_out",
+     "hud": {
+      "meter": 80,
+      "cta": "comment"
+     }
+    },
+    {
+     "speaker": "n",
+     "text": "Part do kal!",
+     "actor": "t",
+     "actor_action": "point",
+     "actor_emotion": "neutral",
+     "sound": "whoosh",
+     "shot": "wide",
+     "move": "pull_out",
+     "hud": {
+      "cta": "part2"
+     }
+    }
+   ]
+  }
+ ],
+ "pace": "tight"
+}

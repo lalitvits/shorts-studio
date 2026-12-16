@@ -410,3 +410,135 @@ def draw_sticker(im: Image.Image, t: float, ln, w: int, h: int):
         spr.putalpha(spr.getchannel("A").point(lambda v: int(v * fade)))
     cx, cy = STICKER_AT[0] * k, STICKER_AT[1] * k + 10 * k * math.sin(u * 3)
     im.paste(spr, (int(cx - spr.width / 2), int(cy - spr.height / 2)), spr)
+
+
+# ---------------------------------------------------------------- game HUD (puzzle-story videos)
+# Timeline: "hud": {"series": "Raat Ki Paheli #1", "task": "Gas leak se bacho", "meter": "GAS"}
+# Lines:    "hud": {"meter": 35, "choice": "Light ka switch on karo", "cta": "comment" | "part2", "clear": true}
+def hud_top(v) -> dict:
+    v = v if isinstance(v, dict) else {}
+    s = lambda k, n: " ".join(str(v.get(k) or "").split())[:n]
+    return dict(series=s("series", 32), task=s("task", 40), meter=s("meter", 14)) if any(v.values()) else {}
+
+
+def hud_line(v) -> dict:
+    v = v if isinstance(v, dict) else {}
+    out = {}
+    try:
+        if v.get("meter") is not None:
+            out["meter"] = max(0.0, min(100.0, float(v["meter"])))
+    except (TypeError, ValueError):
+        pass
+    if v.get("choice"):
+        out["choice"] = " ".join(str(v["choice"]).split())[:40]
+    if v.get("cta") in ("comment", "part2"):
+        out["cta"] = v["cta"]
+    if v.get("clear"):
+        out["clear"] = True
+    return out
+
+
+def _pop(u: float) -> float:
+    """0 -> 1 with a small overshoot (a chip popping in)."""
+    if u <= 0:
+        return 0.0
+    if u >= 1:
+        return 1.0
+    return 1 + 0.25 * math.sin(u * math.pi) - (1 - u) ** 3
+
+
+def _pill(im, x, y, text, px, fill, ink, edge=None, scale=1.0, anchor="l", radius=None, pad=None):
+    """A rounded label; returns its box. x is its left (anchor l), centre (c) or right (r) edge."""
+    if scale <= 0.02:
+        return (x, y, x, y)
+    f = _font(max(6, int(px * scale)))
+    d0 = ImageDraw.Draw(im)
+    bb = d0.textbbox((0, 0), text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    p = (pad or px * 0.55) * scale
+    w, h = tw + 2 * p, th + 1.5 * p
+    x0 = x if anchor == "l" else (x - w / 2 if anchor == "c" else x - w)
+    lay = Image.new("RGBA", (int(w + 8), int(h + 8)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    r = radius if radius is not None else h / 2
+    d.rounded_rectangle([3, 5, w + 3, h + 5], r, fill=(0, 0, 0, 90))
+    d.rounded_rectangle([1, 1, w + 1, h + 1], r, fill=fill, outline=edge, width=max(1, int(px * 0.12)) if edge else 0)
+    d.text((1 + p - bb[0], 1 + 0.75 * p - bb[1]), text, font=f, fill=ink)
+    im.paste(lay, (int(x0), int(y)), lay)
+    return (x0, y, x0 + w, y + h)
+
+
+def draw_hud(im: Image.Image, t: float, sched, top: dict, w: int, h: int):
+    """The puzzle-game overlay: series tag and task (top left), a meter that climbs (top right), numbered
+    choices as they are named, and the call to comment / Part 2 card at the end."""
+    lines = [ln for sc in sched for ln in sc.lines if getattr(ln, "hud", None)]
+    if not top and not lines:
+        return
+    k = w / 720 * 1.25
+    meter_pts, choices, cta, last = [], [], None, None
+    for ln in lines:
+        hd = ln.hud
+        if "meter" in hd:
+            meter_pts.append((ln.start, hd["meter"]))
+        if ln.start > t:
+            continue
+        if hd.get("clear"):
+            choices, cta = [], None
+        if hd.get("choice"):
+            choices.append((ln.start, hd["choice"]))
+        if hd.get("cta"):
+            cta = (ln.start, hd["cta"])
+    y = 34 * k
+    if top.get("series"):
+        _pill(im, 26 * k, y, top["series"], 22 * k, (120, 220, 150, 255), (18, 40, 24))
+        y += 46 * k
+    if top.get("task"):
+        _pill(im, 26 * k, y, top["task"], 21 * k, (22, 70, 78, 235), (255, 255, 255), edge=(80, 200, 190, 255))
+        y += 50 * k
+    if top.get("meter") and meter_pts and t >= meter_pts[0][0]:
+        val = meter_pts[0][1]
+        for (t0, v0), (t1, v1) in zip(meter_pts, meter_pts[1:]):
+            if t >= t1:
+                val = v1
+            elif t >= t0:
+                val = v0 + (v1 - v0) * (t - t0) / max(0.01, t1 - t0)
+                break
+        if t >= meter_pts[-1][0]:
+            val = meter_pts[-1][1]
+        hot = val >= 60
+        beat = 1 + (0.06 * max(0.0, math.sin(t * 9)) if hot else 0.0)
+        fill = (214, 40, 40, 255) if hot else (40, 44, 58, 240)
+        bx = _pill(im, w - 26 * k, 34 * k, f"{top['meter']} {int(round(val))}%", 25 * k, fill, (255, 255, 255),
+                   edge=(255, 255, 255, 255), scale=beat, anchor="r")
+        d = ImageDraw.Draw(im)                              # a thin bar under it
+        x0, x1, yb = bx[0] + 8 * k, bx[2] - 8 * k, bx[3] + 8 * k
+        d.rounded_rectangle([x0, yb, x1, yb + 9 * k], 4 * k, fill=(30, 30, 40))
+        d.rounded_rectangle([x0, yb, x0 + (x1 - x0) * val / 100, yb + 9 * k], 4 * k,
+                            fill=(255, 80, 60) if hot else (255, 196, 60))
+    cy = max(y, 150 * k) + 14 * k
+    for i, (t0, text) in enumerate(choices):
+        s = _pop((t - t0) / 0.3)
+        f = _font(int(22 * k))
+        bx = _pill(im, 26 * k + 40 * k, cy, text, 22 * k, (255, 255, 255, 250), (30, 30, 40), edge=(250, 196, 40, 255),
+                   scale=s, radius=12 * k)
+        if s > 0.05:                                         # the number badge
+            d = ImageDraw.Draw(im)
+            r = 19 * k * s
+            cx, cyy = 26 * k + 19 * k, (bx[1] + bx[3]) / 2
+            d.ellipse([cx - r, cyy - r, cx + r, cyy + r], fill=(250, 196, 40), outline=(40, 30, 10), width=max(1, int(2 * k)))
+            ff = _font(max(6, int(24 * k * s)))
+            d.text((cx, cyy), str(i + 1), font=ff, fill=(40, 30, 10), anchor="mm")
+        cy += 58 * k
+    if cta:
+        s = _pop((t - cta[0]) / 0.35)
+        if cta[1] == "comment":
+            _pill(im, w / 2, h * 0.44, "COMMENT KARO: 1, 2 YA 3 + WAJAH", 26 * k, (255, 255, 255, 252), (20, 20, 30),
+                  edge=(30, 30, 30, 255), scale=s, anchor="c", radius=14 * k)
+        else:
+            lay = Image.new("RGBA", (int(260 * k), int(170 * k)), (0, 0, 0, 0))
+            _pill(lay, 130 * k, 30 * k, "PART 2", 40 * k, (120, 72, 36, 255), (255, 240, 210), edge=(60, 34, 14, 255),
+                  scale=s, anchor="c", radius=12 * k)
+            _pill(lay, 130 * k, 92 * k, "KAL!", 34 * k, (120, 72, 36, 255), (255, 240, 210), edge=(60, 34, 14, 255),
+                  scale=s, anchor="c", radius=12 * k)
+            lay = lay.rotate(8, resample=Image.BICUBIC, expand=True)
+            im.paste(lay, (int(w - lay.width - 20 * k), int(h * 0.36)), lay)
