@@ -1,0 +1,14 @@
+{"title":"Mohalla demo","language":"hi","captions":true,"effects":true,"tts":"edge","pace":"tight",
+ "audio":{"music_builtin":"suspense","music_volume":18},
+ "hud":{"series":"Raat Ki Paheli #2","task":"Gali se ghar pahuncho","meter":"DARR"},
+ "characters":[{"id":"n","name":"Narrator","look":"narrator","voice":"hi-IN-MadhurNeural"},
+               {"id":"t","name":"Tum","look":"flat_girl","voice":"hi-IN-SwaraNeural"}],
+ "scenes":[
+  {"background":"flat_mohalla","cast":["t"],"lines":[
+   {"speaker":"n","text":"Raat ke do baje. Poora mohalla so raha hai.","actor":"t","actor_action":"walk_in","actor_emotion":"worried","sound":"crickets","shot":"wide","move":"pan","hud":{"meter":20}},
+   {"speaker":"n","text":"Aur tum akeli gali mein ho.","actor":"t","actor_action":"look_around","actor_emotion":"scared","shot":"single","move":"dolly","hud":{"meter":40}},
+   {"speaker":"t","text":"Ye awaaz kahan se aayi?","emotion":"scared","action":"talk","shot":"single","move":"arc","hud":{"meter":60}},
+   {"speaker":"n","text":"Peechhe kuch hila!","actor":"t","actor_action":"double_take","actor_emotion":"shocked","sound":"dun_dun","shot":"wide","move":"crash","hud":{"meter":85}}]},
+  {"background":"flat_mohalla_day","cast":["t"],"lines":[
+   {"speaker":"n","text":"Agli subah, wahi gali.","actor":"t","actor_action":"walk_in","actor_emotion":"happy","sound":"tweet","shot":"wide","move":"pan","hud":{"clear":true}},
+   {"speaker":"t","text":"Arre, wo toh billi thi!","emotion":"laughing","action":"talk","shot":"single","move":"push_in"}]}]}

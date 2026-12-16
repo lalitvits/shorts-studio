@@ -478,12 +478,12 @@ def draw_hud(im: Image.Image, t: float, sched, top: dict, w: int, h: int):
     meter_pts, choices, cta, last = [], [], None, None
     for ln in lines:
         hd = ln.hud
+        if hd.get("clear") and ln.start <= t:                 # a fresh start: no meter, choices or cards
+            meter_pts, choices, cta = [], [], None
         if "meter" in hd:
             meter_pts.append((ln.start, hd["meter"]))
         if ln.start > t:
             continue
-        if hd.get("clear"):
-            choices, cta = [], None
         if hd.get("choice"):
             choices.append((ln.start, hd["choice"]))
         if hd.get("cta"):

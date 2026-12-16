@@ -24,7 +24,7 @@ from .catalog import BUILD_VALUES, FLAT_BACKGROUNDS, HEIGHT_VALUES, LOOKS, OUTFI
 from .places import PLACES, animate as animate_place, draw_static as draw_place
 from .realms import REALMS, animate as animate_realm, draw_static as draw_realm
 from .rig import KEEP_EMOTION, PERSISTENT, SIT_ACTIONS, blink_amount
-from . import bag, cinema, kitchen, places_more, road_side, stick
+from . import bag, cinema, kitchen, mohalla, places_more, road_side, stick
 from .three_d import INDOOR as INDOOR_3D, ROOMS as ROOMS_3D
 
 OUT = (36, 31, 32)          # outline colour
@@ -3342,6 +3342,9 @@ def _panorama(bid: str, k: float, _stamp: float):
     park = bid == "flat_park"
     W, H = round(PW * ps), round(FH * ps)
     im = Image.new("RGB", (W, H))
+    if bid in mohalla.BIDS:                # the layered mohalla street (its layers move apart in _bg_image)
+        mohalla.draw(im, ps, bid)
+        return im, ps, PW, GROUND["flat"]
     if bid == road_side.BID:               # the side-on road: its repeating scenery (it scrolls in frame())
         far, near = road_side.layers(ps, GROUND["flat"], FH)
         for x in range(0, W, far.width):
@@ -4111,6 +4114,18 @@ class FlatComposer:
         if key in self.bgs:
             return self.bgs[key]
         im, ps, PW, G = panorama(bid, self.k)
+        if bid in mohalla.BIDS:                                   # 2.5D: the far layer moves less than the near one
+            vw, vh = FW / z, FH / z
+            x0 = min(max(0.0, cx - vw / 2), PW - vw)
+            y0 = G - G / z if len(bg) < 4 else min(max(0.0, bg[3] - vh / 2), FH - vh)
+            out = mohalla.view(bid, ps, cx, z, y0, G, FW, FH, self.w, self.h,
+                               blur=(7 if blur and blur != "soft" else 2.6 if blur else 0) * self.w * z / FW)
+            if self.cinema:
+                out = cinema.haze(out, 0.1 if blur else 0.05)
+            if len(self.bgs) > 24:
+                self.bgs.clear()
+            self.bgs[key] = (out, x0, y0, z)
+            return self.bgs[key]
         src = _soft(bid, self.k) if blur == "soft" else _blurred(bid, self.k) if blur else im
         vw, vh = FW / z, FH / z
         x0 = min(max(0.0, cx - vw / 2), PW - vw)
@@ -4358,7 +4373,7 @@ class FlatComposer:
                 d.line([(px - ws, py - ws * 0.5 * flap), (px, py), (px + ws, py - ws * 0.5 * flap)],
                        fill=(30, 30, 40) if bid != "flat_city_night" else (200, 200, 220), width=max(1, round(3.5 * z * k)))
             # cars (street only)
-            if bid != "flat_park":
+            if bid != "flat_park" and bid not in mohalla.BIDS:
                 for j, (col, spd, lane) in enumerate((((214, 58, 50), 300, 1478), ((60, 120, 210), -360, 1560))):
                     span = vw + 700
                     off = (t * abs(spd) + j * span * 0.5 + 200) % (span + 900)

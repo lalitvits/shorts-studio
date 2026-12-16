@@ -367,6 +367,8 @@ PROPS = [k for k in PROP_LABELS if k]
 FLAT_BACKGROUNDS = {
     "flat_city_street": "Flat cartoon: city street (cars, birds)",
     "flat_city_night": "Flat cartoon: city street at night",
+    "flat_mohalla": "Flat cartoon: mohalla street at night, layered (colourful houses, lit windows, clotheslines, brick wall)",
+    "flat_mohalla_day": "Flat cartoon: mohalla street by day, layered (colourful houses, clotheslines, brick wall)",
     "flat_park": "Flat cartoon: park",
     "flat_swarg": "Flat cartoon: Swarg / heaven (clouds, sun rays, petals)",
     "flat_nark": "Flat cartoon: Nark / hell (fire, lava, embers)",
