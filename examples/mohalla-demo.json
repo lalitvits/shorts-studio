@@ -39,11 +39,11 @@
      "speaker": "n",
      "text": "Raat ke do baje. Poora mohalla so raha hai, ek dum sannata.",
      "actor": "t",
-     "actor_action": "walk_in",
+     "actor_action": "look_around",
      "actor_emotion": "worried",
      "sound": "crickets",
-     "shot": "single",
-     "move": "pan",
+     "shot": "wide",
+     "move": "descend",
      "hud": {
       "meter": 20
      }

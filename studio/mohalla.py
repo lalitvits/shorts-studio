@@ -304,7 +304,8 @@ def warp(img: Image.Image, box, kind: str, W: int, H: int) -> Image.Image:
     zf = max(0.5, 1 + (zoom - 1) * kz)
     cwf, chf = W / zf, H / zf
     ccx = W / 2 + ((bx0 + bx1) / 2 - W / 2) * kx
-    ccy = H / 2 + ((by0 + by1) / 2 - H / 2) * kx
+    ky = 1 - (1 - kx) * 0.35                                    # up and down: less apart (so a crane shows the roofs)
+    ccy = H / 2 + ((by0 + by1) / 2 - H / 2) * ky
     fx0 = min(max(0.0, ccx - cwf / 2), W - cwf) if cwf <= W else ccx - cwf / 2
     fy0 = min(max(0.0, ccy - chf / 2), H - chf) if chf <= H else ccy - chf / 2
     a, e = cwf / cw, chf / ch

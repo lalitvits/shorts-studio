@@ -426,6 +426,7 @@ CAMERA_MOVES = {"auto": "Move: automatic (follows the emotion)", "static": "Move
                 "crash": "Move: crash zoom with a shake (big moment)",
                 "arc": "Move: orbit round the subject", "arc_rev": "Move: orbit the other way",
                 "crane_up": "Move: crane up", "crane_down": "Move: crane down",
+                "descend": "Move: from the rooftops down to the street (best on a layered street)",
                 "tilt_up": "Move: tilt up from the body to the face", "dolly": "Move: slow dolly in",
                 "roll": "Move: dreamy roll"}
 

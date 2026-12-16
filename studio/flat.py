@@ -4395,6 +4395,10 @@ class FlatComposer:
             zoom, pan = 1.04 + 0.2 * u, 0.03 * math.sin(u * math.pi)
         elif mv == "roll":                               # a dreamy roll from one tilt to the other
             zoom, rot = 1.1, -4 + 8 * u
+        elif mv == "descend":                            # from the rooftops down to the street, settling on the face
+            ed = min(1.0, dt / max(2.5, 0.9 * (b0 - a0)))
+            ed = ed * ed * (3 - 2 * ed)
+            zoom = 2.3 - 0.8 * ed
         else:                                            # static: a slow drift (never completely still)
             zoom = 1.0 + 0.06 * u
             jx += k * 10 * math.sin(t * 0.5)
@@ -4425,6 +4429,9 @@ class FlatComposer:
         f = min(1.0, max(0.0, (zoom - 1.0) / 0.3)) * 0.9  # the closer in, the more the face is centred
         cx = W / 2 + (fx_ - W / 2) * f + pan * W + jx
         cy = H * 0.56 + (fy_ - H * 0.56) * f * 0.8 + low * H + jy
+        if mv == "descend":                              # starts with the top of the frame on the rooftops and sky
+            cy = (ch * 0.42) * (1 - ed) + cy * ed
+            cx = W / 2 + (cx - W / 2) * ed
         if mv == "crash" and act is not None and not wide_group:   # the face itself in the middle of the frame
             cy = H * 0.56 + (fy_ - H * 0.56) * min(1.0, (zoom - 1.0) / 0.5) + jy
         x0b = min(max(0.0, cx - cw / 2), W - cw)
