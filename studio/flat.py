@@ -4114,17 +4114,27 @@ class FlatComposer:
         if key in self.bgs:
             return self.bgs[key]
         im, ps, PW, G = panorama(bid, self.k)
-        if bid in mohalla.BIDS:                                   # 2.5D: the far layer moves less than the near one
+        if bid in mohalla.BIDS:                                   # 2.5D: separate layers, moved apart in frame()
             vw, vh = FW / z, FH / z
             x0 = min(max(0.0, cx - vw / 2), PW - vw)
             y0 = G - G / z if len(bg) < 4 else min(max(0.0, bg[3] - vh / 2), FH - vh)
-            out = mohalla.view(bid, ps, cx, z, y0, G, FW, FH, self.w, self.h,
-                               blur=(7 if blur and blur != "soft" else 2.6 if blur else 0) * self.w * z / FW)
-            if self.cinema:
-                out = cinema.haze(out, 0.1 if blur else 0.05)
+            ly = mohalla.view(bid, ps, cx, z, y0, G, FW, FH, self.w, self.h,
+                              blur=(7 if blur and blur != "soft" else 2.6 if blur else 0) * self.w * z / FW)
+            if self.cinema:                                       # more air in front of what is further away
+                ly["far"] = cinema.haze(ly["far"], 0.16)
+                a_ = ly["mid"].getchannel("A")
+                ly["mid"] = cinema.haze(ly["mid"].convert("RGB"), 0.08).convert("RGBA")
+                ly["mid"].putalpha(a_)
+            out = ly["far"].copy()
+            out.paste(ly["mid"], (0, 0), ly["mid"])
+            out.paste(ly["near"], (0, 0), ly["near"])
             if len(self.bgs) > 24:
                 self.bgs.clear()
             self.bgs[key] = (out, x0, y0, z)
+            self._mohl = getattr(self, "_mohl", {})
+            if len(self._mohl) > 24:
+                self._mohl.clear()
+            self._mohl[key] = ly
             return self.bgs[key]
         src = _soft(bid, self.k) if blur == "soft" else _blurred(bid, self.k) if blur else im
         vw, vh = FW / z, FH / z
@@ -4327,6 +4337,101 @@ class FlatComposer:
         return self.sprites.get(ck, make)
 
     # ------------------------------------------------------------- frame
+    def _cam_box(self, sc, segs, si, seg, lay, t):
+        """The camera's crop of the composed frame at t: (box, x0, y0, w, h, seconds into the shot, roll)."""
+        k = self.k
+        a0, b0 = seg[0], seg[1]
+        u = min(1.0, max(0.0, (t - a0) / max(0.5, b0 - a0)))
+        u = u * u * (3 - 2 * u)
+        dt = t - a0
+        mv = seg[2].get("move", "static")
+        W, H = self.w, self.h
+        fx_, fy_ = W / 2, H * 0.56                       # what the camera looks at: the subject's face
+        subj = seg[2].get("subj")
+        act = next((a for a in lay["actors"] if a["cid"] == subj and not a.get("back")), None)
+        if act is not None:
+            hk = act["scale"] * self.specs[subj].get("height", 1.0)
+            drop = SIT_DROP if self._seated(sc, subj, t) else 0
+            if self._floor_at(sc, subj, t):
+                drop = 420                               # sitting on the floor: the face is much lower
+            elif self._squat_at(sc, subj, t):
+                drop = 300                               # squatting: the face is lower too
+            fx_ = act["x"] * k
+            fy_ = (act["g"] - (870 - drop) * hk) * k
+        rot, jx, jy, pan, low = 0.0, 0.0, 0.0, 0.0, 0.0
+        if mv == "push_in":
+            zoom = 1.0 + 0.24 * u
+        elif mv == "pull_out":
+            zoom = 1.24 - 0.22 * u
+        elif mv == "punch_in":
+            e = min(1.0, dt / 0.2)
+            zoom = 1.0 + 0.22 * (1 - (1 - e) ** 3) + 0.03 * u
+        elif mv == "crash":                              # a crash zoom: slammed in tight on the face, then creeping closer
+            e = min(1.0, dt / 0.25)
+            zoom = 1.0 + 0.9 * (1 - (1 - e) ** 3) + 0.12 * u
+        elif mv == "punch_out":
+            e = min(1.0, dt / 0.25)
+            zoom = 1.25 - 0.23 * (1 - (1 - e) ** 3)
+        elif mv == "dutch":
+            rot = -6.5 * (0.5 + 0.5 * u)
+            zoom = 1.05 + 0.1 * u
+        elif mv == "low":
+            rot, low = 3.0, 0.07
+            zoom = 1.12 + 0.1 * u
+        elif mv == "pan":
+            zoom, pan = 1.2, -0.07 + 0.14 * u
+        elif mv == "shake":
+            zoom = 1.12 + 0.08 * u
+        elif mv in ("arc", "arc_rev"):                   # orbit round the subject: slide sideways, roll a little
+            sg = 1 if mv == "arc" else -1
+            zoom, pan = 1.16 + 0.06 * u, sg * (-0.06 + 0.12 * u)
+            rot = sg * (-2.2 + 4.4 * u)
+        elif mv in ("crane_up", "crane_down"):           # the camera rises (or sinks) while easing in
+            sg = 1 if mv == "crane_down" else -1
+            zoom, low = 1.14 + 0.08 * u, sg * (-0.05 + 0.1 * u)
+        elif mv == "tilt_up":                            # starts low on the body, tilts up to the face
+            zoom, low = 1.22, 0.12 * (1 - u)
+        elif mv == "dolly":                              # a slow forward move with a hint of sideways drift
+            zoom, pan = 1.04 + 0.2 * u, 0.03 * math.sin(u * math.pi)
+        elif mv == "roll":                               # a dreamy roll from one tilt to the other
+            zoom, rot = 1.1, -4 + 8 * u
+        else:                                            # static: a slow drift (never completely still)
+            zoom = 1.0 + 0.06 * u
+            jx += k * 10 * math.sin(t * 0.5)
+            zoom = 1.0 + 0.045 * u
+            if self._stick_scene(sc) and sc is self._last_scene() and si == len(segs) - 1:
+                zoom = 1.0 + 0.16 * u                    # the punchline: push in
+        if mv in ("shake",) or (mv == "crash" and dt < 0.7):
+            amp = 10 * k * (1.0 if mv == "shake" else 0.8 * (1 - dt / 0.7))
+            jx = amp * (math.sin(t * 47) + 0.6 * math.sin(t * 83 + 1))
+            jy = amp * (math.sin(t * 59 + 2) + 0.5 * math.sin(t * 97))
+        if self.beats:                                   # on the beat: a zoom bump; a kick of shake on strong beats
+            zoom *= 1 + 0.045 * self.beat_pulse(t)
+            sp_ = self.beat_pulse(t, True)
+            jx += k * 14 * sp_ * math.sin(t * 61)
+            jy += k * 10 * sp_ * math.sin(t * 53 + 1)
+        if self.cinema and not self._stick_scene(sc):      # a gentle handheld sway
+            zoom = max(zoom, 1.03)
+            jx += k * (6 * math.sin(t * 0.83) + 3 * math.sin(t * 1.9 + 1.0))
+            jy += k * (4 * math.sin(t * 0.67 + 2.0) + 2 * math.sin(t * 1.6))
+        wide_group = lay.get("type") == "wide" and len(lay["actors"]) > 1
+        face_zoom = mv in ("push_in", "pull_out", "punch_in", "punch_out", "crash") and seg[2].get("face_zoom", True)
+        if wide_group and face_zoom and act is not None:  # a zoom in a group shot: in onto (or out from) the face
+            zoom = 1.0 + (zoom - 1.0) * 1.9
+        elif wide_group:                                 # a group shot: move gently and keep everyone in the frame
+            zoom = 1.0 + (zoom - 1.0) * 0.35
+            fx_, fy_ = W / 2, H * 0.56
+        cw, ch = W / zoom, H / zoom
+        f = min(1.0, max(0.0, (zoom - 1.0) / 0.3)) * 0.9  # the closer in, the more the face is centred
+        cx = W / 2 + (fx_ - W / 2) * f + pan * W + jx
+        cy = H * 0.56 + (fy_ - H * 0.56) * f * 0.8 + low * H + jy
+        if mv == "crash" and act is not None and not wide_group:   # the face itself in the middle of the frame
+            cy = H * 0.56 + (fy_ - H * 0.56) * min(1.0, (zoom - 1.0) / 0.5) + jy
+        x0b = min(max(0.0, cx - cw / 2), W - cw)
+        y0b = min(max(0.0, cy - ch * (0.5 - 0.12 * f)), H - ch)       # zoomed in: room above the head
+        box = (x0b, y0b, x0b + cw, y0b + ch)
+        return box, x0b, y0b, cw, ch, dt, rot
+
     def frame(self, sc, t: float) -> Image.Image:
         segs = self.segments(sc)
         si = next((i for i, s in enumerate(segs) if s[0] <= t < s[1]), 0 if t < segs[0][0] else len(segs) - 1)
@@ -4344,6 +4449,16 @@ class FlatComposer:
                 any(getattr(l, "action", "") in ("ride", "ride_cycle") for l in sc.lines)
             base = road_side.view(self.k * 1.3, GROUND["flat"], FW, FH, t, z, self.w, self.h, moving)
         im = base.copy()
+        cam = None
+        if bid in mohalla.BIDS and not self.one_take:          # 2.5D: each layer moves its own amount with the camera
+            bg_ = lay["bg"]
+            ly = getattr(self, "_mohl", {}).get((bid, round(bg_[0]), bg_[1], bg_[2], bg_[3] if len(bg_) > 3 else None))
+            if ly is not None:
+                cam = self._cam_box(sc, segs, si, seg, lay, t)[0]
+                im = mohalla.warp(ly["far"], cam, "far", self.w, self.h)
+                m_ = mohalla.warp(ly["mid"], cam, "mid", self.w, self.h)
+                im.paste(m_, (0, 0), m_)
+                im.paste(ly["near"], (0, 0), ly["near"])
         k = self.k
         blur = lay["bg"][2]
         d = ImageDraw.Draw(im)
@@ -4636,7 +4751,10 @@ class FlatComposer:
         if bst and bst[0] == "photo":            # the photo flies out of the bag and is held up big
             inview = bag_px if bag_px and 0 <= bag_px[0] <= self.w else None
             bag.draw_photo(im, (inview[0], inview[1] - 120 * z * k) if inview else None, bst[1], t)
-        if self.cinema and bid in cinema.OUTDOOR and lay.get("type") in ("wide", "single", "ots", "close") \
+        if bid in mohalla.BIDS and cam is not None:      # the bunting and the things right in front of the camera
+            fr_ = mohalla.warp(mohalla.front(bid, self.w, self.h), cam, "front", self.w, self.h)
+            im.paste(fr_, (0, 0), fr_)
+        elif self.cinema and bid in cinema.OUTDOOR and lay.get("type") in ("wide", "single", "ots", "close") \
                 and not self._stick_scene(sc):           # out-of-focus grass right in front of the camera
             h_ = _h(bid, round(seg[0], 2))
             cinema.foreground(im, h_ % 97, (-1, 1, 0, -1)[h_ % 4])
@@ -4713,96 +4831,8 @@ class FlatComposer:
                 prev = box_of(pz + 0.06, pfx, pfy)
                 cur = tuple(p_ + (c_ - p_) * e_ for p_, c_ in zip(prev, cur))
             return im.resize((self.w, self.h), Image.BILINEAR, box=cur)
-        a0, b0 = seg[0], seg[1]
-        u = min(1.0, max(0.0, (t - a0) / max(0.5, b0 - a0)))
-        u = u * u * (3 - 2 * u)
-        dt = t - a0
-        mv = seg[2].get("move", "static")
+        box, x0b, y0b, cw, ch, dt, rot = self._cam_box(sc, segs, si, seg, lay, t)
         W, H = self.w, self.h
-        fx_, fy_ = W / 2, H * 0.56                       # what the camera looks at: the subject's face
-        subj = seg[2].get("subj")
-        act = next((a for a in lay["actors"] if a["cid"] == subj and not a.get("back")), None)
-        if act is not None:
-            hk = act["scale"] * self.specs[subj].get("height", 1.0)
-            drop = SIT_DROP if self._seated(sc, subj, t) else 0
-            if self._floor_at(sc, subj, t):
-                drop = 420                               # sitting on the floor: the face is much lower
-            elif self._squat_at(sc, subj, t):
-                drop = 300                               # squatting: the face is lower too
-            fx_ = act["x"] * k
-            fy_ = (act["g"] - (870 - drop) * hk) * k
-        rot, jx, jy, pan, low = 0.0, 0.0, 0.0, 0.0, 0.0
-        if mv == "push_in":
-            zoom = 1.0 + 0.24 * u
-        elif mv == "pull_out":
-            zoom = 1.24 - 0.22 * u
-        elif mv == "punch_in":
-            e = min(1.0, dt / 0.2)
-            zoom = 1.0 + 0.22 * (1 - (1 - e) ** 3) + 0.03 * u
-        elif mv == "crash":                              # a crash zoom: slammed in tight on the face, then creeping closer
-            e = min(1.0, dt / 0.25)
-            zoom = 1.0 + 0.9 * (1 - (1 - e) ** 3) + 0.12 * u
-        elif mv == "punch_out":
-            e = min(1.0, dt / 0.25)
-            zoom = 1.25 - 0.23 * (1 - (1 - e) ** 3)
-        elif mv == "dutch":
-            rot = -6.5 * (0.5 + 0.5 * u)
-            zoom = 1.05 + 0.1 * u
-        elif mv == "low":
-            rot, low = 3.0, 0.07
-            zoom = 1.12 + 0.1 * u
-        elif mv == "pan":
-            zoom, pan = 1.2, -0.07 + 0.14 * u
-        elif mv == "shake":
-            zoom = 1.12 + 0.08 * u
-        elif mv in ("arc", "arc_rev"):                   # orbit round the subject: slide sideways, roll a little
-            sg = 1 if mv == "arc" else -1
-            zoom, pan = 1.16 + 0.06 * u, sg * (-0.06 + 0.12 * u)
-            rot = sg * (-2.2 + 4.4 * u)
-        elif mv in ("crane_up", "crane_down"):           # the camera rises (or sinks) while easing in
-            sg = 1 if mv == "crane_down" else -1
-            zoom, low = 1.14 + 0.08 * u, sg * (-0.05 + 0.1 * u)
-        elif mv == "tilt_up":                            # starts low on the body, tilts up to the face
-            zoom, low = 1.22, 0.12 * (1 - u)
-        elif mv == "dolly":                              # a slow forward move with a hint of sideways drift
-            zoom, pan = 1.04 + 0.2 * u, 0.03 * math.sin(u * math.pi)
-        elif mv == "roll":                               # a dreamy roll from one tilt to the other
-            zoom, rot = 1.1, -4 + 8 * u
-        else:                                            # static: a slow drift (never completely still)
-            zoom = 1.0 + 0.06 * u
-            jx += k * 10 * math.sin(t * 0.5)
-            zoom = 1.0 + 0.045 * u
-            if self._stick_scene(sc) and sc is self._last_scene() and si == len(segs) - 1:
-                zoom = 1.0 + 0.16 * u                    # the punchline: push in
-        if mv in ("shake",) or (mv == "crash" and dt < 0.7):
-            amp = 10 * k * (1.0 if mv == "shake" else 0.8 * (1 - dt / 0.7))
-            jx = amp * (math.sin(t * 47) + 0.6 * math.sin(t * 83 + 1))
-            jy = amp * (math.sin(t * 59 + 2) + 0.5 * math.sin(t * 97))
-        if self.beats:                                   # on the beat: a zoom bump; a kick of shake on strong beats
-            zoom *= 1 + 0.045 * self.beat_pulse(t)
-            sp_ = self.beat_pulse(t, True)
-            jx += k * 14 * sp_ * math.sin(t * 61)
-            jy += k * 10 * sp_ * math.sin(t * 53 + 1)
-        if self.cinema and not self._stick_scene(sc):      # a gentle handheld sway
-            zoom = max(zoom, 1.03)
-            jx += k * (6 * math.sin(t * 0.83) + 3 * math.sin(t * 1.9 + 1.0))
-            jy += k * (4 * math.sin(t * 0.67 + 2.0) + 2 * math.sin(t * 1.6))
-        wide_group = lay.get("type") == "wide" and len(lay["actors"]) > 1
-        face_zoom = mv in ("push_in", "pull_out", "punch_in", "punch_out", "crash") and seg[2].get("face_zoom", True)
-        if wide_group and face_zoom and act is not None:  # a zoom in a group shot: in onto (or out from) the face
-            zoom = 1.0 + (zoom - 1.0) * 1.9
-        elif wide_group:                                 # a group shot: move gently and keep everyone in the frame
-            zoom = 1.0 + (zoom - 1.0) * 0.35
-            fx_, fy_ = W / 2, H * 0.56
-        cw, ch = W / zoom, H / zoom
-        f = min(1.0, max(0.0, (zoom - 1.0) / 0.3)) * 0.9  # the closer in, the more the face is centred
-        cx = W / 2 + (fx_ - W / 2) * f + pan * W + jx
-        cy = H * 0.56 + (fy_ - H * 0.56) * f * 0.8 + low * H + jy
-        if mv == "crash" and act is not None and not wide_group:   # the face itself in the middle of the frame
-            cy = H * 0.56 + (fy_ - H * 0.56) * min(1.0, (zoom - 1.0) / 0.5) + jy
-        x0b = min(max(0.0, cx - cw / 2), W - cw)
-        y0b = min(max(0.0, cy - ch * (0.5 - 0.12 * f)), H - ch)       # zoomed in: room above the head
-        box = (x0b, y0b, x0b + cw, y0b + ch)
         if si > 0 and dt < WHIP_S and self.cinema and self.whip and not self._stick_scene(sc) and \
                 segs[si - 1][2].get("move") not in ("static", None):         # whip pan into the new shot
             e = 1 - dt / WHIP_S

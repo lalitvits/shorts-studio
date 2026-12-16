@@ -226,6 +226,9 @@ def _near(ps: float, night: bool) -> Image.Image:
     # clotheslines with the washing
     _line(d, P, L, 520, 1220, 720, 40, [(560, "saree"), (950, "kurta"), (1100, "towel")], night)
     _line(d, P, L, 1620, 2500, 640, 50, [(1680, "shirt"), (1900, "towel"), (2120, "saree")], night)
+    mid = im                                                                    # the houses: the middle layer
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))                                 # the wall and street: the near one
+    d, P, L = _ctx(im, ps)
     # the low brick wall
     brick, mortar = _tint((206, 84, 56), night, 1.05), _tint((150, 60, 46), night)
     d.rectangle(P(0, WALL_TOP, PW, WALL_BOT), fill=mortar)
@@ -247,40 +250,95 @@ def _near(ps: float, night: bool) -> Image.Image:
         sx, sy = rnd.uniform(0, PW), rnd.uniform(WALL_BOT + 60, PH - 20)
         r = rnd.uniform(6, 14)
         d.ellipse(P(sx - r * 1.6, sy - r, sx + r * 1.6, sy + r), fill=_tint((150, 130, 116), night))
-    return im
+    return mid, im
+
+
+# how much each layer moves with the camera (1 = with the people), and how much it zooms
+DEPTH = {"far": (0.1, 0.15), "mid": (0.5, 0.55), "near": (1.0, 1.0), "front": (2.2, 1.8)}
 
 
 @lru_cache(maxsize=4)
 def layers(bid: str, ps: float):
-    """(far RGB, near RGBA) at ps pixels a unit."""
+    """(far RGB, mid RGBA, near RGBA) at ps pixels a unit."""
     night = bid == "flat_mohalla"
-    return _far(ps, night), _near(ps, night)
+    mid, near = _near(ps, night)
+    return _far(ps, night), mid, near
 
 
 def draw(im: Image.Image, ps: float, bid: str):
     """The whole street flattened into one picture (for anything that wants a still)."""
-    far, near = layers(bid, ps)
+    far, mid, near = layers(bid, ps)
     im.paste(far, (0, 0))
+    im.paste(mid, (0, 0), mid)
     im.paste(near, (0, 0), near)
 
 
 def view(bid: str, ps: float, cx: float, z: float, y0: float, G: float, FW: float, FH: float, w: int, h: int,
-         blur: float = 0.0) -> Image.Image:
-    """What the camera sees: the near layer framed like any background, the far one behind it moving less."""
+         blur: float = 0.0):
+    """The shot's framing of each layer: {far: RGB, mid: RGBA, near: RGBA} at w x h. Further layers are framed
+    a little wider and nearer the middle (they move less), and are more out of focus."""
     from PIL import ImageFilter
-    far, near = layers(bid, ps)
-    vw, vh = FW / z, FH / z
-    x0 = min(max(0.0, cx - vw / 2), PW - vw)
-    zf = 1 + (z - 1) * FAR_Z
-    vwf, vhf = FW / zf, FH / zf
-    cxf = PW / 2 + (cx - PW / 2) * FAR_K
-    xf = min(max(0.0, cxf - vwf / 2), PW - vwf)
-    yf = min(max(0.0, G - G / zf), PH - vhf)
-    out = far.resize((w, h), Image.LANCZOS, box=(xf * ps, yf * ps, (xf + vwf) * ps, (yf + vhf) * ps))
-    if blur:
-        out = out.filter(ImageFilter.GaussianBlur(blur * 1.6))
-    nv = near.resize((w, h), Image.LANCZOS, box=(x0 * ps, y0 * ps, (x0 + vw) * ps, (y0 + vh) * ps))
-    if blur:
-        nv = nv.filter(ImageFilter.GaussianBlur(blur))
-    out.paste(nv, (0, 0), nv)
+    out = {}
+    for name, img in zip(("far", "mid", "near"), layers(bid, ps)):
+        kx, kz = DEPTH[name]
+        zz = 1 + (z - 1) * kz
+        vw, vh = FW / zz, FH / zz
+        cc = PW / 2 + (cx - PW / 2) * kx
+        x0 = min(max(0.0, cc - vw / 2), PW - vw)
+        yy = min(max(0.0, (G - G / zz) if name != "near" else y0), PH - vh)
+        v = img.resize((w, h), Image.LANCZOS, box=(x0 * ps, yy * ps, (x0 + vw) * ps, (yy + vh) * ps))
+        r = blur * {"far": 1.8, "mid": 1.3, "near": 1.0}[name] + (1.2 if name == "far" else 0)
+        if r > 0.3:
+            v = v.filter(ImageFilter.GaussianBlur(r))
+        out[name] = v
     return out
+
+
+def warp(img: Image.Image, box, kind: str, W: int, H: int) -> Image.Image:
+    """Pre-shift a layer so that, once the camera crops the frame to `box`, the layer looks as if it had been
+    cropped with less (far) or more (front) movement than the people: parallax."""
+    kx, kz = DEPTH[kind]
+    bx0, by0, bx1, by1 = box
+    cw, ch = bx1 - bx0, by1 - by0
+    zoom = W / cw
+    zf = max(0.5, 1 + (zoom - 1) * kz)
+    cwf, chf = W / zf, H / zf
+    ccx = W / 2 + ((bx0 + bx1) / 2 - W / 2) * kx
+    ccy = H / 2 + ((by0 + by1) / 2 - H / 2) * kx
+    fx0 = min(max(0.0, ccx - cwf / 2), W - cwf) if cwf <= W else ccx - cwf / 2
+    fy0 = min(max(0.0, ccy - chf / 2), H - chf) if chf <= H else ccy - chf / 2
+    a, e = cwf / cw, chf / ch
+    return img.transform((W, H), Image.AFFINE, (a, 0, fx0 - bx0 * a, 0, e, fy0 - by0 * e), resample=Image.BILINEAR)
+
+
+@lru_cache(maxsize=4)
+def front(bid: str, W: int, H: int) -> Image.Image:
+    """The foreground, right in front of the camera and out of focus: paper bunting strung across the top and a
+    tulsi pot and a bicycle wheel in the bottom corners. It moves more than everything else."""
+    from PIL import ImageFilter
+    night = bid == "flat_mohalla"
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    k = W / 1080
+    lw = max(2, round(5 * k))
+    pts = [(-0.1 * W + 1.2 * W * i / 30, 0.15 * H + 0.07 * H * math.sin(math.pi * i / 30)) for i in range(31)]
+    d.line(pts, fill=(40, 30, 40, 255), width=lw)
+    cols = [(236, 60, 90), (250, 200, 40), (60, 170, 220), (120, 200, 90), (240, 120, 40), (180, 90, 210)]
+    for i in range(1, 30, 2):                                             # paper flags hanging from the string
+        x, y = pts[i]
+        c = _tint(cols[i % len(cols)], night) + (255,)
+        fw, fh = 0.05 * W, 0.075 * H
+        d.polygon([(x - fw / 2, y), (x + fw / 2, y), (x, y + fh)], fill=c, outline=(40, 30, 40, 255))
+    # bottom left: a big clay matka on the ground, very close
+    mx, my, mr = 0.02 * W, 1.02 * H, 0.17 * W
+    d.ellipse([mx - mr, my - mr * 1.1, mx + mr, my + mr * 0.6], fill=_tint((196, 96, 52), night) + (255,), outline=(40, 30, 40, 255), width=lw)
+    d.ellipse([mx - mr * 0.5, my - mr * 1.25, mx + mr * 0.5, my - mr * 0.95], fill=_tint((150, 70, 40), night) + (255,), outline=(40, 30, 40, 255), width=lw)
+    d.arc([mx - mr * 0.8, my - mr * 0.7, mx + mr * 0.8, my - mr * 0.2], 200, 340, fill=_tint((240, 200, 150), night) + (255,), width=round(6 * k))
+    # bottom right: the front wheel of a parked bicycle
+    wx, wy, r = 1.0 * W, 0.95 * H, 0.2 * W
+    d.ellipse([wx - r, wy - r, wx + r, wy + r], outline=(30, 30, 36, 255), width=round(16 * k))
+    for j in range(12):
+        a = math.radians(j * 30)
+        d.line([(wx, wy), (wx + r * math.cos(a), wy + r * math.sin(a))], fill=(190, 190, 200, 255), width=max(1, round(3 * k)))
+    d.line([(wx, wy), (wx - 0.08 * W, wy - 0.3 * H)], fill=_tint((200, 40, 50), night) + (255,), width=round(14 * k))
+    return im.filter(ImageFilter.GaussianBlur(4 * k))
